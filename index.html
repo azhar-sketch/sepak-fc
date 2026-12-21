@@ -139,6 +139,12 @@ canvas.igp{image-rendering:pixelated;width:100%;aspect-ratio:1;display:block;bac
 .stc canvas.igp{width:100%}.stc p{position:absolute;left:12px;right:12px;bottom:18%;font-size:9px;line-height:1.6;background:#000a;padding:8px;text-align:center}
 .stl,.str{position:absolute;top:0;bottom:0;width:35%}.stl{left:0}.str{right:0}
 .sti{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}.sti input{flex:1;background:transparent;border:1px solid #fff8;border-radius:20px;color:#fff;padding:10px 14px;font-family:inherit;font-size:8px;min-width:0}.sti button{background:none;border:0;color:#fff;font-size:20px;font-family:sans-serif}
+
+/* tinggi ikut skrin sebenar telefon (bar Chrome/Safari) */
+@supports(height:1dvh){.ph{height:92dvh}.cmb{max-height:92dvh}.pnl{max-height:88dvh}.v3w{max-height:94dvh}#car #cinec{max-height:62dvh}}
+.ph{max-height:calc(100% - 8px)}
+.ig2 .phb{position:sticky;top:0;z-index:4;background:#fff}
+.ign .igx{color:#c8202a;opacity:1}
 </style>
 </head>
 <body>
@@ -2491,7 +2497,7 @@ function igStoriesHTML(){const mates=Object.keys(CAR.pm).filter(k=>k!=='me'&&CAR
 function igShell(inner,title){const ph=$('cphone');const back=IG.view==='feed'?"igClose()":"igGo('feed')";
   ph.innerHTML=`<div class="ph ig2"><div class="phb"><button class="igbk" onclick="${back}">‹</button><b>${title||'InstaBola'}</b><span class="igr"><button onclick="igNotif()">♡<i>${Math.min(9,(CAR.posts||[]).length)}</i></button><button onclick="igClose()">✕</button></span></div>
   <div class="igbody">${inner}</div>
-  <nav class="ign"><button class="${IG.view==='feed'?'on':''}" onclick="igGo('feed')">⌂<small>Suapan</small></button><button onclick="igCompose()">＋<small>Hantar</small></button><button class="${IG.view==='me'?'on':''}" onclick="igGo('me')"><canvas class="iga" data-k="me"></canvas><small>Profil</small></button></nav><div id="igsheet"></div></div>`;
+  <nav class="ign"><button class="${IG.view==='feed'?'on':''}" onclick="igGo('feed')">⌂<small>Suapan</small></button><button onclick="igCompose()">＋<small>Hantar</small></button><button class="${IG.view==='me'?'on':''}" onclick="igGo('me')"><canvas class="iga" data-k="me"></canvas><small>Profil</small></button><button class="igx" onclick="igClose()">⏻<small>Keluar</small></button></nav><div id="igsheet"></div></div>`;
   ph.style.display='flex';if(!IG.raf)IG.raf=requestAnimationFrame(igTick);}
 function igGo(v){IG.view=v;IG.list=igAll();
   if(v==='feed')igShell(igStoriesHTML()+IG.list.map(igPostHTML).join('')+'<p class="igend">Anda sudah lihat semua hantaran minggu ini ✔</p>');
