@@ -3969,7 +3969,7 @@ const _startReplayMP=startReplay;startReplay=function(){if(MP.kickCb&&state==='w
 /* ================= KAWAN DALAM DUNIA ANDA: HANTARAN INSTABOLA & BERITA ================= */
 ON.fr={};
 // simpan acara penting kerjaya untuk dikongsi
-const _socialPostFR=socialPost;socialPost=function(k,extra){_socialPostFR(k,extra);try{const p=CAR.posts[0];if(p){p.ts=p.ts||Date.now();p.id=p.id||('m'+p.ts);p.s=p.s||CAR.season;}
+const _socialPostFR=socialPost;socialPost=function(k,extra){_socialPostFR(k,extra);try{const p=CAR.posts[0];if(p){p.ts=p.ts||Date.now();p.id=p.id||('m'+p.ts+'_'+Math.floor(Math.random()*1e5));p.s=p.s||CAR.season;}
   const T=TEAMS[CAR.team],nm=pl.name||'Pemain',E={move:`${nm} kini bersama ${T.n}`,trophy:`${nm} menjulang ${extra||'trofi'} bersama ${T.n}`,nt:`${nm} dipanggil ke Skuad Kebangsaan`,award:`${nm} memenangi ${extra||'anugerah'}`}[k];
   if(E){CAR.myev=(CAR.myev||[]);CAR.myev.unshift({k,t:E,club:T.n,ts:Date.now()});CAR.myev.length=Math.min(CAR.myev.length,10);if(ON.ready)onPush(true);}}catch(e){}};
 // profil awam kini bawa hantaran & acara
