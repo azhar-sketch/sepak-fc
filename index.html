@@ -962,7 +962,7 @@ function fk(P){const r=P.root,J={};
   for(const[n,s]of[['L',1],['R',-1]]){const a=P['a'+n],l=P['l'+n];
     const sh=J.sp.clone().add(vq(s*10.6,13.8,0,J.qC)),qU=qMul(J.qC,qX(-a[0]),qZ(s*a[1])),el=sh.clone().add(vq(0,-12.6,0,qU)),qF=qMul(qU,qX(-a[2])),ha=el.clone().add(vq(0,-11.4,0,qF));
     const hp=J.pel.clone().add(vq(s*4.5,-2.5,0,J.qP)),qT=qMul(J.qP,qX(-l[0]),qZ(s*l[1])),kn=hp.clone().add(vq(0,-17.4,0,qT)),qS=qMul(qT,qX(l[2])),an=kn.clone().add(vq(0,-17.6,0,qS)),qA=qMul(qS,qX(l[3]));
-    J['_qS'+n]=qS;J['sh'+n]=sh;J['el'+n]=el;J['ha'+n]=ha;J['qF'+n]=qF;J['hp'+n]=hp;J['kn'+n]=kn;J['an'+n]=an;J['toe'+n]=an.clone().add(vq(0,-.6,6.2,qA));J['heel'+n]=an.clone().add(vq(0,-.6,-1.8,qA));}
+    J['_qS'+n]=qS;J['_qU'+n]=qU;J['_qT'+n]=qT;J['sh'+n]=sh;J['el'+n]=el;J['ha'+n]=ha;J['qF'+n]=qF;J['hp'+n]=hp;J['kn'+n]=kn;J['an'+n]=an;J['toe'+n]=an.clone().add(vq(0,-.6,6.2,qA));J['heel'+n]=an.clone().add(vq(0,-.6,-1.8,qA));}
   return J;}
 function hash3(x,y,z){const v=Math.sin(Math.floor(x*38)*127.1+Math.floor(y*38)*311.7+Math.floor(z*38)*74.7)*43758.5453;return v-Math.floor(v);}
 const HSCALE={'Afro':1.3,'Buzz cut':1.025,'Undercut':1.12,'Wolf cut':1.13,'Two-block':1.1,'Kerinting':1.1};
@@ -1074,21 +1074,53 @@ function shirtMat(c,p,chest){
   if(chest){if(p.y>.84)return 2;
     if(p.z>.5&&p.y>.48&&Math.abs(p.x)<(p.y-.48)*.8)return p.y>.76?2:0;
     if(p.z>.55&&p.x>.28&&p.x<.52&&p.y>.12&&p.y<.4)return 2;}
-  if(KITX[c.pat])return KITX[c.pat].f(p.x,p.y,p.z);
+  if(KITX[c.pat])return KITX[c.pat].f(p.kx!=null?p.kx:p.x,p.y,p.kz!=null?p.kz:p.z,p.x,p.z);
   if(c.pat==='Jalur'&&Math.cos(Math.atan2(p.x,p.z)*7)>.15)return 2;
   if(c.pat==='Separuh'&&p.x<0)return 2;
   if(c.pat==='Selempang'&&Math.abs(p.x*.8+p.y-.1)<.2)return 2;
   return 1;}
 function qS0(J,n){return J['_qS'+n]||new THREE.Quaternion();}
+/* ================= KAIN: jersi & seluar sebagai helaian kain (tepi rata, jatuhan & lipatan), bukan bebola ================= */
+/* potongan: 0 longgar, 1 ketat. FITM: 'campur' ikut pemain, atau paksa satu potongan untuk pemain lain */
+let FITM='campur';try{FITM=localStorage.getItem('sfc_fit')||'campur';}catch(e){}
+const KFIT=c=>c.fit!=null?c.fit:FITM==='ketat'?1:FITM==='longgar'?0:((+c.num||0)*7+(c.skin>>3)+(c.boots>>5)+(c.fs|0)*3+(c.nose|0))%5<2?1:0;
+/* st: [y, lebar x, lebar z, anjak z]; pos(y) -> pusat & paksi */
+function kainTube(st,pos,nu,nv,ex,fold,mat,o={}){if(CW<130){nu=Math.ceil(nu*.55);nv=Math.ceil(nv*.6);}const V0=[],Y0=st[0][0],Y1=st[st.length-1][0],at=y=>{let i=0;while(i<st.length-2&&y<st[i+1][0])i++;const a=st[i],b=st[i+1],u=clamp((a[0]-y)/(a[0]-b[0]),0,1),h=u*u*(3-2*u)*.5+u*.5;return[a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,(a[3]||0)+((b[3]||0)-(a[3]||0))*h];};
+ for(let j=0;j<=nv;j++){const v=j/nv,y=Y0+(Y1-Y0)*v,[hx,hz,dz]=at(y),F=pos(y);for(let i=0;i<=nu;i++){const a=i/nu*Math.PI*2,s=Math.sin(a),c=Math.cos(a),e=2/ex,px=Math.sign(s)*Math.pow(Math.abs(s),e),pz=Math.sign(c)*Math.pow(Math.abs(c),e),d=fold?fold(px,y,pz,v,a):0,L=new V(px*(hx+d),0,pz*(hz+d)+dz).applyQuaternion(F.q).add(F.p);V0.push({p:L,x:px,y,z:pz,v});}}
+ return{k:2,V:V0,nu,nv,mat,o};}
+function kainDraw(p,qV,hd){const{V:A,nu,nv}=p,W=nu+1,N=A.length,X=new Float32Array(N),Y=new Float32Array(N),Z=new Float32Array(N),nx=new Float32Array(N),ny=new Float32Array(N),nz=new Float32Array(N),t=new V();
+ for(let i=0;i<N;i++){t.copy(A[i].p).applyQuaternion(qV);X[i]=t.x;Y[i]=t.y;Z[i]=t.z;}
+ for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const l=j*W+(i?i-1:nu-1),r=j*W+(i<nu?i+1:1),u=(j?j-1:j)*W+i,d=(j<nv?j+1:j)*W+i,ax=X[r]-X[l],ay=Y[r]-Y[l],az=Z[r]-Z[l],bx=X[u]-X[d],by=Y[u]-Y[d],bz=Z[u]-Z[d],k=j*W+i;let a=ay*bz-az*by,b=az*bx-ax*bz,c=ax*by-ay*bx;const q=Math.hypot(a,b,c)||1;nx[k]=a/q;ny[k]=b/q;nz[k]=c/q;}
+ const tri=(a,b,c)=>{const x0=GX+X[a]*SC,y0=GY-Y[a]*SC,x1=GX+X[b]*SC,y1=GY-Y[b]*SC,x2=GX+X[c]*SC,y2=GY-Y[c]*SC,D=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0);if(Math.abs(D)<1e-6)return;const mx=Math.max(0,Math.floor(Math.min(x0,x1,x2)-.5)),Mx=Math.min(CW-1,Math.ceil(Math.max(x0,x1,x2))),my=Math.max(0,Math.floor(Math.min(y0,y1,y2)-.5)),My=Math.min(CH-1,Math.ceil(Math.max(y0,y1,y2)));
+  for(let yy=my;yy<=My;yy++)for(let xx=mx;xx<=Mx;xx++){const u=xx+.5,w=yy+.5,wb=((u-x0)*(y2-y0)-(x2-x0)*(w-y0))/D,wc=((x1-x0)*(w-y0)-(u-x0)*(y1-y0))/D,wa=1-wb-wc;if(wa<-.001||wb<-.001||wc<-.001)continue;const z=wa*Z[a]+wb*Z[b]+wc*Z[c],i=yy*CW+xx;if(z<=ZB[i])continue;
+   let Nx=wa*nx[a]+wb*nx[b]+wc*nx[c],Ny=wa*ny[a]+wb*ny[b]+wc*ny[c],Nz=wa*nz[a]+wb*nz[b]+wc*nz[c];const q=Math.hypot(Nx,Ny,Nz)||1,A0=A[a],A1=A[b],A2=A[c],v=wa*A0.v+wb*A1.v+wc*A2.v,back=Nz<0,px=wa*A0.x+wb*A1.x+wc*A2.x,py=wa*A0.y+wb*A1.y+wc*A2.y,pz=wa*A0.z+wb*A1.z+wc*A2.z,m=p.mat(px,py,pz,v);if(m<0)continue;
+   ZB[i]=z;MB[i]=m;if(back){Nx=-Nx;Ny=-Ny;Nz=-Nz;}NB[i*3]=Nx/q;NB[i*3+1]=Ny/q;NB[i*3+2]=Nz/q;OB[i]=back?-.55:p.o.sh?p.o.sh(px,py,pz,v)*hd:0;}};
+ for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;tri(a,c,b);tri(b,c,d);}}
+const kSm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
+function kainKit(c,J,L){const KT=KFIT(c),FA=KT?.34:1,K=KSL(c),nm=J.neck,T0=(y)=>{const u=kSm(6,-5,y),qa=J.qC,qb=J.qP,q=u<=0?qa:qa.clone().slerp(qb,u*.75);return{q,p:J.sp.clone().add(vq(0,y,0,qa)).lerp(J.pel.clone().add(vq(0,y+3,0,qb)),u*.75)};};
+ /* lipatan: tarikan dari ketiak ke pinggang, kain berlonggok di pinggang */
+ const fT=(x,y,z,v,a)=>{const w=kSm(7,-3,y),f=Math.sin(a*7+y*.55)*.4*w+Math.sin(a*11-y*.8+1.3)*.26*w,pit=Math.exp(-Math.pow((y-8)/4,2))*Math.max(0,Math.abs(x)-.55)*Math.sin(y*2.1+Math.abs(x)*5)*.55;return(f+pit)*(KT?.42:1)+(v>.93?.12:0);};
+ L.push(kainTube(KT?[[18.6,4.7,4.5,.2],[17.4,6.6,5.4,.1],[15.8,9.7,6.5,0],[13.2,11.1,7.3,.1],[9.4,10.8,7.6,.3],[4.5,9.3,7,.2],[0,8.8,6.8,.1],[-4.6,9.5,7.6,.1]]:[[18.6,4.7,4.5,.2],[17.4,6.6,5.4,.1],[15.8,9.9,6.6,0],[13.4,11.3,7.3,0],[9,11.2,7.7,.1],[4,10.4,7.7,.2],[-1,10.5,8.4,.1],[-6.2,11.3,9.2,.1]],T0,44,26,2.7,fT,
+  (x,y,z,v)=>{if(v<.045)return 2;if(v>.972)return c.pat==='Polos'?1:2;const X=Math.sign(x)*Math.pow(Math.abs(x),1.35),Z=Math.sign(z)*Math.pow(Math.abs(z),1.35);return shirtMat(c,{x:x*.98,y:(y-10.6)/9.4,z:z*.98,kx:X,kz:Z},1);},{sh:(x,y,z,v)=>(v>.95&&v<.965?-.12:0)+(v>.06&&v<.075?-.07:0)+(()=>{const w=kSm(8,-4,y),r=Math.sin(x*9+y*1.1+Math.sin(y*.7)*1.4)*Math.sin(y*.9+x*4);return(r>.55?-.1:r<-.62?.07:0)*w+(Math.abs(x)>.5&&y>4&&y<11&&Math.sin(y*2+Math.abs(x)*6)>.72?-.1:0);})()}));
+ for(const[n,s]of[['L',1],['R',-1]]){const q=J['_qU'+n],sh=J['sh'+n],hem=c.longs?-9.5:KT?-7:-8.2,lo=c.longs;
+  /* lengan: bahu landai, potongan terbuka di hujung */
+  const kv=s,P=y=>({q,p:sh.clone().add(vq(-s*kSm(-1,3,y)*2.4,y,0,q))});
+  L.push(kainTube(KT?[[4.1,1.2,1.4],[3.3,3,3.1],[1.4,3.8,4],[-2,3.8,4],[-5,3.45,3.6],[hem,3.4,3.5]]:[[4.1,1.2,1.4],[3.3,3.1,3.2],[1.4,4.1,4.3],[-2,4.3,4.5],[-5.4,4.5,4.6],[hem,lo?3.9:4.9,lo?3.9:4.9]],P,26,14,2.35,(x,y,z,v,a)=>{const w=kSm(1,-6,y);return FA*(Math.sin(a*4+y*.9)*.2*w+Math.sin(y*1.5+x*2)*.16*(1-w*.4)*(x*s<0?1.5:.6));},(x,y,z,v)=>v>.86&&!lo?2:v>.8&&v<.835&&!lo&&c.pat==='Polos'?2:K,{sh:(x,y,z,v)=>v>.835&&v<.86?-.12:v>.965?-.06:0}));}
+ /* seluar: pinggang + dua kaki longgar yang bertemu di celah */
+ const S=(x,y,z)=>Math.abs(x)>.9&&Math.abs(z)<.3?2:3,PW=y=>({q:J.qP,p:J.pel.clone().add(vq(0,y,0,J.qP))});
+ L.push(kainTube(KT?[[2,7.8,5.6],[-1,8.4,6.2],[-4,9.2,7.2],[-6.6,8,6.4]]:[[2,8.8,6.2],[-1,9.2,6.7],[-4,10.1,7.7],[-6.8,8.6,6.8]],PW,36,10,2.6,(x,y,z,v,a)=>Math.sin(a*9+y*.5)*.12,(x,y,z)=>S(x,y,z),{sh:(x,y,z)=>Math.abs(x)<.035&&y<-1?-.1:0}));
+ for(const[n,s]of[['L',1],['R',-1]]){const q=J['_qT'+n],h=J['hp'+n];
+  L.push(kainTube(KT?[[2.6,4.2,6.3],[-1,4.9,6.9,-.1],[-6,4.8,6.2,.1],[-9,4.6,5.5,.1],[-11.4,4.55,5.1,.1]]:[[2.6,4.6,7],[-1,5.5,7.7,-.1],[-6,5.9,7.4,.1],[-10,6.2,7.2,.2],[-13.4,6.6,7.4,.2]],y=>({q:y>-4?J.qP.clone().slerp(q,kSm(3,-4,y)):q,p:h.clone().add(vq(s*.35,y,0,q))}),30,16,2.45,(x,y,z,v,a)=>{const w=kSm(-3,-13,y);return FA*(Math.sin(a*5+1+s)*.34*w+Math.sin(a*3+y*.55)*.2*w+Math.sin(y*1.3+x*2.4)*.16*(1-w)*(z>0?1.3:.7));},(x,y,z,v)=>x*s>.88&&Math.abs(z)<.3?2:v>.955?2:(z>.6&&x*s>.12&&x*s<.42&&y<(KT?-7.4:-8.6)&&y>(KT?-9.4:-10.8)&&s>0)?2:3,{sh:(x,y,z,v)=>(v>.93&&v<.95?-.12:0)+(x*s<-.85?-.1:0)+(()=>{const r=Math.sin(x*7+y*.8+s)*Math.sin(y*1.1-x*3);return r>.62?-.045:r<-.7?.035:0;})()}));}}
 function prims(c,J){const L=[],E=(cen,q,r,m)=>L.push({k:0,c:cen,q,r,m}),C=(a,b,ra,rb,m)=>L.push({k:1,a,b,ra,rb,m});
   for(const n of['L','R']){const hp=J['hp'+n],kn=J['kn'+n],mid=hp.clone().lerp(kn,.5);
-    const sk=c.sock||'Panjang',calfM=c.pants?3:c.casual?0:(sk==='Panjang'||sk==='Atas lutut')?4:0;C(hp,hp.clone().lerp(kn,.47),5.4,c.pants?5:5.9,()=>3);C(hp,kn,c.pants?4.4:3.55,c.pants?3.8:2.75,t=>c.pants?3:(!c.casual&&sk==='Atas lutut'&&t>.74)?(t<.8?2:4):0);if(!c.pants)E(kn.clone().lerp(J['an'+n],.28).add(vq(0,0,-.9,qS0(J,n))),qS0(J,n),[2.75,4.8,3.0],()=>calfM);C(kn,J['an'+n],c.pants?3.9:3.0,c.pants?3.4:2.3,t=>{if(c.pants)return t>.93?4:3;if(c.casual)return t>.84?7:0;if(sk==='Atas lutut')return 4;const s0=sk==='Sederhana'?.4:sk==='Pendek'?.8:.08;return t<s0?0:t<s0+.08?2:4;});
+    const sk=c.sock||'Panjang',calfM=c.pants?3:c.casual?0:(sk==='Panjang'||sk==='Atas lutut')?4:0;if(c.casual)C(hp,hp.clone().lerp(kn,.47),5.4,c.pants?5:5.9,()=>3);C(hp,kn,c.pants?4.4:3.55,c.pants?3.8:2.75,t=>c.pants?3:(!c.casual&&sk==='Atas lutut'&&t>.74)?(t<.8?2:4):0);if(!c.pants)E(kn.clone().lerp(J['an'+n],.28).add(vq(0,0,-.9,qS0(J,n))),qS0(J,n),[2.75,4.8,3.0],()=>calfM);C(kn,J['an'+n],c.pants?3.9:3.0,c.pants?3.4:2.3,t=>{if(c.pants)return t>.93?4:3;if(c.casual)return t>.84?7:0;if(sk==='Atas lutut')return 4;const s0=sk==='Sederhana'?.4:sk==='Pendek'?.8:.08;return t<s0?0:t<s0+.08?2:4;});
     C(J['heel'+n],J['toe'+n],2.9,2.5,(t,nv)=>nv.y<-.55?11:(nv.y>.7&&t>.35&&t<.78)?15:5);}
+  if(!c.casual)kainKit(c,J,L);else{
   E(J.pel.clone().add(vq(0,-1.2,-.1,J.qP)),J.qP,[9.8,6.6,8.6],p=>c.casual?(p.y>.62?(c.pat==='Sut'?3:8):3):Math.abs(p.x)>.9?2:3);
   C(J.sp.clone().add(vq(0,-.5,-.3,J.qC)),J.sp.clone().add(vq(0,7.5,-.2,J.qC)),8.9,8.6,(t,nv)=>{const q=RQN(nv);return shirtMat(c,{x:q.x,y:t*1.7-.9,z:q.z},0);});E(J.sp.clone().add(vq(0,-3.2,-.2,J.qC)),J.qC,[10.3,2.6,8.4],p=>p.y<-.45&&!c.casual?2:shirtMat(c,{x:p.x,y:-.9,z:p.z},0));
-  E(J.sp.clone().add(vq(0,10.6,-.1,J.qC)),J.qC,[11.6,9.4,7.9],p=>shirtMat(c,p,1));
+  E(J.sp.clone().add(vq(0,10.6,-.1,J.qC)),J.qC,[11.6,9.4,7.9],p=>shirtMat(c,p,1));}
   for(const n of['L','R']){const sh=J['sh'+n],el=J['el'+n],sl=sh.clone().lerp(el,.52);
-    const KS=KSL(c);E(sh,J.qC,[3.9,3.6,3.9],()=>KS);C(sh,sl,3.9,4.1,t=>t>.86&&!c.longs?(c.casual?1:2):KS);C(sh,el,2.55,2.3,()=>c.longs?KS:c.inner?17:0);
+    const KS=KSL(c);if(c.casual){E(sh,J.qC,[3.9,3.6,3.9],()=>KS);C(sh,sl,3.9,4.1,t=>t>.86&&!c.longs?(c.casual?1:2):KS);}C(sh,el,2.55,2.3,()=>c.longs?KS:c.inner?17:0);
     C(el,J['ha'+n],2.3,2.0,t=>{if(c.gloves&&t>.7)return 10;if(c.hand==='Balut pergelangan'&&t>.66)return 15;if(c.hand==='Balut penuh'&&t>.42)return 15;if(c.hand==='Sarung tangan'&&t>.88)return 8;if(c.longs&&t<.8)return t>.7?(c.pat==='Sut'?7:2):1;if(c.inner&&t<.86)return 17;return 0;});const hr=c.gloves?3.9:2.8;E(J['ha'+n],J['qF'+n],[hr,hr,hr],p=>c.gloves?10:c.hand==='Sarung tangan'?8:c.hand==='Balut penuh'?15:c.hand==='Balut pergelangan'?(p.y>.15?15:0):0);}
   C(J.sp.clone().add(vq(0,16,0,J.qC)),J.neck.clone().add(vq(0,3,0,J.qH)),3.0,2.8,()=>0);const K=.96;
   const HR=12.6*K,hs=HR/14.5,q=J.qH,at=(x,y,z)=>J.head.clone().add(vq(x*hs,y*hs,z*hs,q));
@@ -1116,6 +1148,7 @@ function render(c,pose,phi,psi){
   ZB.fill(-1e9);MB.fill(-1);OB.fill(0);
   const J=fk(pose),L=prims(c,J),qV=qMul(qX(psi),qY(-phi));RQS(qV,J.qC);
   for(const p of L){
+    if(p.k===2){kainDraw(p,qV,.4);continue;}
     if(p.k===0){const cv=p.c.clone().applyQuaternion(qV),m=_m3.setFromMatrix4(_m4.makeRotationFromQuaternion(qMul(qV,p.q))).elements,[rx,ry,rz]=p.r,rr=Math.max(rx,ry,rz)*SC+1,cx=GX+cv.x*SC,cy=GY-cv.y*SC;
       const dX=-m[2]/rx,dY=-m[5]/ry,dZ=-m[8]/rz,a=dX*dX+dY*dY+dZ*dZ;
       for(let Y=Math.max(0,Math.floor(cy-rr));Y<=Math.min(CH-1,Math.ceil(cy+rr));Y++)for(let X=Math.max(0,Math.floor(cx-rr));X<=Math.min(CW-1,Math.ceil(cx+rr));X++){
@@ -1334,11 +1367,11 @@ var starAdd=(l,t)=>{const p=l.split(';'),nm=p[0].split(' '),st=nm.find(w=>w[0]==
 const XST=[],T26=[];for(const l of `Jad Bellingam RMD 5|Din Husen RMD 4|Brahim Dias RMD 21|Mark Kukurela RMD 17|Ibra Konata RMD 16|Bernar Silvo B RMD 20|Denzo Dumfris RMD 24|Yan Diomando RMD 25|Endrik Felipo RMD 9|Dani Karvahal -|Dani Sebalo RBT 21|Antoni Gordan BCL 14|Rodrigon Hernan BCL 16|Karim Adeyema BCL 17|Gabrio Jesuso BCL 9|Joan Kanselo BCL 2|Robet Levandos -|Feran Tores PSJ 9|Rafa Arauho LVM 4|Marko Stegan AJK 1|Marko Kasado -|Markus Rashfor MCM 14|Kang-in Lio ATM 7|Jonatan Davido ATM 15|Kristian Romeros ATM 21|Alek Grimalda ATM 22|Morten Hjulman ATM 23|Ademol Lukmen ATM 11|Antoin Grizman ORL 7|Hoze Gimenos -|Kristian Moskera ASH 3|Dodi Lukebako BFK 11|Yusuf Fofana Y SVL 6|Peter Gulaso VRL 1|Troi Parota RBT 9|Sofyan Amraba AJK 4|Viktor Sigankov AJK 11|Danil Blindo AJK 17|Enzo Fernand MCB 8|Jefri Rulo MCB 13|Nathan Ake N -|Jon Stono INM 5|Tijan Rejnder -|Savin Moreiro TOH 26|Omar Marmosh TOH 9|Andre Santoz MCM 17|Yuri Tielman MCM 6|Kasemir Karlos IMA 5|Serjio Buskets -|Jordi Albon -|Bradli Barkola LVM 11|Mo Salahi -|Andi Robertso TOH 25|Kurtis Jono INM 17|Joan Pedron CHD 9|Wesli Fofano CHD 3|Alejan Garnako ASV 21|Liam Delapa -|Robet Sancheso -|Emi Martinos CHD 1|Morgan Rojer CHD 17|Brunho Gimaro ASH 39|Esri Konso ASH 15|Leandro Trosar -|Gabrio Martinel HLL 7|Sandra Tonale TOH 8|Guli Vikario JVT 1|Pap Saro JVT 29|Joan Palhino BFK 6|Amar Dedo NCS 2|Lukas Horniko NCS 1|Nik Voltemar JVT 27|Nikolas Jakso ASV 11|Leon Goretzko ASV 14|Aron Wan Bisako ASV 29|Oli Watkinson HLL 11|Lukas Dignes PSJ 12|Lukas Pakito FLM 20|Raul Himenos -|Hari Wilsono H -|Yan Somero -|Davide Fratesa LZA 16|Benjam Pavarda -|Gonsalo Ramosa ACM 9|Rafa Leaon -|Kristof Nkunko LPZ 18|Santi Himeno PTO 9|Dusan Vlahova -|Mikel di Gregor -|Viktor Osimena -|Romel Lukako -|Rodrigon Moro ASR 10|Leonardo Balerdo ASR 5|Artem Dovbak -|Yosip Sutalon LZA 13|Albert Gudmunso LZA 10|Valentin Kastela WHU 11|Boula Diao RNS 19|Franko Kesio ATT 79|Pote Gonsalo FRT 8|Pedro Gonsalvo P -|Moize Keno -|Robin Gosen -|Edin Dzeka -|Ismael Saibaro BMN 11|Joye Vermon DTM 23|Julian Brando AJK 10|Yan Kouto -|Granit Xhako -|Musa Diabio LVK 19|Rokko Reitzo LPZ 27|Rasmus Kristeso -|Aleks Nubelo -|Niko Elvedo -|Romano Shmido -|Leonar Bitenko -|Maghnes Aklioso PSJ 11|Pier Aubama -|Mason Grinwod -|Paul Pogban -|Tilo Kehro AJK 6|Malik Fofano M -|Ayase Uedo LLO 18|Adrien Tomaso RNS 28|Mohamed Meiteo HLL 29|Antonio Silvo A -|Rodrigo Zalazo SPT 10|Marko Leonard AJK 9|Wout Weghor TWN 9|Remko Paasver TWN 22|Kwintin Timbo Q -|Raheem Sterlino -|Sven Mijnano PSW 10|Stije Reso AZA 6|Darwo Nunezo -|Riyad Mahrezo -|Golo Kanto -|Jon Ariaso PLM 11`.split('|')){const m=l.match(/^(.*?) (?:-|([A-Z]{3}) (\d+))$/),S=m&&STARS.find(x=>x.fn===m[1]);if(!S){T26.push(l);continue;}if(!m[2]){STARS.splice(STARS.indexOf(S),1);XST.push(S);}else{const t=TEAMS.findIndex(T=>T.s===m[2]&&T.lid!=='NAT');if(t<0){T26.push(l);continue;}S.t=t;S.num=+m[3];}}
 /* jersi laman 2026/27 Liga Super: warna & corak ikut keluaran rasmi; tiada logo atau penaja sebenar */
 const KITX={K_JDK:{sl:0x0d2b74,x:0x05143c,f:(x,y,z)=>Math.abs(x)>.93&&z>-.3?2:Math.sin(x*5.5+y*13+Math.sin(x*7+y*2)*1.6)>.62?22:1},
- K_SLG:{sl:0x7c1420,f:(x,y)=>Math.abs(x)>.95?2:1},K_SBH:{sl:0xd8202a,x:0xa00e18,f:(x,y)=>Math.sin(y*9+Math.abs(x)*5)>.7?22:1},
- K_TRG:{sk:0xf4f4f4,sl:0xf4f4f4,f:(x,y,z)=>Math.cos(Math.atan2(x,z)*15)>.62?2:1},K_KLS:{sk:0xe01a22,sl:0xe01a22,f:(x,y,z)=>{const a=Math.abs(Math.atan2(x,Math.abs(z)));return a<.15||(a>.55&&a<.86)?2:1;}},
+ K_SLG:{sl:0x7c1420,f:(x,y,z)=>Math.abs(x)>.95&&Math.abs(z)<.26?2:1},K_SBH:{sl:0xd8202a,x:0xa00e18,f:(x,y)=>Math.sin(y*9+Math.abs(x)*5)>.7?22:1},
+ K_TRG:{sk:0xf4f4f4,sl:0xf4f4f4,f:(x,y,z,X,Z)=>Math.cos((Math.abs(X)<.93?X*(z<0?-1:1):Z)*15.7)>.62?2:1},K_KLS:{sk:0xe01a22,sl:0xe01a22,f:(x,y,z,X)=>{const a=Math.abs(X);return a<.14||(a>.46&&a<.74)?2:1;}},
  K_PNG:{sl:0x16265e,x:0x24408e,f:(x,y,z)=>{const w=Math.sin(x*7+Math.sin(y*6)*1.8)*Math.cos(y*8+x*2);return w>.72?2:w>.38?22:1;}},K_NSB:{sl:0xd8262a,x:0x1b1b1b,f:(x,y)=>Math.abs(x)>.95?22:Math.abs(x)>.87?2:1},
  K_KCH:{sk:0xf4f4f4,sl:0x0b6a48,x:0xf4f4f4,f:(x,y,z)=>(z>=0?x<0:x<0)?22:1},K_MLK:{sk:0x14205a,sl:0xe01c1c,f:(x,y)=>Math.abs(x)>.94?2:1},K_KLT:{sl:0xc40a30,f:()=>1},
- K_SCF:{sl:0xf4f4f4,f:(x,y)=>Math.abs(x)>.95?2:1},K_BRN:{sk:0x16161a,sl:0x16161a,x:0x16161a,f:(x,y,z)=>Math.cos(Math.atan2(x,z)*7)>.1?22:1}};
+ K_SCF:{sl:0xf4f4f4,f:(x,y,z)=>Math.abs(x)>.95&&Math.abs(z)<.26?2:1},K_BRN:{sk:0x16161a,sl:0x16161a,x:0x16161a,f:(x,y,z,X,Z)=>Math.cos((Math.abs(X)<.93?X:Z)*9.6)>.1?22:1}};
 const KSL=c=>{const k=!c.casual&&KITX[c.pat];return k?21:1;};
 /* jersi tandang: [baju, tepi, seluar]; tanpa sumber = dijana ikut warna kelab */
 {const AWK={JDK:[0xf4f4f6,0x0d2b74,0xf4f4f6],SLG:[0xf4f2ec,0x7c1420,0xf4f2ec],KCH:[0xd8262a,0xf2c230,0x18181c],NSB:[0x2458b8,0xf2c230,0x2458b8],MLK:[0x81c0ff,0x14205a,0x14205a],KLT:[0x0c5a1c,0xf4f4f4,0xf4f4f4],SCF:[0x1c1c22,0xffd23f,0x1c1c22],KLS:[0x15203a,0xe01a22,0x15203a]},K={JDK:[0x0d2b74,0xe02430,0x0d2b74],SLG:[0xd81e22,0xffd23f,0xd81e22],SBH:[0xd8202a,0xffffff,0xd8202a],TRG:[0xf4f4f4,0x18181c,0x18181c],KLS:[0xf4f4f4,0xe01a22,0xf4f4f4],PNG:[0x16265e,0xe2b23a,0x16265e],NSB:[0xe6ba32,0xd8262a,0x1b1b1b],KCH:[0x0b6a48,0xd8262a,0xf4f4f4],MLK:[0xe01c1c,0xffffff,0xe01c1c],KLT:[0xc40a30,0xffffff,0xc40a30],SCF:[0xf4f4f4,0x18181c,0xf4f4f4],BRN:[0xd8202a,0xf2c230,0x16161a]};
@@ -5679,6 +5712,7 @@ function renderHD(c,pose,phi,psi){
   ZB.fill(-1e9);MB.fill(-1);OB.fill(0);
   const J=fk(pose),L=prims(c,J),qV=qMul(qX(psi),qY(-phi));RQS(qV,J.qC);
   for(const p of L){
+    if(p.k===2){kainDraw(p,qV,1);continue;}
     if(p.k===0){const cv=p.c.clone().applyQuaternion(qV),m=_m3.setFromMatrix4(_m4.makeRotationFromQuaternion(qMul(qV,p.q))).elements,[rx,ry,rz]=p.r,rr=Math.max(rx,ry,rz)*SC+1,cx=GX+cv.x*SC,cy=GY-cv.y*SC;
       const dX=-m[2]/rx,dY=-m[5]/ry,dZ=-m[8]/rz,a=dX*dX+dY*dY+dZ*dZ;
       for(let Y=Math.max(0,Math.floor(cy-rr));Y<=Math.min(CH-1,Math.ceil(cy+rr));Y++)for(let X=Math.max(0,Math.floor(cx-rr));X<=Math.min(CW-1,Math.ceil(cx+rr));X++){
@@ -7248,13 +7282,21 @@ function chUI(){const h=!!CHT.out,r=!!CHT.rec,D=CHT.raw?CHT.raw.duration:0,b=(k,
 function ver27(){if(!CAR||CAR.v27)return;CAR.v27=1;try{if(yrs()>0||!TEAMS[CAR.team]||TEAMS[CAR.team].lid!==TEAMS[0].lid)return;const P={},own=CAR.role==='player'?null:CAR.team;for(const t in CAR.sq)for(const p of CAR.sq[t])P[p.id]=p;const used=new Set(own!=null?CAR.sq[own].map(p=>p.id):[]);
  for(const k in CAR.sq){const t=+k;if(t===own)continue;const old=CAR.sq[k],spec=old.filter(p=>p.loan||p.id==='me'),ids=new Set(spec.map(p=>p.id));const L=genSquad(t,CAR.seed).filter(p=>!ids.has(p.id)&&!used.has(p.id)).map(n=>{const o=P[n.id];if(o&&n.star){o.num=n.num;o.pos=n.pos;return o;}return n;});for(const s of spec){const d=L.find(p=>p.num===s.num);if(d){let n=40;while(L.some(p=>p.num===n)||spec.some(p=>p.num===n))n++;d.num=n;}}L.forEach(p=>used.add(p.id));CAR.sq[k]=L.concat(spec);}}catch(e){console.warn('v27',e);}}
 {const _v=ver26;ver26=function(){const r=_v.apply(this,arguments);ver27();return r;};const _n=carNew;carNew=function(){const r=_n.apply(this,arguments);if(CAR)CAR.v27=1;return r;};}
+/* pilihan potongan jersi: pemain sendiri (Ubah Pemain) & pemain lain (Tetapan) */
+if(typeof pl.fit!=='number')pl.fit=0;
+{const _c=cfgFromCust;cfgFromCust=function(){const c=_c.apply(this,arguments);c.fit=pl.fit?1:0;return mkCfg(c);};}
+const FITN={campur:'CAMPUR',longgar:'LONGGAR',ketat:'KETAT'};
+function fitClear(){for(const[k,v]of sprCache){v.dispose();sprCache.delete(k);}try{TRWG.spr.clear();for(const k in TVX)delete TVX[k];}catch(e){}}
+{const _m=m3UI;m3UI=function(){const r=_m.apply(this,arguments);const g=$('m3gr');if(g&&!$('m3ft')){const b=document.createElement('button');b.id='m3ft';b.innerHTML=`<span>JERSI PEMAIN LAIN</span><b>${FITN[FITM]}</b>`;b.onclick=e=>{e.stopPropagation();const K=Object.keys(FITN);FITM=K[(K.indexOf(FITM)+1)%3];try{localStorage.setItem('sfc_fit',FITM);}catch(x){}ac();tone(660,.05,'square',.04);fitClear();m3UI();};g.appendChild(b);}return r;};}
+/* pratonton cipta pemain guna lukisan HD supaya kain nampak jelas */
+setTimeout(()=>{const _p=paintPrev;paintPrev=function(cv,phi,clip,t,mir){try{const v=m3Spr(cfgFromCust(),224,clip,Math.round(t*12)/12,phi);cv.width=cv.height=224;const x=cv.getContext('2d');x.clearRect(0,0,224,224);if(mir){x.translate(224,0);x.scale(-1,1);}x.drawImage(v,0,0);}catch(e){return _p.apply(this,arguments);}};},0);
 /* ---------- menu & cipta pemain ---------- */
 function paintPrev(cv,phi,clip,t,mir){cv.width=CW;cv.height=CH;const tx=getTex(cfgFromCust(),clip,t,mir,phi,12),x=cv.getContext('2d');x.clearRect(0,0,CW,CH);x.drawImage(tx.cv,0,0);}
 function renderCard(){paintPrev($('pcv'),22.5,'idle',0,false);$('pname').textContent=pl.name;$('pnum').textContent='NO. '+pl.num+' · KAKI '+(footL()?'KIRI':'KANAN')+' · '+CELS[pl.cel%CELS.length][0].toUpperCase();
   drawCrest($('crA'),myT());drawCrest($('crB'),opT());$('tnA').textContent=myT().n;$('tnB').textContent=opT().n;$('tlA').textContent=myT().lg;$('tlB').textContent=opT().lg;$('v-tod').textContent='SUASANA: '+TOD[todK].n;}
 document.querySelectorAll('[data-tm]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.tm,d=+b.dataset.d,LT=lgTeams(TEAMS[pl[k]%TEAMS.length].lid),n=LT.length;let v=LT[(LT.indexOf(pl[k])+d+n)%n];const other=k==='team'?pl.opp:pl.team;if(v===other)v=LT[(LT.indexOf(v)+d+n)%n];pl[k]=v;savePl();ac();tone(600,.05,'square',.04);if(k==='team')rebuildKicker();else rebuildKeeper();crowd.recolor(myT(),opT());renderCard();}));
 document.querySelectorAll('[data-tod]').forEach(b=>b.addEventListener('click',()=>{const ks=Object.keys(TOD),d=+b.dataset.tod;todK=ks[(ks.indexOf(todK)+d+ks.length)%ks.length];try{localStorage.setItem('sb3d_tod',todK);}catch(e){}ac();tone(660,.05,'square',.04);applyTOD();renderCard();}));
-const COPT=[['name','NAMA'],['skin','KULIT',SKINS.map(s=>s[0])],['eyes','MATA',EYES],['brow','KENING',BROWS],['mouth','MULUT',MOUTHS],['facial','BULU MUKA',FACIAL],['hair','RAMBUT',HAIRS],['nose','HIDUNG',NOSES],['fs','BENTUK MUKA',FSH],['acc','AKSESORI',FACC],['hc','WARNA RAMBUT',HAIRC.map(h=>h[0])],['boots','KASUT',BOOTS.map(b=>b[0])],['foot','KAKI UTAMA',FEET],['slv','LENGAN JERSI',SLEEVES],['sock','STOKING',SOCKS],['hand','TANGAN',HANDS],['cel','SAMBUTAN GOL',CELS.map(c=>c[0])],['num','NOMBOR']];
+const COPT=[['name','NAMA'],['skin','KULIT',SKINS.map(s=>s[0])],['eyes','MATA',EYES],['brow','KENING',BROWS],['mouth','MULUT',MOUTHS],['facial','BULU MUKA',FACIAL],['hair','RAMBUT',HAIRS],['nose','HIDUNG',NOSES],['fs','BENTUK MUKA',FSH],['acc','AKSESORI',FACC],['hc','WARNA RAMBUT',HAIRC.map(h=>h[0])],['boots','KASUT',BOOTS.map(b=>b[0])],['foot','KAKI UTAMA',FEET],['slv','LENGAN JERSI',SLEEVES],['fit','POTONGAN JERSI',['Longgar','Ketat']],['sock','STOKING',SOCKS],['hand','TANGAN',HANDS],['cel','SAMBUTAN GOL',CELS.map(c=>c[0])],['num','NOMBOR']];
 let cRot=true,cAnim=false,cT=0,cPhi=0,cLast='';
 function buildCreator(){const box=$('copts');box.innerHTML='';
   COPT.forEach(([k,lab])=>{if(k==='name'){box.insertAdjacentHTML('beforeend',`<label>${lab}</label><input id="cname" maxlength="10" autocomplete="off">`);return;}
