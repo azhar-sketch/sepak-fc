@@ -6543,7 +6543,7 @@ $('dnb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 function dnLoop(now){requestAnimationFrame(dnLoop);if(!DNB.on||TUR.on||now-(DNB.l||0)<60)return;DNB.l=now;const tt=now/1000,vh=innerHeight;let t0=performance.now();
  for(const c of $('dnv').querySelectorAll('canvas.dpc:not([data-ok])')){const r=c.getBoundingClientRect();if(r.bottom<-60||r.top>vh+160)continue;const p=dnOrd(+c.dataset.ft)[+c.dataset.f],cf=p&&dnCfg(p,+c.dataset.ft);c.dataset.ok=1;if(cf){const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(pFrame(cf,'idle',0,0,0),51,18,58,62,0,0,44,47);}if(performance.now()-t0>14)break;}
  const m=$('dnv').querySelector('canvas.dsm');if(m)drawStadMini(m,+m.dataset.st,tt);
- const f=$('dnf');if(f){const[t,i]=DNB.st[DNB.st.length-1].a,p=dnOrd(t)[i],cf=dnCfg(p,t),x=f.getContext('2d'),u=tt%9,cl=u<6?'idle':'cheer',ph=u<6?[0,22.5,0,337.5][Math.floor(u/1.5)]:0;x.clearRect(0,0,240,296);x.imageSmoothingEnabled=false;x.fillStyle='#0006';x.beginPath();x.ellipse(120,287,58,8,0,0,7);x.fill();const q=cl==='idle'?u%1.8:u%.44;x.drawImage(m3Spr(cf,296,cl,Math.round(q*8)/8,ph),0,0,296,296,-66,-66,372,372);}}
+ const f=$('dnf');if(f){const[t,i]=DNB.st[DNB.st.length-1].a,p=dnOrd(t)[i],cf=dnCfg(p,t),x=f.getContext('2d'),u=tt%9,cl=u<6?'idle':'gaya',ph=u<6?[0,22.5,0,337.5][Math.floor(u/1.5)]:0;x.clearRect(0,0,240,296);x.imageSmoothingEnabled=false;x.fillStyle='#0006';x.beginPath();x.ellipse(120,287,58,8,0,0,7);x.fill();const q=cl==='idle'?u%1.8:u%1.4;x.drawImage(m3Spr(cf,296,cl,Math.round(q*8)/8,ph),0,0,296,296,-42,-24,324,324);}}
 requestAnimationFrame(dnLoop);
 /* ---------- lawatan stadium 3D ---------- */
 const TSH=[['udara','UDARA'],['padang','PADANG'],['tribun','TRIBUN'],['gol','GOL']];
