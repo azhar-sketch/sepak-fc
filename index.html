@@ -5612,7 +5612,7 @@ const MYST=[
 {const _s=stadOf;stadOf=function(t){const S=_s(t),M=MYST[t];return M?Object.assign(S,{n:M.n,cap:M.cap,year:M.y,roof:M.rc,lamp:t===0?0xd8ecff:S.lamp,note:M.note,my:M}):S;};}
 /* ---------- lukisan latar pixel (0.5 m sepiksel) ---------- */
 const PANW=520,PANH=130,PAN={};
-function panPaint(k,N,dusk){const key=k+(N?'n':dusk?'d':'s');if(PAN[key])return PAN[key];const cv=document.createElement('canvas');cv.width=PANW;cv.height=PANH;const c=cv.getContext('2d'),r=rngS(k.length*977+k.charCodeAt(0)*31+k.charCodeAt(1));r();const W=PANW,H=PANH;
+function panPaint(k,N,dusk){const key=k+(N?'n':dusk?'d':'s');if(PAN[key])return PAN[key];const cv=document.createElement('canvas');cv.width=PANW;cv.height=PANH;const c=cv.getContext('2d'),r=rngS([...k].reduce((a,q)=>(a*31+q.charCodeAt(0))%99991,7));r();const W=PANW,H=PANH;
  const mixc=(a,b,u)=>{const f=i=>Math.round(((a>>i)&255)*(1-u)+((b>>i)&255)*u);return'rgb('+f(16)+','+f(8)+','+f(0)+')';};
  const C=(h,far=0)=>N?mixc(h,0x0d1536,.66+far*.2):dusk?mixc(h,0x8a4668,.38+far*.25):mixc(h,0xa4cbe8,.06+far*.55);
  const p=(x,y,w,h,k2)=>{c.fillStyle=k2;c.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));};
@@ -5643,7 +5643,7 @@ function panPaint(k,N,dusk){const key=k+(N?'n':dusk?'d':'s');if(PAN[key])return 
   brunei(){mount(12,14,.016,0x3a8050,.45);for(let i=0;i<9;i++)bld(20+i*24+(i>3?230:0),11,18+r()*22,0xe4e0d4,.4);p(208,H-36,104,36,C(0xf6f2e6));for(let x=213;x<308;x+=9)p(x,H-22,5,18,glow||C(0xb8a878));dome(260,H-36,26,0xe8b430);minar(196,84);minar(320,84);dome(222,H-36,7,0xe8b430);dome(298,H-36,7,0xe8b430);sea(10);for(let i=0;i<10;i++){const x=6+i*20+(i>4?250:0);p(x,H-15,15,7,C([0x7ab0c8,0xd89a7a,0x9ac08a][i%3]));p(x-1,H-18,17,3,C(0x9a4a3a));p(x+1,H-8,1,6,C(0x5a4030));p(x+12,H-8,1,6,C(0x5a4030));if(N)p(x+5,H-13,3,3,glow);}palm(188,30);palm(340,34);},
   ipoh(){mount(40,24,.012,0x5a8a78,.7);karst(6,84,66);karst(110,64,50);karst(300,104,76);karst(420,88,58);p(206,H-24,86,24,C(0xf4f0e6));for(let x=211;x<288;x+=9)p(x,H-17,5,14,glow||C(0xa89a80));p(238,H-32,22,10,C(0xf8f4ea));dome(249,H-32,11,0xe8e4da);dome(214,H-24,6,0xe8e4da);dome(284,H-24,6,0xe8e4da);trees(9,32);},
   kedah(){mount(8,8,.014,0x6a9a7a,.75);karst(330,86,52);p(214,H-104,5,104,C(0xe4e8ee));for(let j=0;j<12;j++)p(216-(9-Math.abs(j-5)*1.3),H-92+j,(9-Math.abs(j-5)*1.3)*2,1,N?'#8affc0':C(j%3?0xb8ccd8:0x5a7a94));p(216,H-122,1,18,C(0xd8322e));p(96,H-26,46,26,C(0x3a3a40));for(let q=0;q<5;q++)dome(100+q*10,H-26+(q%2?2:0),q===2?9:5,0x34343c);minar(88,48);minar(146,48);paddy();for(let i=0;i<4;i++)house(30+i*130,0xc8a070);palm(190,34);palm(300,30);palm(470,36);}};
- (G[k]||G.bukit)();PAN[key]=cv;return cv;}
+ if(G[k])G[k]();else if(typeof PBDR!=='undefined'&&PBDR[k])PBDR[k]({p,C,N,glow,r,W,H,mount,bld,palm,trees,dome,minar,sea,house,karst,wau});else G.bukit();const kk=Object.keys(PAN);if(kk.length>24)delete PAN[kk[0]];PAN[key]=cv;return cv;}
 /* ---------- bahagian mangkuk stadium asal: kumpul rujukan ---------- */
 const STB={L:[],ends:[],sideL:[],sideR:[],back:[],mast:[],board:[],inst:[],on:null};
 (function(){const near=(a,b)=>Math.abs(a-b)<.06;for(const o of scene.children){const P=o.position,x=P.x,y=P.y,z=P.z;if(o.isInstancedMesh){if(o.material===toon(0x565d74)||o.material===toon(0xd8dcec)){STB.inst.push({o,st:o.material===toon(0x565d74),m0:o.instanceMatrix.array.slice()});}continue;}
@@ -5668,13 +5668,14 @@ function ringMesh(L,seg,colF,opt={}){const pos=[],col=[],uv=[],C=new THREE.Color
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
  const M=opt.basic?new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false,map:opt.map||null}):new THREE.MeshToonMaterial({vertexColors:true,gradientMap:grad,side:THREE.DoubleSide,map:opt.map||null});const m=new THREE.Mesh(g,M);m.receiveShadow=false;return m;}
 function stgKill(){for(const k of['grp','trk'])if(STB[k]){STB[k].traverse(o=>{if(o.isMesh&&o.userData.own){o.geometry.dispose();o.material.dispose();}});scene.remove(STB[k]);STB[k]=null;}STB.rear=[];}
-function stgBuild(M,T,kx,kz){stgKill();const G=STB.grp=new THREE.Group();G.scale.set(kx,1,kz);G.position.z=50-50*kz;scene.add(G);const own=m=>{m.userData.own=1;return m;},half=M.up===2?[[Math.PI*.72,Math.PI*1.28,0],[-Math.PI*.28,Math.PI*.28,0]]:[[Math.PI,Math.PI*2,0],[0,Math.PI,1]];
- const c1=T.shirt,c2=T.trim,adds=(L,seg,cf,o={})=>half.forEach(([a,b,r])=>{const m=own(ringMesh(L,seg/2,cf,Object.assign({a0:a,a1:b},o)));G.add(m);if(r)STB.rear.push(m);});
+function stgBuild(M,T,kx,kz){stgKill();const G=STB.grp=new THREE.Group();G.scale.set(kx,1,kz);G.position.z=50-50*kz;scene.add(G);const own=m=>{m.userData.own=1;return m;},PI=Math.PI,WG=[[PI*.72,PI*1.28,0],[-PI*.28,PI*.28,0]],FULL=[[PI,PI*2,0],[0,PI,1]],half=M.up===2?WG:M.up===3?[[PI*.75,PI*1.25,0],[-PI*.25,PI*.25,0],[PI*.25,PI*.75,1]]:FULL;
+ const c1=T.shirt,c2=T.trim,adds=(L,seg,cf,o={},H=half)=>H.forEach(([a,b,r])=>{const m=own(ringMesh(L,Math.max(6,Math.round(seg*(b-a)/(PI*2)/2)*2),cf,Object.assign({a0:a,a1:b},o)));G.add(m);if(r)STB.rear.push(m);});
  if(M.up){const c=STB.ctx.image.getContext('2d'),r=rngS(T.s.length*77+c1%9999);c.fillStyle=hexS(new THREE.Color(c1).multiplyScalar(.4).getHex());c.fillRect(0,0,128,64);for(let y=0;y<8;y++){c.fillStyle='#0005';c.fillRect(0,y*8+7,128,1);for(let x=0;x<32;x++){if(x%16===0||r()>M.occ)continue;const X=x*4+(y%2),Y=y*8;c.fillStyle=r()<.72?(r()<.75?hexS(c1):hexS(c2)):['#f2f2f2','#ffd23f','#2a62b8','#d8322e'][(r()*4)|0];c.fillRect(X,Y+3,3,4);c.fillStyle=['#f2c9a0','#d9a273','#a8734a'][(r()*3)|0];c.fillRect(X,Y+1,3,2);c.fillStyle='#1a1410';c.fillRect(X,Y,3,1);}}STB.ctx.needsUpdate=true;
-  adds([[50.4,73.4,9.4],[50.4,73.4,12]],64,()=>c1);adds([[50.2,73.2,10.2],[50.2,73.2,11.2]],64,()=>c2,{basic:1});adds([[50.6,73.6,12],[63,86,22.5]],96,()=>0xffffff,{map:STB.ctx,ur:.5});}
+  adds([[50.4,73.4,9.4],[50.4,73.4,12]],64,()=>c1);adds([[50.2,73.2,10.2],[50.2,73.2,11.2]],64,()=>c2,{basic:1});adds([[50.6,73.6,12],[63,86,22.5]],96,()=>0xffffff,{map:STB.ctx,ur:.5});if(M.up===3){const F=[[PI*1.25,PI*1.75,0]];adds([[50.2,73.2,9.2],[63,88,29]],96,()=>0xffffff,{map:STB.ctx,ur:.5},F);adds([[63,88,29],[63.4,88.4,30.6]],96,()=>c1,{},F);}}
  if(M.roof==='daun'){// bumbung gelang ala daun pisang: bilah berombak, tulang daun, bibir LED
   const cf=(i,j)=>i%4===0?0x7cc4f0:i%4===2?0xdcecf8:0xffffff;adds([[42,65,24.5,.9],[50,73,28.5,1.3],[60,83,28.8,1.3],[68,91,24,.6]],96,cf);adds([[68,91,24,.6],[71,94,12],[69,92,0]],96,(i,j)=>i%4===0?0x3a8ad0:i%2?0xe8f2fa:0xb8d8f0);adds([[41.8,64.8,24.1,.9],[41.8,64.8,25,.9]],96,i=>i%8<4?0x7cd4ff:0xffffff,{basic:1});
   for(let i=0;i<26;i++){const[x,z]=sellip(Math.PI+Math.PI*(i+.5)/26,43.5,66.5);const h=new THREE.Mesh(bgeo(.9,.3,.6),lampMat);h.position.set(x,24.2,z);G.add(h);}}
+ if(M.roof!=='daun'&&typeof roofLuar==='function')roofLuar(M,T,{G,own,adds,FULL,WG,half,c1,c2});
  const col=(x,z,h,w=.5)=>{const m=mk(w,h,w,0xd8dce6,.04,false);m.position.set(x,h/2,z);G.add(m);};
  const canopy=s=>{const y=M.up?24:12.6,x0=M.up?55:45;const m=mk(15,.5,112,M.rc,.07,false);m.position.set(s*x0,y,50);m.rotation.z=s*.09;G.add(m);const f=mk(.3,1.5,112,c1,.05,false);f.position.set(s*(x0-7.5),y-.8,50);G.add(f);for(let z=-2;z<=102;z+=13){col(s*(x0+7),z,y+1.4,.7);const t=mk(14,.35,.35,0xe8ecf4,.03,false);t.position.set(s*x0,y+1.7,z);t.rotation.z=-s*.14;G.add(t);}for(let z=0;z<=100;z+=5){const l=new THREE.Mesh(bgeo(.4,.3,.9),lampMat);l.position.set(s*(x0-7),y-1.4,z);G.add(l);}};
  if(M.roof==='main')canopy(1);if(M.roof==='duo'){canopy(1);canopy(-1);}
@@ -5694,9 +5695,9 @@ function stadPan(){const S=STB.on;if(!S)return;const P=TOD[todK],cv=panPaint(S.b
  STB.L.forEach(q=>{const o=q.o,p=q.p;let x=p.x*kx,z=50+(p.z-50)*kz;if(q.half){x=p.x*(1+(kx-1)*.5);z=p.z+((50+(p.z-50)*kz)-p.z)*.5;}o.position.set(x,p.y,z);if(q.k===1)o.scale.set(kx,1,kz);else if(q.k===2)o.scale.set(kz,1,1);if(q.row!=null)o.visible=q.row<rows;});
  STB.inst.forEach(q=>{q.o.scale.set(kx,1,kz);q.o.position.z=50-50*kz;if(q.st){const A=q.o.instanceMatrix.array;A.set(q.m0);for(let i=0;i<q.o.count;i++)if(Math.round((A[i*16+13]-.03)/1.15)>rows)A[i*16+13]=-60;q.o.instanceMatrix.needsUpdate=true;}});
  const occ=M?M.occ:1;fans.forEach(f=>{f.x=f.bx*kx;f.z=50+(f.bz-50)*kz;f.y=(f.by>1.15*rows+.05||f.rk>occ)?-60:f.by;});
- STB.vis=()=>{const nt=!!TOD[todK].night,sh=(L,v)=>L&&L.forEach(o=>o.visible=v&&((halos.includes(o)||beams.includes(o))?nt:true));sh(STB.ends,!open);sh(STB.back,!open);sh(STB.sideL,!open);sh(STB.sideR,!open);sh(STB.mast,!open||M.roof!=='daun');sh(STB.ledS,!open||M.roof==='daun'||!!M.up);sh(STB.led0,!open||M.up===1);STB.bld.forEach(o=>o.visible=!open);if(!open){STB.pan.forEach(m=>m.visible=false);STB.gnd.visible=false;}};STB.vis();
+ STB.vis=()=>{const nt=!!TOD[todK].night,sh=(L,v)=>L&&L.forEach(o=>o.visible=v&&((halos.includes(o)||beams.includes(o))?nt:true));sh(STB.ends,!open);sh(STB.back,!open);sh(STB.sideL,!open);sh(STB.sideR,!open);sh(STB.mast,!open||!(typeof RING!=='undefined'?RING.has(M.roof):M.roof==='daun'));sh(STB.ledS,!open||!!M.up);sh(STB.led0,!open||M.up===1);STB.bld.forEach(o=>o.visible=!open);if(!open){STB.pan.forEach(m=>m.visible=false);STB.gnd.visible=false;}};STB.vis();
  // papan skor & bendera turun ke belakang tribun bila tiada bumbung hujung
- const topY=1.15*rows;if(open){const up=M.up===1,gz=M.roof==='gonjong',bx=gz?-20:up?0:-19;STB.board.forEach(o=>{const q=STB.L.find(l=>l.o===o);o.position.x=q.p.x*1+bx*kx;o.position.y=q.p.y+(up?1.6:topY-9.6);o.position.z=50+(q.p.z-50+(up?-11.4:-10.8))*kz;});(STB.flag||[]).forEach(o=>{const q=STB.L.find(l=>l.o===o);o.position.y=q.p.y-(up?1.2:12.9-topY);});if(STB.led0){STB.led0[0].position.y=up?10.7:13.1;STB.led0[0].position.z=up?50-73.1*kz+.2:STB.led0[0].position.z;}STB.ledS.forEach(o=>{if(M.up){o.position.x=Math.sign(o.position.x)*50.1*kx;o.position.y=10.7;}});STB.ban.forEach(o=>{o.position.y=Math.min(5.6,topY-2.6);});}else{STB.ban.forEach(o=>o.position.y=5.6);}
+ const topY=1.15*rows;if(open){const up=M.up===1,kp=M.up===3,gz=M.roof==='gonjong',bx=gz?-20:up?0:-19;STB.board.forEach(o=>{const q=STB.L.find(l=>l.o===o);o.position.x=q.p.x*1+bx*kx;o.position.y=q.p.y+(kp?17:up?1.6:topY-9.6);o.position.z=50+(q.p.z-50+(kp?-24:up?-11.4:-10.8))*kz;});(STB.flag||[]).forEach(o=>{const q=STB.L.find(l=>l.o===o);o.position.y=q.p.y-(up||kp?1.2:12.9-topY);});if(STB.led0){STB.led0[0].position.y=up?10.7:13.1;STB.led0[0].position.z=up?50-73.1*kz+.2:STB.led0[0].position.z;}STB.ledS.forEach(o=>{if(M.up){o.position.x=Math.sign(o.position.x)*50.1*kx;o.position.y=10.7;}});STB.ban.forEach(o=>{o.position.y=Math.min(5.6,topY-2.6);});}else{STB.ban.forEach(o=>o.position.y=5.6);}
  HDS.ban.forEach(b=>{});
  if(M)stgBuild(M,T,kx,kz);else stgKill();stadPan();return S;};}
 // pandangan perlawanan dari atas: sorok separuh belakang supaya kamera tidak terhalang
@@ -5704,7 +5705,7 @@ function stadPan(){const S=STB.on;if(!S)return;const P=TOD[todK],cv=panPaint(S.b
 /* kad stadium kecil ikut stadium sebenar */
 {const _m=drawStadMini;drawStadMini=function(cv,t,tt){const M=MYST[t];if(!M)return _m(cv,t,tt);if(cv._st!==t||!cv._base){const b=document.createElement('canvas');b.width=120;b.height=60;const c=b.getContext('2d'),T=TEAMS[t];c.imageSmoothingEnabled=false;const g=c.createLinearGradient(0,0,0,40);g.addColorStop(0,'#0a1230');g.addColorStop(1,'#3a4a90');c.fillStyle=g;c.fillRect(0,0,120,60);c.drawImage(panPaint(M.bg,true),100,0,300,130,0,-12,120,52);
   c.fillStyle=hexS(new THREE.Color(T.shirt).multiplyScalar(.6).getHex());c.beginPath();c.ellipse(60,42,54,13,0,Math.PI,0);c.fill();const r=rngS(t+5);for(let i=0;i<260*M.occ;i++){const a=Math.PI+r()*Math.PI,k=.72+r()*.26;c.fillStyle=r()<.6?hexS(T.shirt):r()<.5?hexS(T.trim):'#f2c9a0';c.fillRect(60+Math.cos(a)*54*k,42+Math.sin(a)*13*k,1,1);}
-  c.fillStyle=hexS(M.rc);if(M.roof==='daun'){for(let i=0;i<28;i++){const a=Math.PI+Math.PI*i/27;c.fillStyle=i%2?'#ffffff':'#9ad4f4';c.fillRect(58+Math.cos(a)*56,38+Math.sin(a)*15,5,4);}}else if(M.roof==='gonjong'){for(const x of[24,60,96])for(let j=0;j<9;j++){const w=16-j*.9;c.fillRect(x-w/2-(j>4?(j-4)*1.4:0),30-j*.6,2,2);c.fillRect(x+w/2+(j>4?(j-4)*1.4:0),30-j*.6,2,2);if(j<4)c.fillRect(x-w/2,30-j,w,1);}}else{c.fillRect(92,27,24,3);c.fillRect(112,28,2,14);if(M.roof==='duo'){c.fillRect(4,27,24,3);c.fillRect(6,28,2,14);}}
+  c.fillStyle=hexS(M.rc);if(M.roof==='daun'){for(let i=0;i<28;i++){const a=Math.PI+Math.PI*i/27;c.fillStyle=i%2?'#ffffff':'#9ad4f4';c.fillRect(58+Math.cos(a)*56,38+Math.sin(a)*15,5,4);}}else if(M.roof==='gonjong'){for(const x of[24,60,96])for(let j=0;j<9;j++){const w=16-j*.9;c.fillRect(x-w/2-(j>4?(j-4)*1.4:0),30-j*.6,2,2);c.fillRect(x+w/2+(j>4?(j-4)*1.4:0),30-j*.6,2,2);if(j<4)c.fillRect(x-w/2,30-j,w,1);}}else if(typeof RING!=='undefined'&&RING.has(M.roof)){const k2=M.r2!=null?hexS(M.r2):'#fff';for(let i=0;i<34;i++){const a=Math.PI+Math.PI*i/33,z=M.roof==='kabel'||M.roof==='gelombang'?(i%4<2?2:0):0;c.fillStyle=i%6===0?k2:hexS(M.rc);c.fillRect(58+Math.cos(a)*56,38+Math.sin(a)*15-z,5,4);}if(M.roof==='menara')for(const x of[8,32,84,108]){c.fillStyle=hexS(M.r2);c.fillRect(x,16,5,28);}if(M.roof==='tiang')for(const x of[10,34,82,108]){c.fillStyle=k2;c.fillRect(x,12,2,24);}if(M.roof.startsWith('arka')){c.fillStyle=k2;for(let i=0;i<40;i++){const a=Math.PI*i/39;c.fillRect(60+Math.cos(a)*44,28-Math.sin(a)*18,2,2);}}}else{c.fillRect(92,27,24,3);c.fillRect(112,28,2,14);if(M.roof==='duo'){c.fillRect(4,27,24,3);c.fillRect(6,28,2,14);}}
   if(M.trk){c.fillStyle='#b04a34';c.beginPath();c.ellipse(60,45,46,9,0,0,7);c.fill();}c.fillStyle='#2f8a34';c.beginPath();c.ellipse(60,45,38,6.5,0,0,7);c.fill();c.strokeStyle='#e8f5e0';c.beginPath();c.ellipse(60,45,29,4.5,0,0,7);c.stroke();c.fillStyle='#000c';c.fillRect(0,49,120,11);t35(c,M.n.toUpperCase().replace('STADIUM ','STADIUM ').slice(0,22),4,52,'#ffd23f',1);t35(c,Math.round(M.cap/1000)+'K',116,52,'#fff',1,'r');cv._base=b;cv._st=t;cv.width=120;cv.height=60;}
  const c=cv.getContext('2d');c.drawImage(cv._base,0,0);for(let i=0;i<14;i++)if(Math.sin(tt*6+i*1.7)>.75){c.fillStyle='#fff';c.fillRect(12+((i*23)%96),31+((i*7)%7),1,1);}};}
 /* ================= AKSI v2: 1 lawan 1 & sepak sudut dipertingkat ================= */
@@ -5876,6 +5877,301 @@ ckResolve=function(){CK.phase='done';$('cards').style.display='none';$('hdt').cl
 {const _d=duToShoot;duToShoot=function(){DU.tap={x:1};return _d();};}
 {const _r=renderCard;renderCard=function(){const r=_r.apply(this,arguments);if(state==='menu'&&STB.key!==(MYST[pl.team]?pl.team:-1))try{applyStadium(pl.team,pl.opp);}catch(e){}return r;};
  setTimeout(()=>{try{if(state==='menu')applyStadium(pl.team,pl.opp);}catch(e){}},0);}
+/* ================= STADIUM LIGA LUAR: 108 kelab + 16 negara ================= */
+/* t;nama;kapasiti;tahun;trek;bumbung;tingkat;isi;latar;warna;warna2 */
+;`20;Arena Buriram;32600;2011;0;empat;0;.95;khmer;1f3a8a;ffffff
+21;Stadium Rangsit;19375;1998;1;main;0;.5;bangkok;d8dce4
+22;Kubah Guntur;15000;1998;0;empat;0;.7;bangkok;c8202a
+23;Laman Pelabuhan;8000;1967;0;lama;0;.85;pelabuhan;f08a1a
+24;Stadium Singa Utara;11354;2012;0;lama;0;.6;kuilputih;e8741a
+25;Laman Pathun;10114;2010;0;empat;0;.75;bangkok;d8202c
+26;Taman Naga;10000;2016;0;main;0;.65;bukitthai;f0862a
+27;Stadium Chonbura;8680;2010;0;main;0;.7;pantai;2a62b8
+28;Gelora Lautan Api;38000;2013;1;gelang;2;.95;bandung;2a62b8;ffffff
+29;Gelora Ibu Kota;82000;2022;0;tutup;1;.9;jakarta;c8202a;ffffff
+30;Gelora Pahlawan;46806;2010;1;gelang;2;.92;surabaya;1a8a4a;ffffff
+31;Stadium Kanjurohan;21600;2025;0;gelang;0;.9;malang;1f3a8a;c8202a
+32;Laman Kapten Dipto;18000;2011;0;empat;0;.8;bali;c8202a
+33;Stadium Segira;16000;1970;0;main;0;.8;samarinda;e8741a
+34;Gelora Habibo;8500;2023;0;main;0;.85;makassar;a81c26
+35;Stadium Jatidira;25000;1971;1;gelang;0;.75;semarang;2a62b8;ffffff
+36;Stadium Todoroka;26827;1962;1;main;2;.9;tokyo;4ab0e6
+37;Stadium Shin-Yokohima;72327;1998;1;gelang;2;.6;yokohama;e8ecf4;1f4fa8
+38;Stadium Saitamo;63700;2001;0;sayap;1;.9;fuji;f4f6fa;d8202c
+39;Stadium Kashimo;40728;1993;0;gelang;1;.65;kashima;a81f3c;ffffff
+40;Taman Misaka;30132;2001;0;arka;2;.8;kobe;8a1c3c;ffffff
+41;Stadium Suito;39694;2015;0;gelang;1;.85;osaka;2a3a5a;1f4fa8
+42;Stadium Toyoda;42753;2001;0;tiang;2;.75;nagoya;f4f4f4;ffffff
+43;Taman Sayap Damai;28520;2024;0;sayap;2;.95;hiroshima;f4f6fa;6a3a9a
+44;Taman Al Awal;26000;2015;0;kabel;0;.9;riyadh;f4ecd8;f7d02a
+45;Arena Kerajaan;28000;2023;0;tutup;1;.95;riyadh;20304a;46a0ff
+46;Permata Jeddo;62000;2014;0;mashrabiya;1;.92;jeddah;f0e8d8;f7cc1a
+47;Permata Jeddo;62000;2014;0;mashrabiya;1;.92;jeddah;f0e8d8;1a8a4a
+48;Laman Al Shabaab;15000;2023;0;empat;0;.55;riyadh;f4f4f4
+49;Laman Al Etifak;15000;2023;0;empat;0;.5;teluk;1e8a50
+50;Kota Sukan Buraido;25000;1983;1;main;0;.5;gurun;f7cc1a
+51;Laman Al Fatih;12000;2023;0;main;0;.55;oasis;2a62b8
+52;Stadium Etihar;61000;2002;0;kabel;1;.95;manchester;f4f6fa;6cabdd
+53;Old Traffo;74310;1910;0;empat;1;.98;manchester;f4f4f4;d01f26
+54;Anfilda;61276;1884;0;empat;3;.99;liverpool;c8102e;f4f4f4
+55;Stamfor Bridge;40341;1877;0;empat;1;.96;london;1a4fa8
+56;Stadium Emirata;60704;2006;0;gelang;1;.97;london;e8ecf2;e0242c
+57;Stadium Tottenholm;62850;2019;0;gelang;3;.96;londonkaca;c8d0dc;1b2a5a
+58;Taman Saint Jamos;52305;1892;0;empat;3;.99;tyne;f4f6fa
+59;Vale Park;42640;1897;0;empat;2;.96;birmingham;6a1f3c;8ccaf0
+60;Stadium Stratfor;62500;2012;0;kabel;1;.92;londontimur;f4f4f4;7a2438
+61;Craven Pondok;29600;1896;0;lama;0;.95;thames;5a6070
+62;Bernabow;83186;1947;0;tutupsisi;1;.95;madrid;d8dee8;f6f6f6
+63;Kem Nou;62652;1957;0;terbuka;1;.95;barcelona;8a1f4a;1f4fa8
+64;Metropolitana;70692;2017;0;kabel;1;.95;madrid;f4f4f4;d0282e
+65;Sanchez Pizjuano;43883;1958;0;main;1;.92;sevilla;d8202c
+66;Mestalia;49430;1923;0;main;3;.9;valencia;f08a1a
+67;Laman Seramik;23500;1923;0;main;2;.85;jeruk;f7dc2a
+68;La Kartuja;70000;1999;0;gelang;1;.85;sevilla;f0ece0;2a9a4e
+69;Montilivo;14624;1970;0;main;0;.9;girona;d0282e
+70;San Mamos;53289;2013;0;sayap;1;.96;bilbao;f4f4f4;d8242c
+71;Anoeto;42247;1993;0;bantal;1;.88;sansebastian;8ac0f0;2a62b8
+72;San Siru;75817;1926;0;menara;1;.94;milan;c83a30;d8d2c4
+73;San Siru;75817;1926;0;menara;1;.94;milan;c83a30;d8d2c4
+74;Stadium Torino Putih;41507;2011;0;tiang;1;.97;torino;f4f4f4;16161a
+75;Stadium Maradono;54726;1959;1;rangka;1;.93;napoli;8a98a8;3a9ae0
+76;Olimpiko Rom;70634;1953;1;kabel;1;.93;rom;f4f4f4;e8a030
+77;Olimpiko Rom;70634;1953;1;kabel;1;.75;rom;f4f4f4;8ccaf0
+78;Stadium Bergama;24950;1928;0;empat;0;.96;bergamo;2050a0
+79;Artemia Franki;43147;1931;1;main;2;.8;florence;e8e0d0
+80;Arena Munchin;75000;2005;0;bantal;1;.99;munich;e8ecf4;d8202c
+81;Westfalio;81365;1974;0;tiang;3;1;dortmund;d8dce4;f8e01a
+82;Arena Leverkusa;30210;1958;0;gelang;0;.98;leverkusen;f4f6fa;d8202c
+83;Stadium Leipziga;47800;1956;0;gelang;1;.95;leipzig;e0e4ec;d8202c
+84;Taman Hutan;58000;1925;0;kabel;1;.98;frankfurt;f0f4fa;16161a
+85;Arena Neckaro;60058;1933;0;kabel;1;.97;stuttgart;f8f8f4;d8202c
+86;Taman Borusia;54042;2004;0;gelang;1;.93;hutan;d0d6de;1e9a50
+87;Stadium Wesera;42100;1947;0;gelang;1;.98;bremen;2a4a8a;1e9a50
+88;Taman Putera;48229;1972;0;pisau;1;.98;paris;d8d2c8;1b2a5e
+89;Velodroma;67394;1937;0;gelombang;1;.97;marseille;f6f8fc;46b0e8
+90;Stadium Louiso II;16360;1985;1;main;0;.55;monaco;f0e4cc
+91;Stadium Lumiero;59186;2016;0;gelang;1;.88;lyon;f4f4f8;d8202c
+92;Stadium Mauro;50186;2012;0;tutupsisi;1;.85;lille;c0c8d4;d0202c
+93;Riviero;36178;2013;0;bantal;2;.75;nice;f4f8f4;d8202c
+94;Taman Roazo;29778;1912;0;empat;0;.95;rennes;d8202c
+95;Stadium Feliks;38223;1933;0;empat;3;.99;lens;f7cc1a
+96;Stadium Cahaya;68100;2003;0;arka;1;.95;lisbon;e8eef4;d8202c
+97;Stadium Jose Alvalado;52095;2003;0;tiang;1;.93;lisbon;f0f4e8;f2d02a
+98;Stadium Nago;50033;2003;0;gelombang;1;.94;porto;e8f0fa;1f56b0
+99;Stadium Kuari;30286;2003;0;duo;0;.75;kuari;e8e8ea
+100;Laman Afonso;30029;1965;0;empat;0;.8;istana;f4f4f4
+101;Stadium Besso;28263;1911;0;empat;0;.55;porto;2a2a30
+102;Stadium 22 Jun;5307;1952;0;lama;0;.75;hutan;2a62b8
+103;Stadium Cidado;12046;2004;0;empat;0;.55;istana;d8202c
+104;Arena Yohan Kruif;55865;1996;0;tutupsisi;1;.97;amsterdam;e0e4ea;d8202c
+105;De Kuipa;47500;1937;0;gelang;1;.98;rotterdam;d8d2c8;d8202c
+106;Stadium Filipa;35119;1913;0;empat;1;.96;eindhoven;f4f4f4;d8202c
+107;Stadium Alkmara;19478;2006;0;gelang;0;.93;kincir;d8dce4;c8202a
+108;De Veste;30205;1998;0;gelang;1;.92;hijau;c8202a;ffffff
+109;Galgenward;23750;1982;0;empat;0;.85;utrecht;d8202c
+110;Laman Lenstro;27224;1994;0;empat;0;.8;kincir;2a62b8
+111;Euroborga;22525;2006;0;gelang;0;.92;hijau;2a8a4a;ffffff
+112;Marakano;78838;1950;0;membran;1;.94;rio;f8f8f4;c8202a
+113;Marakano;78838;1950;0;membran;1;.75;rio;f8f8f4;8a1f3c
+114;Laman Palmeira;43713;2014;0;gelang;1;.92;saopaulo;e8ecf0;1a7a4a
+115;Arena Itakero;49205;2014;0;duo;2;.94;saopaulo;f4f4f4
+116;Stadium Morumbo;66795;1960;0;terbuka;1;.75;saopaulo;d8202c;ffffff
+117;Vila Belmira;16068;1916;0;empat;0;.9;santos;f4f4f4
+118;Arena Gremeo;55662;2012;0;gelang;1;.8;portoalegre;d8e4f0;4aa8e0
+119;Stadium Nilto Santo;44661;2007;1;arka;1;.65;rio;f4f4f4;f4f4f4
+120;Taman Kebebasan Miama;26700;2026;0;membran;0;.98;miami;f8f8fa;f5b4cc
+121;Stadium Orlanda;25500;2017;0;empat;0;.92;orlando;5a2d8a
+122;Taman Karsono;27000;2003;0;kabel;0;.85;lapantai;f4f4f4;1b2a5a
+123;Stadium LA FZ;22000;2018;0;empat;3;.98;lapusat;d8b860
+124;Arena Hudsano;25000;2010;0;gelang;0;.8;newyork;c8ccd4;d8202c
+125;Lapangan Lumeno;37722;2002;0;arka;2;.85;seattle;f4f6fa;5a9a3a
+126;Stadium Merso;42500;2017;0;kelopak;1;.95;atlanta;d8dee8;a01c26
+127;Laman Columba;20371;2021;0;empat;0;.97;columbus;2a2a30
+128;Stadium Bukit Jaliil;87411;1998;1;kabel;1;.98;kl;f4f4f4;f7cc1a
+129;Rajamangalo;51560;1998;1;main;2;.9;bangkok;d8dce4
+130;Gelora Bung Karna;77193;1962;1;gelang;1;.97;jakarta;c8ccd4;c8202a
+131;Stadium Negara Tokio;68000;2019;1;kayu;1;.95;tokyo;8a6a48;3a8a4a
+132;Kota Sukan Rajo Fahad;68752;1987;1;kabel;1;.9;riyadh;fcfcf8;1a8a4a
+133;Stadium Wembla;90000;2007;0;arkaputih;1;.97;london;d0d6de;f4f4f4
+134;Bernabow;83186;1947;0;tutupsisi;1;.95;madrid;d8dee8;c8202a
+135;Olimpiko Rom;70634;1953;1;kabel;1;.95;rom;f4f4f4;2a62c0
+136;Olimpia Berlina;74475;1936;1;gelang;1;.95;berlin;e8e4d8;ffffff
+137;Stadium Perancio;80698;1998;1;gelang;1;.96;paris;e0e4ea;1b2a5e
+138;Stadium Cahaya;68100;2003;0;arka;1;.97;lisbon;e8eef4;2a9a4a
+139;Arena Yohan Kruif;55865;1996;0;tutupsisi;1;.98;amsterdam;e0e4ea;f07a1a
+140;Marakano;78838;1950;0;membran;1;.99;rio;f8f8f4;2a9a4a
+141;Monumentalo;85018;1938;0;terbuka;1;.99;buenosaires;d8202c;8ccaf0
+142;Stadium Meadowlando;82500;2010;0;terbuka;1;.93;newyork;a8b0bc;c8202a
+143;Kompleks Rabato;68700;2025;0;mashrabiya;1;.97;rabat;f0e8d8;b01c2c`.split('\n').forEach(l=>{const a=l.split(';');MYST[+a[0]]={n:a[1],cap:+a[2],y:+a[3],trk:+a[4],roof:a[5],up:+a[6],occ:+a[7],bg:a[8],rc:parseInt(a[9],16),r2:a[10]?parseInt(a[10],16):null,rows:+a[2]<10000?6:8};});
+const RING=new Set(['daun','gelang','sayap','kabel','tutup','tutupsisi','mashrabiya','bantal','tiang','menara','rangka','arka','arkaputih','pisau','gelombang','membran','kelopak','kayu']);
+/* ---------- latar bandar dunia ---------- */
+const PBDR={
+ _city(h,n,pal,hmin,hmax,far){const{r,bld,W}=h;for(let i=0;i<n;i++)bld(r()*W,9+r()*12,hmin+r()*(hmax-hmin),pal[i%pal.length],r()*(far||.55));},
+ _spire(h,x,w,ht,k1,k2){const{p,C,H,glow}=h;p(x-w/2,H-ht*.6,w,ht*.6,C(k1));p(x+w/2-Math.max(1,w*.28),H-ht*.6,Math.max(1,w*.28),ht*.6,C(((k1>>1)&0x7f7f7f)+0x181818));for(let j=0;j<ht*.4;j++)p(x-w/2*(1-j/(ht*.4)),H-ht*.6-j,Math.max(1,w*(1-j/(ht*.4))),1,C(k2));for(let y=H-ht*.55;y<H-6;y+=9)p(x-1,y,2,5,glow||C(0x3a4250));},
+ _onion(h,x,ht){const{p,C,H,glow,N}=h;p(x-6,H-ht,12,ht,C(0xb85a3a));p(x+3,H-ht,3,ht,C(0x8a3c28));for(let y=H-ht+6;y<H-8;y+=12)p(x-1,y,3,6,glow||C(0x3a2a24));for(let j=0;j<14;j++){const w=6.4*Math.sin(Math.min(1,(14-j)/9)*1.57)*(j<3?1.05:1);p(x-w,H-ht-j,w*2,1,N?'#4aa088':C(0x58b094));}p(x-.5,H-ht-20,1,7,C(0xf4d060));},
+ _skytower(h,x,ht,k1,pod){const{p,C,H,N}=h;for(let j=0;j<ht;j++){const w=Math.max(1,3.4*(1-j/ht)+1);p(x-w/2,H-j,w,1,C(k1));}p(x-pod/2,H-ht*.74,pod,6,C(0xe8ecf2));p(x-pod/2+1,H-ht*.74+2,pod-2,2,N?'#ffd98a':C(0x5a7a94));p(x-.5,H-ht-10,1,11,C(0xd8322e));},
+ _lattice(h,x,ht,hw,k1){const{p,C,H,N}=h;for(let j=0;j<ht;j++){const u=j/ht,w=hw*Math.pow(1-u,2.1)+1;p(x-w,H-j,Math.max(1,w*.34),1,N?'#ffc868':C(k1));p(x+w-Math.max(1,w*.34),H-j,Math.max(1,w*.34),1,N?'#e0a040':C(((k1>>1)&0x7f7f7f)+0x201810));if(j%5===0)p(x-w,H-j,w*2,1,N?'#ffd890':C(k1));}for(const u of[.22,.46])p(x-hw*Math.pow(1-u,2.1)-2,H-ht*u,hw*Math.pow(1-u,2.1)*2+4,2,N?'#fff0b0':C(k1));p(x-.5,H-ht-6,1,7,N?'#fff':C(k1));},
+ _bridge(h,x0,x1,y,ht,k1,arch){const{p,C,H}=h,w=x1-x0;p(x0-20,H-y,w+40,2,C(k1));if(arch){for(let q=0;q<=w;q++){const u=q/w,a=Math.sin(u*Math.PI)*ht;p(x0+q,H-y-a,1.4,2.6,C(k1));if(q%7===0&&a>3)p(x0+q,H-y-a,1,a,C(k1));}p(x0-3,H-y-6,5,y+6,C(0xb8b0a0));p(x1-2,H-y-6,5,y+6,C(0xb8b0a0));}else{for(const X of[x0+w*.22,x1-w*.22]){p(X-1,H-y-ht,3,ht+y,C(k1));}for(let q=0;q<=w;q++){const u=q/w,z=u<.22?u/.22:u>.78?(1-u)/.22:Math.pow(Math.abs(u-.5)/.28,2);p(x0+q,H-y-1-ht*Math.min(1,z),1,1,C(k1));if(q%5===0)p(x0+q,H-y-ht*Math.min(1,z),1,ht*Math.min(1,z),C(k1));}}},
+ _wheel(h,x,y,R,k1){const{p,C,H,N}=h;for(let a=0;a<6.28;a+=.05)p(x+Math.cos(a)*R,H-y+Math.sin(a)*R,1.4,1.4,N?'#8ae0ff':C(k1));for(let a=0;a<6.28;a+=.52)for(let q=0;q<R;q+=1.6)p(x+Math.cos(a)*q,H-y+Math.sin(a)*q,.8,.8,C(k1));for(let q=0;q<y;q++){p(x-q*.35,H-y+q,1.4,1,C(k1));p(x+q*.35,H-y+q,1.4,1,C(k1));}for(let a=0;a<6.28;a+=.52)p(x+Math.cos(a)*R-1,H-y+Math.sin(a)*R-1,3,3,N?'#ffd98a':C(0xd8322e));},
+ _gable(h,x0,n,pal){const{p,C,H,glow,r}=h;for(let i=0;i<n;i++){const x=x0+i*13,t=20+((i*7)%5)*2.2,k=pal[i%pal.length];p(x,H-t,12,t,C(k));for(let j=0;j<7;j++)p(x+j*.85,H-t-j,12-j*1.7,1,C(i%2?k:0xf0ece0));for(let y=H-t+3;y<H-5;y+=6)for(const q of[2,6,9])p(x+q,y,2,4,h.N?(r()<.6?glow:'#2a2030'):C(0xf0f4f8));p(x+5,H-5,3,5,C(0x3a2a20));}},
+ _volcano(h,x,w,ht,k1,snow){const{p,C,H,r}=h;for(let q=0;q<w;q++){const u=Math.abs(q/w-.5)*2,y=ht*Math.pow(1-u,1.35)*(u<.07?.94:1)+3,Y=H-y;p(x+q,Y,1,y,C(q>w*.52?((k1>>1)&0x7f7f7f)+0x141822:k1,.3));if(snow&&y>ht*.62)p(x+q,Y,1,(y-ht*.6)*(.55+r()*.5),C(q>w*.52?0xc4d0e4:0xf8fafc,.05));}},
+ _alps(h,k1){const{p,C,H,W,r}=h;const a=r()*9;for(let x=0;x<W;x++){const s=Math.abs(((x*.045+a)%2)-1),s2=Math.abs(((x*.11+a*2)%2)-1),y=30+34*s+13*s2+r()*1.5,Y=H-y,dn=((x*.045+a)%2)>1;p(x,Y,1,y,C(dn?0x6a7a96:0x8898b0,.45));if(y>50)p(x,Y,1,(y-46)*(.5+r()*.35),C(dn?0xc8d4e8:0xffffff,.15));}},
+ _basil(h,x,y){const{p,C,H,dome,glow}=h;p(x-14,H-y-16,28,16,C(0xf4f0e4));dome(x,H-y-16,8,0xf0ece0);p(x+9,H-y-32,5,32,C(0xf4f0e4));p(x+10,H-y-38,3,6,C(0xe8c23a));for(let q=-11;q<10;q+=6)p(x+q,H-y-11,3,7,glow||C(0x8a8474));},
+ _chris(h,x,y){const{p,C,H,N}=h,k=N?'#fff6d8':C(0xf4f4f0);p(x-1,H-y-13,3,10,k);p(x-6,H-y-11,13,2,k);p(x-1,H-y-16,3,3,k);p(x-2,H-y-3,5,3,C(0xb0a898));},
+ _torii(h,x,s){const{p,C,H}=h,k=C(0xe0402a);p(x-9*s,H-20*s,2.4*s,20*s,k);p(x+7*s,H-20*s,2.4*s,20*s,k);p(x-13*s,H-23*s,27*s,2.6*s,k);p(x-14*s,H-25*s,29*s,2*s,C(0x3a2a2a));p(x-10*s,H-16*s,21*s,1.8*s,k);},
+ _castle(h,x,s){const{p,C,H,glow}=h;p(x-24*s,H-12*s,48*s,12*s,C(0x9a9488));[[20,12],[16,12],[11,11],[7,9]].reduce((y,[w,t],i)=>{p(x-w*s,H-y-t*s,w*2*s,t*s,C(0xf6f4ee));for(let q=-w+3;q<w-2;q+=5)p(x+q*s,H-y-t*s*.6,2*s,3*s,glow||C(0x3a4048));for(let j=0;j<4*s;j++)p(x-(w+4)*s+j*1.4,H-y-t*s-j,((w+4)*2)*s-j*2.8,1,C(0x3f7a6a));return y+t*s+2*s;},12*s);p(x-1,H-70*s,2,5,C(0xf0c040));},
+ _fort(h,x,y){const{p,C,H}=h;p(x-34,H-y-14,68,14,C(0xb8ac94));for(let q=-34;q<34;q+=5)p(x+q,H-y-17,3,3,C(0xb8ac94));for(const[q,t]of[[-34,24],[-8,34],[28,24]]){p(x+q,H-y-t,9,t,C(0xc8bca4));p(x+q+6,H-y-t,3,t,C(0x948a74));for(let j=0;j<9;j+=3)p(x+q+j,H-y-t-3,2,3,C(0xc8bca4));}},
+ _pines(h,n,ht){const{p,C,H,W,r}=h;for(let i=0;i<n;i++){const x=r()*W,t=ht*(.7+r()*.6);for(let j=0;j<t;j++)p(x-(j%4+j*.22)*.5,H-t+j,(j%4+j*.22),1,C(j%4<2?0x2a6a3c:0x1c5230));}},
+ _crane(h,x,k1){const{p,C,H}=h;p(x,H-44,2,44,C(k1));p(x+12,H-44,2,44,C(k1));p(x-20,H-46,46,3,C(k1));for(let q=0;q<20;q++)p(x+6-q*1.2,H-58+q*.6,1,1,C(k1));p(x+5,H-60,2,15,C(k1));p(x-14,H-43,1,18,C(0x3a3a40));p(x-17,H-25,7,4,C(0xd8a030));},
+ _stacks(h,n){const{p,C,H,W,r}=h;for(let i=0;i<n;i++){const x=20+r()*(W-40),w=30+r()*24;p(x,H-18,w,18,C(0xa4523a));for(let q=0;q<w-6;q+=7){for(let j=0;j<5;j++)p(x+q+j,H-18-j,7-j,1,C(0x7a4030));p(x+q+2,H-12,3,5,h.glow||C(0x4a5664));}const X=x+w*.7;p(X,H-52,4,52,C(0xb8604a));p(X,H-52,4,2,C(0x4a3028));if(!h.N)for(let j=0;j<5;j++)p(X+2+j*3,H-57-j*2,5+j,3,'#d8dce488');}},
+ _pagoda(h,x,k){const{p,C,H,N}=h;p(x-12,H-16,24,16,C(0xf4f0e4));let y=16;for(let i=0;i<5;i++){const w=17-i*3;for(let j=0;j<4;j++)p(x-w+j*1.6,H-y-j,(w-j*1.6)*2,1,N?'#f0b848':C(k));p(x-w*.5,H-y-9,w,5,C(0xf0e4c8));y+=9;}for(let j=0;j<16;j++)p(x-(16-j)*.12,H-y-j,(16-j)*.24+1,1,N?'#ffe08a':C(0xf0c040));},
+ _prang(h,x,ht,k){const{p,C,H,N}=h;for(let j=0;j<ht;j++){const u=j/ht,w=(u<.18?15:13*Math.pow(1-u,.62))+(j%6<2?1.6:0);p(x-w,H-j,w*2,1,N?(j%6<2?'#ffd070':'#c08a3a'):C(j%6<2?k:((k>>1)&0x7f7f7f)+0x403020));}p(x-.5,H-ht-7,1,8,C(0xf0d060));},
+ bangkok(h){h.sea(6);PBDR._city(h,40,[0x9ab0c8,0xc4ccd6,0xb8a898,0x86a0bc],24,74);PBDR._prang(h,250,64,0xe8d8b0);PBDR._prang(h,222,38,0xe8d8b0);PBDR._prang(h,278,38,0xe8d8b0);PBDR._pagoda(h,330,0xe0762a);h.trees(9,24);h.palm(190,34);},
+ khmer(h){h.mount(18,14,.012,0x5a9a6a,.6);h.trees(12,60);for(const[x,s]of[[212,42],[236,54],[262,72],[288,54],[312,42]])PBDR._prang(h,x,s,0xc89a78);const{p,C,H}=h;p(190,H-14,144,14,C(0xb08466));for(let x=196;x<330;x+=9)p(x,H-10,4,8,h.glow||C(0x5a3e30));},
+ pelabuhan(h){h.sea(12);PBDR._city(h,28,[0x9ab0c8,0xc4ccd6,0xb8a898],20,60);for(const x of[190,232,274,316])PBDR._crane(h,x,0xe0762a);for(let i=0;i<26;i++)h.p(180+(i%13)*13,h.H-10-Math.floor(i/13)*7,12,6,h.C([0xd8322e,0x2a62b8,0xf0a030,0x2a8a4a][i%4]));},
+ kuilputih(h){h.mount(34,26,.013,0x4a8a68,.45);const{p,C,H}=h,k=C(0xfafcff),d=C(0xc4d0e0);p(224,H-26,72,26,k);for(let i=0;i<3;i++)for(let j=0;j<18;j++){p(224+i*9+j*(36-i*9)/18-6,H-26-i*13-j,1.6,3,k);p(296-i*9-j*(36-i*9)/18+5,H-26-i*13-j,1.6,3,k);p(224+i*9+j*(36-i*9)/18,H-26-i*13-j,(72-i*18)*(1-j/18),1,j%3?k:d);}for(const x of[216,303])for(let j=0;j<26;j++)p(x-(26-j)*.1,H-j-8,(26-j)*.2+1,1,k);p(256,H-82,2,14,k);for(let x=232;x<292;x+=9)p(x,H-18,4,14,h.glow||d);h.trees(9,40);},
+ bukitthai(h){h.mount(26,20,.015,0x3f8a52,.4);h.karst(60,60,46);h.karst(330,74,54);PBDR._pagoda(h,258,0xc83a28);h.trees(10,46);},
+ pantai(h){h.sea(18);h.mount(8,20,.04,0x3a8068,.4,0,330,470);PBDR._city(h,16,[0xf0ece0,0xc4d8e4,0xe0c8a8],20,56,.4);h.p(0,h.H-4,h.W,4,h.C(0xf0dca8));for(const x of[30,96,180,240,316,402,470])h.palm(x,30+h.r()*14);},
+ bandung(h){PBDR._volcano(h,70,360,82,0x5a7a94);h.mount(20,16,.02,0x3f8a5a,.3);PBDR._city(h,18,[0xe0d8cc,0xc8d4dc,0xd8b89a],12,34,.35);h.trees(10,50);},
+ jakarta(h){PBDR._city(h,50,[0x8fa8c4,0xb0bccc,0x7a90ac,0xc4b8a8],28,84);const{p,C,H,N}=h;p(240,H-12,40,12,C(0xe8e4dc));for(let j=0;j<92;j++){const w=j<14?18*(1-j/14)+5:5-j*.02;p(260-w/2,H-12-j,w,1,C(0xf4f2ec));p(260+w/2-1.4,H-12-j,1.4,1,C(0xb8b4a8));}p(253,H-107,14,4,C(0xf4f2ec));for(let j=0;j<9;j++)p(260-(9-j)*.5,H-108-j,(9-j)+1,1,N?'#ffe060':C(0xf0b830));h.trees(9,34);},
+ surabaya(h){h.sea(14);PBDR._city(h,26,[0xb0c0d0,0xd8d0c0,0x8fa8c4],18,48);PBDR._bridge(h,150,370,20,52,0xe8c23a,0);h.trees(8,20);},
+ malang(h){PBDR._volcano(h,20,260,92,0x5a7a8a);PBDR._volcano(h,250,220,70,0x6a8a94);h.mount(18,12,.02,0x3f8a52,.2);for(let i=0;i<8;i++)h.house(40+i*56,0xe0d4c0);h.trees(9,40);},
+ bali(h){PBDR._volcano(h,80,350,86,0x4a7a74);h.sea(8);const{p,C,H}=h;for(const s of[-1,1]){for(let i=0;i<7;i++){const t=58-i*7,w=5+i*3.2;p(s<0?250-w:270,H-t,w,t,C(i%2?0xb86a44:0x8a4a34));}}for(const[x,n]of[[180,7],[336,9]]){p(x-7,H-14,14,14,C(0xa08870));for(let i=0;i<n;i++){const w=15-i*1.4;for(let j=0;j<4;j++)p(x-w+j*2,H-14-i*6-j,(w-j*2)*2,1,C(0x3a3230));p(x-2,H-18-i*6,4,3,C(0xb84a34));}}for(const x of[20,60,120,216,304,390,440,490])h.palm(x,30+h.r()*18);},
+ samarinda(h){h.sea(14);h.mount(16,12,.016,0x3a8050,.4);const{p,C,H}=h;p(214,H-34,92,24,C(0xf0f4f0));h.dome(260,H-34,16,0x3a9ac0);h.dome(226,H-34,8,0x3a9ac0);h.dome(294,H-34,8,0x3a9ac0);for(const x of[196,208,310,322])h.minar(x,66);h.trees(8,30);PBDR._bridge(h,380,500,14,26,0xd8322e,1);},
+ makassar(h){h.sea(18);PBDR._city(h,14,[0xe0dcd0,0xb8c8d8],16,42);const{p,C,H}=h;for(const X of[210,300]){for(let j=0;j<8;j++)p(X-24+j*1.4,H-16+j,58-j*3,1,C(0x7a4a2a));for(const[a,t]of[[-6,40],[14,46]]){p(X+a,H-16-t,1.4,t,C(0x5a3a20));for(let j=0;j<t-4;j++)p(X+a-j*.42,H-18-t+4+j,j*.42,1,C(0xf4f0e4));}for(let j=0;j<28;j++)p(X+20+j*.5,H-44+j,(28-j)*.35,1,C(0xf4f0e4));}for(const x of[30,120,440])h.palm(x,34);},
+ semarang(h){h.mount(20,14,.014,0x4a8a68,.55);PBDR._city(h,16,[0xe0d8cc,0xb8c4d0],16,40);const{p,C,H}=h;p(200,H-28,120,28,C(0xf4eedc));for(let x=205;x<318;x+=8){p(x,H-24,5,8,h.glow||C(0x5a4a40));p(x,H-12,5,9,h.glow||C(0x5a4a40));}for(let j=0;j<10;j++)p(200+j,H-28-j,120-j*2,1,C(0xb8482e));for(const x of[222,298]){p(x-9,H-52,18,52,C(0xf4eedc));h.dome(x,H-52,9,0x8a3a2a);p(x-3,H-44,6,9,h.glow||C(0x5a4a40));}h.trees(9,40);},
+ tokyo(h){PBDR._city(h,62,[0x9ab0c8,0xc8d0da,0x8098b4,0xd0c4b8],22,72);PBDR._lattice(h,262,108,17,0xe8522a);PBDR._skytower(h,360,100,0xd0dce8,9);h.trees(8,26);},
+ yokohama(h){h.sea(12);PBDR._city(h,34,[0xb8c8d8,0xd8dce0,0x8fa8c0],20,62);h.bld(302,24,98,0xd8d4cc,0);PBDR._wheel(h,232,40,28,0xe8ecf4);h.p(180,h.H-16,66,6,h.C(0xe8e4dc));},
+ fuji(h){PBDR._volcano(h,90,340,104,0x5a7aa8,1);PBDR._city(h,34,[0xc8d0da,0x9ab0c8,0xe0d8cc],12,34,.35);h.trees(9,50);},
+ kashima(h){h.sea(8);PBDR._pines(h,90,40);PBDR._torii(h,260,2.1);h.trees(8,24);},
+ kobe(h){h.mount(46,26,.013,0x3f8a5a,.4);h.sea(12);PBDR._city(h,26,[0xd8dce0,0xb0c0d0],18,48);const{p,C,H,N}=h;for(let j=0;j<78;j++){const w=5+7*Math.pow(Math.abs(j/78-.5)*2,1.7);p(256-w/2,H-j,w,1,N?(j%5<2?'#ff6a4a':'#b83020'):C(j%5<2?0xe84030:0xb82a20));}p(249,H-84,14,6,C(0xf0f0f0));},
+ osaka(h){PBDR._city(h,40,[0xb0c0d0,0xd8d4cc,0x8fa8c0],20,58);PBDR._castle(h,260,1.25);h.trees(10,40);},
+ nagoya(h){PBDR._city(h,40,[0xb0c0d0,0xd8d4cc,0x8fa8c0],20,64);PBDR._castle(h,214,1);PBDR._lattice(h,318,82,14,0xc8d0d8);h.trees(9,34);},
+ hiroshima(h){h.mount(36,24,.014,0x4a8a68,.5);h.sea(10);PBDR._torii(h,290,1.9);const{p,C,H}=h;p(196,H-22,40,22,C(0xc0b4a0));p(206,H-36,20,16,C(0xc8bca8));for(let a=0;a<3.2;a+=.16)p(216-Math.cos(a)*10,H-36-Math.sin(a)*12,1.4,1.4,C(0x6a6460));for(let q=-9;q<10;q+=4)p(216+q,H-44,1,8,C(0x6a6460));h.trees(9,34);},
+ _dunes(h){h.mount(16,16,.013,0xd8b070,.35);h.mount(8,12,.021,0xe8c484,.1);},
+ riyadh(h){PBDR._dunes(h);PBDR._city(h,30,[0xe8d4b0,0xd8c4a0,0xb8c4d0],14,50);const{p,C,H,N}=h;for(let j=0;j<112;j++){const w=j<78?22-j*.05:18-(j-78)*.06,cut=j>84&&j<106?(j-84)/22*9+1:0;p(232-w/2,H-j,w/2-cut,1,N?(j%5<2?'#7ac8ff':'#24508a'):C(0x9ac0d8));p(232+cut,H-j,w/2-cut,1,N?(j%5<2?'#5aa0e0':'#1c3e70'):C(0x6a94b4));}p(222,H-113,20,2,C(0xc8e0f0));for(let j=0;j<98;j++){const w=17*Math.pow(1-j/98,.62)+1;p(312-w/2,H-j,w,1,N?(j%6<2?'#ffe0a0':'#6a7a90'):C(j%6<2?0xe8ecf0:0x9ab0c0));}h.dome(312,H-70,6,0xf0c850);for(const x of[40,130,420,480])h.palm(x,30);},
+ jeddah(h){h.sea(16);PBDR._city(h,28,[0xf0e8d8,0xd8d0c0,0xb8c8d4],18,52);const{p,C,H,N}=h;for(let j=0;j<112;j++)p(232+Math.sin(j*.7)*.8-(j>90?2:0),H-j,j>90?5:2+j*.02,1,N?'#dff4ff':'#ffffffd8');p(282,H-30,52,30,C(0xf8f6f0));h.dome(308,H-30,15,0x58c0c8);h.minar(274,58);h.minar(338,58);for(const x of[30,110,180,400,470])h.palm(x,32);},
+ teluk(h){h.sea(16);PBDR._city(h,26,[0xe8dcc4,0xb8c8d4,0xd0d8dc],18,56);PBDR._skytower(h,258,82,0xf0ece0,14);h.dome(258,h.H-64,8,0x58b0c8);for(const x of[30,130,200,320,440])h.palm(x,32);},
+ gurun(h){PBDR._dunes(h);for(let i=0;i<9;i++)h.bld(150+i*26,14,14+h.r()*20,0xe0c49a,.1);const{p,C,H}=h;for(let j=0;j<62;j++){const w=12-j*.14;p(260-w/2,H-j,w,1,C(j%7<2?0xf0dcb0:0xc89a64));}for(const x of[30,80,140,330,392,450,490])h.palm(x,28+h.r()*12);},
+ oasis(h){PBDR._dunes(h);PBDR._fort(h,260,4);for(let x=10;x<510;x+=22)h.palm(x,26+h.r()*18);},
+ manchester(h){PBDR._city(h,26,[0xb0483a,0xc8a08a,0x9aa8b8,0xa85a44],20,46);PBDR._stacks(h,5);h.bld(236,20,98,0x7a94b0,0);h.bld(266,17,84,0x8aa4bc,0);h.bld(292,15,72,0x6a86a4,0);h.trees(8,24);},
+ liverpool(h){h.sea(12);PBDR._city(h,22,[0xb8a898,0xc8ccd0,0xa85a48],18,40);const{p,C,H,N}=h;p(222,H-46,76,46,C(0xd8d0bc));for(let x=227;x<295;x+=7)for(let y=H-42;y<H-4;y+=8)p(x,y,3,5,N?(h.r()<.6?h.glow:'#2a2a3a'):C(0x5a6470));for(const x of[234,286]){p(x-7,H-74,14,28,C(0xe0d8c4));p(x-4,H-68,8,8,N?'#fff0b0':C(0xf4f4f0));p(x-5,H-82,10,8,C(0xd0c8b4));h.dome(x,H-82,5,0x8ab0a0);p(x-3,H-93,6,3,C(0x4a9a80));}PBDR._skytower(h,356,70,0xb0b8c4,14);},
+ london(h){h.sea(7);PBDR._city(h,34,[0xc8c0b0,0xa8b8c8,0xb09a88],16,46);const{p,C,H,N}=h;PBDR._wheel(h,196,36,30,0xe8ecf4);p(246,H-20,66,20,C(0xc8ac78));for(let x=249;x<310;x+=6)p(x,H-16,2,11,N?h.glow:C(0x6a5638));p(256,H-72,12,72,C(0xd0b480));p(258,H-68,8,8,N?'#fffbe0':C(0xf8f8f0));for(let j=0;j<15;j++)p(256+j*.4,H-72-j,12-j*.8,1,C(0x6a7a70));p(300,H-40,11,40,C(0xd0b480));for(let j=0;j<86;j++){const w=(1-j/92)*20;p(364-w/2,H-j,w,1,N?(j%5<2?'#c8e4ff':'#38506c'):C(j%5<2?0xc0d8e8:0x7a9ab4));}h.trees(8,22);},
+ londonkaca(h){PBDR._city(h,34,[0xc0a48c,0xa8b8c8,0xb8624c],14,40);const{p,C,H,N}=h;for(let j=0;j<96;j++){const w=(1-j/102)*24;p(300-w/2,H-j,w,1,N?(j%5<2?'#c8e4ff':'#38506c'):C(j%5<2?0xc0d8e8:0x7a9ab4));}for(let j=0;j<74;j++){const w=18*Math.sin(Math.min(1,(76-j)/50)*1.57)*(j<16?.8+j*.0125:1);p(228-w/2,H-j,w,1,N?((j+3)%8<3?'#8af0d0':'#2a4a58'):C((j+3)%8<3?0x7ab0b4:0x3f6a7a));}h.trees(9,34);},
+ londontimur(h){PBDR._city(h,34,[0xc0a48c,0xa8b8c8,0x8fa4b8],16,48);h.bld(216,22,82,0x7a98b4,0);h.bld(242,24,96,0x86a4c0,0);h.bld(270,22,78,0x7a98b4,0);const{p,C,H}=h;for(let j=0;j<11;j++)p(243+j,H-96-j,22-j*2,1,C(0xd0dce4));for(let j=0;j<74;j++)p(334+Math.sin(j*.35)*7,H-j,3,1,C(0xd8322e));for(let j=0;j<74;j++)p(334-Math.sin(j*.35)*7,H-j,3,1,C(0xb82a28));h.trees(8,26);},
+ thames(h){h.sea(12);h.trees(16,70,0x2f7a3c);PBDR._gable(h,170,14,[0xb8604a,0xc87a5a,0xd8b89a,0xa85040]);h.trees(9,30);},
+ tyne(h){h.sea(12);PBDR._city(h,26,[0xb8a48c,0xa8b4c0,0xa86a50],18,44);PBDR._bridge(h,186,334,24,56,0x4a9a6a,1);h.trees(7,14);},
+ birmingham(h){PBDR._city(h,30,[0xb0604a,0xb8c0c8,0x9ab0c4],18,54);PBDR._stacks(h,3);PBDR._spire(h,232,16,68,0xb8a890,0x6a7a80);const{p,C,H,N}=h;for(let j=0;j<34;j++){const w=54+Math.sin(j*.14)*14;p(306-w/2,H-j,w,1,N?(j%4<2?'#a8c8ff':'#33456a'):C(j%4<2?0xc8d4e4:0x8a9cb4));}h.trees(9,30);},
+ madrid(h){h.mount(26,18,.011,0x8a94a8,.7);PBDR._city(h,34,[0xd8a888,0xe0c8a8,0xc89a78,0xd8d0c0],16,38);[[204,92,14,0x8aa4bc],[230,106,13,0x9ab4c8],[256,104,15,0xa8bccc],[284,98,13,0x7a96b0]].forEach(([x,t,w,k])=>h.bld(x,w,t,k,0));h.trees(8,26);},
+ barcelona(h){h.mount(30,22,.012,0x5a8a68,.55);h.sea(6);PBDR._city(h,34,[0xe0b890,0xd8a078,0xe8d0b0],14,32,.35);const{p,C,H}=h;for(const[x,t]of[[238,72],[250,84],[270,84],[282,72],[260,106]])for(let j=0;j<t;j++){const w=8*Math.pow(1-j/t,.55)+1;p(x-w/2,H-j,w,1,C(j%5<1?0x8a7050:0xc8a878));}p(232,H-26,56,26,C(0xc0a070));for(let x=236;x<286;x+=8)p(x,H-20,3,12,h.glow||C(0x5a4430));h.bld(330,15,60,0x86a4c0,0);for(let j=0;j<62;j++){const w=16*Math.sin(Math.min(1,(64-j)/40)*1.57);p(368-w/2,H-j,w,1,h.N?(j%4<2?'#ff5a8a':'#4a4ad8'):C(j%4<2?0xc05a78:0x5a78b8));}},
+ sevilla(h){PBDR._city(h,34,[0xf4ead4,0xe8c890,0xe0a878],12,26,.3);const{p,C,H}=h;p(246,H-72,17,72,C(0xd8a868));p(258,H-72,5,72,C(0xa87c48));for(let y=H-66;y<H-8;y+=14)p(251,y,6,8,h.glow||C(0x6a4a2c));p(248,H-88,13,16,C(0xe8c088));p(250,H-98,9,10,C(0xe8c088));for(let j=0;j<8;j++)p(251+j*.5,H-98-j,7-j,1,C(0xe0a030));for(let j=0;j<34;j++)p(200+ (j>24?2:0),H-j,j>24?14:18,1,C(0xe0b060));for(const x of[60,160,300,330,420])h.palm(x,34+h.r()*10);h.trees(8,24);},
+ valencia(h){h.sea(8);PBDR._city(h,28,[0xf0dcc0,0xe0b890,0xd8d4cc],14,34);const{p,C,H}=h;for(let q=-40;q<=40;q++){const t=30*Math.sqrt(Math.max(0,1-q*q/1600));p(262+q,H-t,1,t,C(q%5?0xe8f0f6:0x9ab0c0));}for(let j=0;j<62;j++){p(326+j*.42,H-j,2.6,1,C(0xf4f8fa));if(j%3===0)for(let q=0;q<(62-j)*.7;q+=3)p(326+j*.42+q,H-j-q*0+q*.4,1,1,C(0xd8e4ec));}for(let i=0;i<9;i++)for(let j=0;j<18;j++)p(170+i*5+Math.sin(i)*2,H-20-j*Math.sin((i+1)*.31),1.6,1.6,C(0xf4f8fa));for(const x of[40,120,410,470])h.palm(x,34);},
+ jeruk(h){h.mount(26,18,.014,0xa89a78,.55);PBDR._city(h,18,[0xf0dcc0,0xe0a878],12,24,.3);h.trees(13,80,0x2f7a34);for(let i=0;i<120;i++)h.p(h.r()*h.W,h.H-6-h.r()*14,2,2,h.C(0xf0902a));PBDR._spire(h,262,13,60,0xe0b888,0x5a8ab0);},
+ girona(h){h.mount(28,20,.014,0x5a8a5a,.5);h.sea(5);const{p,C,H,r}=h;for(let i=0;i<20;i++){const x=120+i*14,t=22+r()*16;p(x,H-t,13,t,C([0xe8a050,0xd87848,0xf0c878,0xc85a40,0xe8d0a0][i%5]));for(let y=H-t+4;y<H-5;y+=8)for(const q of[2,8])p(x+q,y,3,5,h.glow||C(0x4a6a5a));}p(236,H-66,50,34,C(0xd8c4a0));PBDR._spire(h,282,14,88,0xd8c4a0,0xc0a880);},
+ bilbao(h){h.mount(42,24,.013,0x3f8a4a,.35);h.sea(7);PBDR._city(h,20,[0xd8c8b0,0xb8a898],16,34,.3);const{p,C,H,N}=h;h.bld(330,20,88,0x86a4bc,0);for(let i=0;i<8;i++){const x=204+i*13,t=16+Math.abs(Math.sin(i*1.9))*28;for(let j=0;j<t;j++){const w=17*Math.cos((j/t-.35)*1.3);p(x-w/2+Math.sin(j*.12+i)*3,H-6-j,w,1,N?(i%2?'#b8a878':'#7a7488'):C(j%6<1?0x9aa0a8:i%2?0xd8dce0:0xb8bcc4));}}},
+ sansebastian(h){h.mount(20,14,.014,0x4a8a5a,.55);h.sea(15);h.mount(4,44,.02,0x3f8048,.15,0,120,240);h.mount(4,56,.02,0x3f8048,.15,0,330,450);PBDR._city(h,18,[0xf0e4cc,0xe0d0b8],14,26,.3);PBDR._chris(h,180,26);},
+ milan(h){PBDR._alps(h);PBDR._city(h,34,[0xe0c8a0,0xd8b088,0xc8ccd0],14,40);const{p,C,H,N}=h;p(212,H-34,84,34,C(0xf4ece4));for(let j=0;j<16;j++)p(212+j*2.6,H-34-j,84-j*5.2,1,C(0xe4d8d0));for(let x=212;x<=296;x+=7){const t=46-Math.abs(x-254)*.22+14;for(let j=34;j<t;j++)p(x-.8,H-j,j>t-8?1:2,1,C(0xf8f2ec));}for(let j=0;j<82;j++)p(253-(j<58?1.6:.6),H-j,j<58?4:2,1,C(0xf8f2ec));p(252,H-85,3,4,N?'#ffe060':C(0xf0c030));for(let x=218;x<294;x+=9)p(x,H-26,3,18,h.glow||C(0xa89488));h.bld(340,16,92,0x7a9ab8,0,{top:16});h.bld(364,15,68,0x8aa4bc,0);h.bld(384,13,56,0x6aa078,0);},
+ torino(h){PBDR._alps(h);PBDR._city(h,32,[0xe0c8a0,0xd8a880,0xc8b8a0],14,30,.3);const{p,C,H}=h;p(240,H-40,38,40,C(0xe0c8a0));for(let x=243;x<276;x+=6)p(x,H-34,3,26,h.glow||C(0x8a7454));for(let j=0;j<30;j++){const w=38*Math.pow(1-j/32,.7);p(259-w/2,H-40-j,w,1,C(j%4<1?0x6a7a80:0x94a4a8));}for(let j=0;j<44;j++)p(259-(44-j)*.07,H-70-j,(44-j)*.14+1,1,C(0xb8c4c4));},
+ napoli(h){PBDR._volcano(h,90,340,88,0x6a7494);h.sea(15);const{p,C,H,r}=h;for(let i=0;i<46;i++){const x=r()*h.W,t=12+r()*18;p(x,H-t,11,t,C([0xf0c890,0xe89a70,0xf4e0b8,0xd87a5a][i%4]));p(x+3,H-t+4,2,4,h.glow||C(0x4a5a6a));p(x+7,H-t+4,2,4,h.glow||C(0x4a5a6a));}PBDR._fort(h,360,0);},
+ rom(h){PBDR._city(h,30,[0xe8b888,0xe0a070,0xf0d8b0],12,26,.3);const{p,C,H,N}=h;for(let i=0;i<4;i++){const t=11;for(let q=0;q<92-(i===3?34:i===2?14:0);q+=8){p(170+q,H-(i+1)*t,8,t,C(0xd8b48a));p(172+q,H-(i+1)*t+3,4,t-3,N?'#ffb050':C(0x7a5a40));}}p(296,H-34,62,34,C(0xf0e4cc));h.dome(327,H-46,17,0x9ab0b4);p(310,H-46,34,12,C(0xf0e4cc));for(let x=299;x<356;x+=7)p(x,H-28,3,20,h.glow||C(0xa8987c));PBDR._pines(h,10,30);h.trees(18,12,0x2f6a34);},
+ bergamo(h){PBDR._alps(h);const{p,C,H,r}=h;for(let x=130;x<400;x++){const t=34*Math.sin((x-130)/270*Math.PI);p(x,H-t,1,t,C(0x4a7a48));if(t>26)p(x,H-t,1,6,C(0xc8b490));}for(let i=0;i<14;i++)h.p(200+i*9,H-44-r()*8,9,14,C([0xe0c090,0xd8a478,0xf0dcb8][i%3]));for(const[x,t]of[[228,78],[262,86],[296,74]]){p(x-4,H-t,8,t-30,C(0xc8a87c));p(x-5,H-t-2,10,2,C(0xa88a60));}h.dome(278,H-56,8,0x8ab0a4);h.trees(9,34);},
+ florence(h){h.mount(26,18,.014,0x7a9a68,.5);PBDR._city(h,36,[0xf0d0a0,0xe8b884,0xd89a68],12,24,.25);const{p,C,H}=h;p(224,H-34,74,34,C(0xf4e8d8));p(258,H-50,36,16,C(0xf4e8d8));for(let j=0;j<27;j++){const w=36*Math.sqrt(1-Math.pow(j/28,2));p(276-w/2,H-50-j,w,1,C(j%6<1?0xf4e8d8:0xd0603a));}p(273,H-86,6,10,C(0xf8f0e4));p(210,H-74,12,74,C(0xf0dcd0));for(let y=H-70;y<H-6;y+=13)p(214,y,4,8,h.glow||C(0x8a6a5a));p(340,H-42,24,42,C(0xc89a64));p(347,H-76,8,34,C(0xc89a64));p(345,H-78,12,5,C(0xb0844f));},
+ munich(h){PBDR._alps(h);PBDR._city(h,34,[0xf0dcb8,0xe8c898,0xd8d4cc],14,28,.3);h.p(238,h.H-36,44,36,h.C(0xb85a3a));for(let j=0;j<16;j++)h.p(238+j*.6,h.H-36-j,44-j*1.2,1,h.C(0xc8502e));PBDR._onion(h,238,70);PBDR._onion(h,256,70);PBDR._skytower(h,350,104,0xb8bec8,11);h.trees(8,24);},
+ dortmund(h){PBDR._city(h,26,[0xb86a50,0xb8bcc0,0xa8a094],16,38);PBDR._stacks(h,3);const{p,C,H,N}=h;p(230,H-56,44,56,C(0x8a5440));p(238,H-72,28,16,C(0x9a6048));for(let x=234;x<272;x+=8)p(x,H-50,4,44,h.glow||C(0x4a3830));const k=N?'#ffe040':C(0xf0c020);p(243,H-94,4,20,k);p(257,H-94,4,20,k);p(243,H-76,18,4,k);PBDR._skytower(h,330,100,0xc8ccd0,13);h.trees(9,34);},
+ leverkusen(h){PBDR._stacks(h,5);PBDR._city(h,22,[0xb8bcc4,0x9aa8b4],16,36);h.bld(286,18,92,0x8aa4bc,0);const{p,C,H}=h;for(let j=0;j<70;j++){const w=j<48?6:6+20*Math.sin((j-48)/22*3.14);p(240-w/2,H-j,w,1,C(j%6<1?0x8a94a0:0xe4e8ee));}h.trees(10,44);},
+ leipzig(h){PBDR._city(h,30,[0xe8d0a0,0xd8b088,0xc0c4c8],14,34);const{p,C,H}=h;for(let j=0;j<78;j++){const w=j<20?46-j*.9:j<60?24:24-(j-60)*.6;p(258-w/2,H-j,w,1,C(j%8<1?0x4a443c:0x7a7264));}p(253,H-16,10,16,h.glow||C(0x3a342c));h.bld(330,17,98,0x9aaabc,0);h.trees(11,44);},
+ frankfurt(h){PBDR._city(h,30,[0xc8b8a0,0xa8b4c0],16,42);[[196,74,14],[214,92,15],[234,108,14,12],[256,84,17],[278,100,13],[298,88,15],[320,70,16],[342,60,15]].forEach(([x,t,w,o],i)=>h.bld(x,w,t,[0x7a96b4,0x9ab0c4,0x6a86a4,0xb0bcc8][i%4],0,o?{top:o}:{}));h.trees(14,60,0x2a6a34);},
+ stuttgart(h){h.mount(34,18,.016,0x5a8a48,.35);for(let i=0;i<160;i++)h.p(h.r()*h.W,h.H-10-h.r()*26,1,3,h.C(0x3f6a30));PBDR._city(h,18,[0xf0dcc0,0xe0b090],12,26,.2);PBDR._skytower(h,262,106,0xd0d4d8,14);h.trees(8,24);},
+ hutan(h){h.mount(20,14,.014,0x4a8a58,.55);PBDR._pines(h,120,36);PBDR._spire(h,262,12,62,0xd8c8b0,0x4a5a60);h.trees(10,30);},
+ bremen(h){PBDR._city(h,20,[0xc87a5a,0xe8d0a8],14,26,.3);PBDR._gable(h,176,14,[0xc8604a,0xe0a468,0xb85040,0xd8c090]);PBDR._spire(h,236,15,96,0xb8a88c,0x4aa088);PBDR._spire(h,262,15,96,0xb8a88c,0x4aa088);h.trees(8,24);},
+ berlin(h){PBDR._city(h,34,[0xc8c0b0,0xa8b4c0,0xd8c8a8],16,40);const{p,C,H,N}=h;p(180,H-34,60,7,C(0xe0cc9c));for(let x=182;x<240;x+=11)p(x,H-28,4,28,C(0xd8c090));p(200,H-41,20,7,C(0xd8c090));p(204,H-49,12,8,C(0x5ab09a));for(let j=0;j<108;j++){const w=Math.max(1,5*(1-j/108)+.6);p(300-w/2,H-j,w,1,C(0xd0d4da));}for(let j=-8;j<9;j++)p(300-Math.sqrt(64-j*j+1),H-82+j,Math.sqrt(64-j*j+1)*2,1,N?(j%3?'#ffe0a0':'#a8b8d0'):C(j%3?0xc8d0da:0x8a96a8));h.trees(10,40);},
+ paris(h){PBDR._city(h,46,[0xe8dcc4,0xd8ccb8,0xf0e4cc],18,28,.35);for(let i=0;i<40;i++)h.p(h.r()*h.W,h.H-28-h.r()*3,12,3,h.C(0x7a8494,.2));PBDR._lattice(h,262,118,26,0xa07a54);h.dome(360,h.H-34,11,0xe0b83a);h.p(348,h.H-34,24,34,h.C(0xe8dcc4));h.trees(9,40);},
+ marseille(h){h.sea(12);const{p,C,H}=h;for(let x=60;x<460;x++){const t=22+30*Math.pow(Math.sin((x-60)/400*Math.PI),2)+h.r()*3;p(x,H-t,1,t,C(x%7<2?0xc8bca0:0xe0d4b8,.15));}PBDR._city(h,26,[0xf4dcb0,0xe8b888,0xf0e4cc],14,26,.2);PBDR._basil(h,262,50);for(let i=0;i<9;i++){const x=20+i*56;p(x,H-6,14,3,C(0xf4f4f4));p(x+6,H-26,1,20,C(0xe8e8e8));}},
+ monaco(h){const{p,C,H,r}=h;for(let x=0;x<h.W;x++){const t=62+18*Math.sin(x*.021)+9*Math.sin(x*.07)+r()*3;p(x,H-t,1,t,C(x%9<3?0x9a9484:0xb4ac98,.35));if(x%3===0)p(x,H-t+6+r()*20,2,3,C(0x5a7a4a,.3));}h.sea(12);PBDR._city(h,34,[0xf4e4c8,0xf0d0b0,0xe8dcd0],18,44,.2);for(let i=0;i<10;i++){const x=16+i*52;p(x,H-8,22,4,C(0xfafafa));p(x+5,H-12,10,4,C(0xf0f4f8));p(x+9,H-17,1,5,C(0xd8dce0));}},
+ lyon(h){h.sea(8);const{p,C,H}=h;for(let x=100;x<420;x++){const t=40*Math.pow(Math.sin((x-100)/320*Math.PI),1.3);p(x,H-t,1,t,C(0x4a7a48,.15));}p(236,H-62,48,24,C(0xf8f4ec));for(const x of[234,250,270,286]){p(x-3,H-76,7,38,C(0xfcf8f0));for(let j=0;j<6;j++)p(x-3+j*.5,H-76-j,7-j,1,C(0xe8e0d0));}PBDR._city(h,34,[0xf0c890,0xe8a478,0xf4dcb8],16,28,.15);h.bld(400,15,82,0xb87858,0);PBDR._lattice(h,320,74,8,0xa0785a);},
+ lille(h){PBDR._city(h,20,[0xc8705a,0xd8b088],14,28,.3);PBDR._gable(h,140,18,[0xc85a44,0xe0a468,0xd87a58,0xb84838,0xe8c890]);const{p,C,H}=h;p(300,H-92,14,92,C(0xf0e4d0));p(310,H-92,4,92,C(0xc0b49c));p(302,H-86,10,10,h.N?'#fff0b0':C(0xf8f8f0));h.dome(307,H-92,7,0xc8a050);PBDR._spire(h,240,14,74,0xb85a44,0x5a6a78);},
+ nice(h){h.mount(38,24,.013,0x6a9070,.5);h.sea(13);PBDR._city(h,32,[0xf4c890,0xf0a878,0xf8e0b0,0xf4f0e8],18,36,.25);const{p,C,H}=h;p(236,H-34,48,34,C(0xfaf8f4));h.dome(260,H-34,10,0xe87a98);for(let x=240;x<282;x+=7)p(x,H-28,3,22,h.glow||C(0x9ab0c0));for(const x of[30,80,140,200,310,360,420,480])h.palm(x,32+h.r()*8);},
+ rennes(h){PBDR._city(h,18,[0xe0d4c0,0xb8c0c8],14,28,.3);const{p,C,H}=h;for(let i=0;i<13;i++){const x=170+i*14,t=24+((i*5)%4)*3,k=[0xf4ecd8,0xe8b8a0,0xf0dca0,0xb8d0d8][i%4];p(x,H-t,13,t,C(k));for(let y=0;y<t;y+=7)p(x,H-t+y,13,1,C(0x8a3a2a));p(x,H-t,1,t,C(0x8a3a2a));p(x+6,H-t,1,t,C(0x8a3a2a));for(let j=0;j<8;j++)p(x+j*.8,H-t-j,13-j*1.6,1,C(0x4a5460));p(x+2,H-t+9,3,4,h.glow||C(0x4a5a6a));p(x+8,H-t+9,3,4,h.glow||C(0x4a5a6a));}PBDR._spire(h,250,15,80,0xd8d0c0,0x5a6a78);PBDR._spire(h,272,15,80,0xd8d0c0,0x5a6a78);h.trees(9,30);},
+ lens(h){PBDR._volcano(h,60,190,74,0x4a4a54);PBDR._volcano(h,190,170,60,0x54545e);PBDR._gable(h,150,16,[0xb85a44,0xa84a38]);const{p,C,H}=h;p(372,H-74,3,74,C(0x6a7a88));p(396,H-54,3,54,C(0x6a7a88));for(let j=0;j<46;j++)p(374+j*.55,H-72+j,2,2,C(0x6a7a88));for(let a=0;a<6.28;a+=.12)p(376+Math.cos(a)*8,H-78+Math.sin(a)*8,1.6,1.6,C(0xc84a34));h.trees(9,30);},
+ lisbon(h){h.sea(14);const{p,C,H,r}=h;for(let i=0;i<60;i++){const x=r()*300,b=Math.max(0,22*Math.sin(x/300*Math.PI)),t=12+r()*12;p(x,H-t-b,11,t+b,C([0xf8e8c8,0xf0b888,0xf4f0e4,0xe8d088][i%4]));p(x-1,H-t-b-2,13,3,C(0xc85a3a));p(x+3,H-t-b+4,2,4,h.glow||C(0x5a6a7a));}PBDR._fort(h,130,26);PBDR._bridge(h,268,520,22,50,0xd8402c,0);h.mount(18,8,.03,0x5a8a5a,.3,0,430,519);PBDR._chris(h,470,24);},
+ porto(h){h.sea(12);const{p,C,H,r}=h;for(let i=0;i<54;i++){const x=(i%2?0:320)+r()*200,b=26*(i%2?1-x/220:(x-300)/220),t=12+r()*12;p(x,H-t-Math.max(0,b),10,t+Math.max(0,b),C([0xf0c080,0xe88a60,0xf4f0e4,0x8ab0c8][i%4]));p(x-1,H-t-Math.max(0,b)-2,12,3,C(0xc8583a));p(x+3,H-t-Math.max(0,b)+4,2,4,h.glow||C(0x5a6a7a));}for(let q=0;q<=150;q++){const a=Math.sin(q/150*Math.PI)*44;p(186+q,H-10-a,1.6,3,C(0x5a6a7a));if(q%6===0)p(186+q,H-58,1,48-a,C(0x5a6a7a));}p(160,H-60,204,3,C(0x4a5a6a));p(180,H-14,162,2,C(0x4a5a6a));PBDR._spire(h,128,9,84,0xd8d0bc,0xb8b0a0);},
+ kuari(h){const{p,C,H,r}=h;for(let x=0;x<h.W;x++){const t=96+10*Math.sin(x*.05)+7*Math.abs(((x*.09)%2)-1)*2+r()*4;p(x,H-t,1,t,C(x%11<4?0x9a9288:0xb8b0a2));if(x%5===0){p(x,H-t+8+r()*70,3+r()*7,1,C(0x7a7268));p(x,H-t+r()*60,1,8+r()*14,C(0x857d72));}if(r()<.2)p(x,H-t,2,4,C(0x4a7a48));}},
+ istana(h){h.mount(30,20,.014,0x4a7a52,.4);PBDR._city(h,18,[0xf4ecd8,0xe8b888],12,22,.2);PBDR._fort(h,260,20);h.trees(10,40);},
+ amsterdam(h){h.sea(9);PBDR._city(h,16,[0xb8c4d0,0xc8b8a8],16,40);PBDR._gable(h,130,20,[0x7a4a3a,0xc87a58,0x3a4048,0xb85a44,0xe8d4b0,0x5a6a5a]);PBDR._spire(h,248,13,92,0xc86a50,0x5a6a78);PBDR._wm(h,70);},
+ _wm(h,x){const{p,C,H}=h;for(let j=0;j<42;j++){const w=16-j*.18;p(x-w/2,H-j,w,1,C(j<14?0x9a5a40:0x4a5a50));}for(let j=0;j<7;j++)p(x-5+j*.4,H-42-j,10-j,1,C(0x5a3a28));for(let j=-26;j<27;j++){p(x+j*.72,H-44+j*.7,2,1.6,C(0xf0ece0));p(x+j*.7,H-44-j*.72,2,1.6,C(0xf0ece0));}},
+ rotterdam(h){h.sea(13);PBDR._city(h,30,[0xa8b8c8,0xc8ccd0,0x8a9cb0],20,64);const{p,C,H}=h;for(let j=0;j<84;j++)p(262-j*.34+(j>40?(j-40)*.5:0),H-12-j,3.6,1,C(0xe4ecf4));p(180,H-15,200,3,C(0xd0d8e0));for(let i=1;i<12;i++)for(let q=0;q<74;q+=2)p(256+q*(i*9)/74,H-86+q,1,1,C(0xe4ecf4));for(const x of[420,460])PBDR._crane(h,x,0x2a62b8);PBDR._skytower(h,150,96,0xc8ccd0,12);},
+ eindhoven(h){PBDR._city(h,26,[0xb87058,0xc8ccd0,0xa8b0b8],16,42);const{p,C,H}=h;p(240,H-72,24,72,C(0xf0f0ec));for(let y=H-68;y<H-5;y+=9)p(243,y,18,5,h.glow||C(0x7a98b0));p(238,H-84,28,12,C(0xf4f4f4));p(244,H-81,16,6,h.N?'#7ac0ff':C(0x2a62b8));h.bld(300,16,80,0x9ab0c0,0);h.trees(10,40);},
+ kincir(h){const{p,C,H,W,r}=h;for(let i=0;i<14;i++)p(0,H-14+i,W,1,C([0xe84050,0xf0c030,0x5aa84a,0xe87aa8][(i>>1)%4]));PBDR._wm(h,190);PBDR._wm(h,262);PBDR._wm(h,334);h.trees(12,26);PBDR._gable(h,390,7,[0xb85a44,0xc87a58]);},
+ hijau(h){h.trees(15,70,0x3a8040);PBDR._city(h,16,[0xb87058,0xc8ccd0],14,34,.3);PBDR._spire(h,256,13,84,0xc8b8a0,0x5a7a80);h.trees(9,30);},
+ utrecht(h){h.sea(6);PBDR._gable(h,130,20,[0xb85a44,0xc87a58,0x7a4a3a,0xe0c090]);const{p,C,H}=h;p(248,H-52,22,52,C(0xc88a64));p(250,H-82,18,30,C(0xc88a64));p(253,H-108,12,26,C(0xe8dcc4));for(let y=H-48;y<H-6;y+=14)p(254,y,10,9,h.glow||C(0x5a4030));for(let y=H-78;y<H-56;y+=12)p(255,y,8,8,h.glow||C(0x5a4030));h.trees(8,24);},
+ rio(h){h.sea(15);h.mount(30,30,.02,0x3a8058,.35);const{p,C,H}=h;for(let x=280;x<372;x++){const u=(x-280)/92,t=98*Math.pow(Math.sin(Math.pow(u,.8)*Math.PI),.5);p(x,H-t,1,t,C(x>332?0x54604e:0x7a8468,.1));if(x%4===0)p(x,H-t+10+h.r()*30,1,16,C(0x4a5644,.1));}for(let x=120;x<250;x++){const u=(x-120)/130,t=88*Math.pow(Math.sin(u*Math.PI),1.1);p(x,H-t,1,t,C(0x3f7a50,.2));}PBDR._chris(h,185,86);PBDR._city(h,26,[0xf4f0e8,0xe0d0b8,0xc8d4dc],16,32,.15);for(const x of[24,80,250,400,450,500])h.palm(x,32);},
+ saopaulo(h){PBDR._city(h,80,[0xc8ccd0,0xa8b4c0,0xd8ccb8,0x8a9cb0,0xb8a898],28,84,.6);h.bld(252,18,100,0xd8d4c8,0,{top:12});const{p,C,H}=h;for(let j=0;j<20;j++)p(253+j*.4,H-100-j,16-j*.8,1,C(0xe8e4d8));PBDR._lattice(h,330,104,8,0xd8322e);h.trees(9,30);},
+ santos(h){h.sea(16);h.mount(24,20,.018,0x3a8050,.4);for(let i=0;i<16;i++){const x=90+i*22,t=34+h.r()*22;h.bld(x,15,t,[0xf4f0e8,0xc8d8e0,0xf0dcc0][i%3],.1);}h.p(0,h.H-5,h.W,5,h.C(0xf0dca8));for(const x of[20,70,240,330,430,490])h.palm(x,32);},
+ portoalegre(h){h.sea(18);PBDR._city(h,34,[0xd8d4cc,0xb8c4d0,0xe0c8a8],18,52,.4);const{p,C,H}=h;p(256,H-104,5,104,C(0xe0a080));p(254,H-106,9,3,C(0x5a5a5a));p(196,H-24,44,24,C(0xf4f0e4));h.dome(218,H-24,12,0xe07a50);h.trees(9,34);},
+ buenosaires(h){PBDR._city(h,46,[0xe8e0d0,0xc8ccd4,0xb8c4d0],22,54,.45);const{p,C,H}=h;for(let j=0;j<102;j++){const w=j<92?8-j*.03:Math.max(1,5-(j-92)*.5);p(260-w/2,H-j,w,1,C(0xfafafa));p(260+w/2-2,H-j,2,1,C(0xc8ccd4));}h.trees(10,50,0x7a5ab0);},
+ miami(h){h.sea(12);PBDR._city(h,34,[0xf4f8fc,0xb8dce8,0xf8d0d8,0xd0e8e4],28,84,.35);h.p(0,h.H-4,h.W,4,h.C(0xf4e4b8));for(const x of[16,60,110,166,214,268,316,366,420,470,505])h.palm(x,30+h.r()*18);},
+ orlando(h){h.sea(6);PBDR._city(h,22,[0xd8dce4,0xb0c4d8],18,46,.4);PBDR._wheel(h,248,42,37,0xe8ecf4);h.trees(11,40);for(const x of[40,130,190,320,400,470])h.palm(x,34);},
+ lapantai(h){h.mount(34,22,.014,0xa88a68,.45);PBDR._city(h,20,[0xf0dcc0,0xe8b898,0xd0d8dc],12,24,.25);for(let x=10;x<510;x+=30)h.palm(x,44+h.r()*16);},
+ lapusat(h){h.mount(40,24,.013,0xa08468,.55);PBDR._city(h,30,[0xc8ccd0,0xd8c0a0],16,38);[[200,66],[220,92],[242,108],[266,84],[288,98],[312,70]].forEach(([x,t],i)=>h.bld(x,17,t,[0x8aa4bc,0x9ab4c8,0x7a94b0][i%3],0,i===2?{top:9}:{}));for(let x=16;x<510;x+=62)h.palm(x,46);},
+ newyork(h){h.sea(12);PBDR._city(h,64,[0xb8a898,0xc8b8a0,0x9aa8b8,0xd0c8bc],30,74,.55);const{p,C,H,N}=h;for(const[w,a,b]of[[26,0,62],[18,62,82],[10,82,94],[4,94,104]])for(let j=a;j<b;j++)p(228-w/2,H-j,w,1,N?(j%4<2?'#ffe0a0':'#4a4a5c'):C(j%4<2?0xe0d4c0:0xb0a490));p(227.5,H-120,1,16,C(0xe0e4e8));for(let j=0;j<112;j++){const w=20-j*.1;p(318-w/2,H-j,w,1,N?(j%5<2?'#b8e0ff':'#2f4a6a'):C(j%5<2?0xc0d8ea:0x7a9cba));}p(317.5,H-128,1,17,C(0xe0e4e8));p(420,H-26,14,14,C(0xb8b0a0));for(let j=0;j<24;j++)p(424+(j>14?1:0),H-26-j,j>14?3:6,1,C(0x6ab09a));p(431,H-56,2,10,C(0x6ab09a));p(430,H-59,4,4,N?'#ffd040':C(0xf0c030));},
+ seattle(h){PBDR._volcano(h,270,230,98,0x6a86ac,1);h.sea(11);PBDR._city(h,34,[0x9ab0c4,0xc0ccd4,0x7a94ac],22,70,.4);const{p,C,H,N}=h;for(let j=0;j<78;j++){const w=11*Math.pow(Math.abs(j/78-.62)*1.4,1.3)+2.4;p(214-w,H-j,2,1,C(0xf4f4f4));p(214+w-2,H-j,2,1,C(0xd0d4d8));}for(let j=0;j<7;j++)p(214-(17-Math.abs(j-2)*4),H-78-j,(17-Math.abs(j-2)*4)*2,1,N&&j===2?'#ffe0a0':C(j<3?0xe8ecf0:0xf4f4f4));p(213.5,H-104,1.4,20,C(0xf0f0f0));PBDR._pines(h,40,26);},
+ atlanta(h){PBDR._city(h,34,[0xb8a090,0xa8b8c8,0xc8ccd0],20,56,.4);h.bld(224,18,96,0xc89a78,0,{top:14});h.bld(250,19,82,0x8aa4bc,0);h.bld(276,16,104,0x9a8a80,0,{top:8});h.bld(300,18,76,0xa8bccc,0);PBDR._wheel(h,350,30,24,0xe8ecf4);h.trees(13,70);},
+ columbus(h){h.sea(7);PBDR._city(h,28,[0xb86a54,0xc8ccd0,0xa8b0b8],16,40);h.bld(230,18,82,0xd0c8b8,0);h.bld(256,20,92,0x8a9cb0,0);h.bld(284,17,72,0xb0a898,0);PBDR._bridge(h,330,430,10,28,0xe8ecf0,1);h.trees(10,44);},
+ rabat(h){h.sea(13);h.mount(14,10,.018,0xc8a478,.4);PBDR._city(h,36,[0xf8f0e0,0xf0d8b8,0xe8c8a0],10,22,.2);const{p,C,H}=h;p(248,H-70,24,70,C(0xc88a5a));p(265,H-70,7,70,C(0x9a6640));for(let y=H-64;y<H-8;y+=15)for(const q of[4,12])p(248+q,y,4,9,h.glow||C(0x7a4a30));h.minar(330,54);p(338,H-24,44,24,C(0xf8f8f4));for(let j=0;j<12;j++)p(338+j*1.6,H-24-j,44-j*3.2,1,C(0x2a8a5a));for(const x of[40,130,200,420,480])h.palm(x,34);}
+};
+/* ---------- bumbung & bentuk stadium antarabangsa ---------- */
+function roofLuar(M,T,X){const{G,own,adds,FULL,WG,c1,c2}=X,PI=Math.PI,R=M.roof,rc=M.rc,r2=M.r2!=null?M.r2:c1,dk=k=>new THREE.Color(k).multiplyScalar(.72).getHex(),h=M.up===3?31:M.up?25:13.4,arcs=M.up===2?WG:FULL,A=(L,s,cf,o)=>adds(L,s,cf,o||{},arcs),B={basic:1};
+ const lamps=(y,hx,hz)=>{for(let i=0;i<30;i++){const a=(M.up===2?(i<15?PI*.74+PI*.52*i/14:-PI*.26+PI*.52*(i-15)/14):PI+PI*(i+.5)/30),[x,z]=sellip(a,hx,hz),m=new THREE.Mesh(bgeo(.9,.3,.6),lampMat);m.position.set(x,y,z);G.add(m);}},
+ rim=(y,hx,hz,k,w=1)=>A([[hx,hz,y-w/2],[hx,hz,y+w/2]],96,typeof k==='function'?k:()=>k,B),
+ wall=(k,k2)=>A([[69,92,h],[70,93,0]],72,i=>i%4<2?k:k2),
+ box=(w,ht,d,k,x,y,z,o=.06)=>{const m=mk(w,ht,d,k,o,false);m.position.set(x,y,z);G.add(m);return m;},
+ rod=(a,b,rr,k)=>{const L=a.distanceTo(b),m=own(new THREE.Mesh(new THREE.CylinderGeometry(rr,rr,L,6),toonOwn(k)));m.position.copy(a).add(b).multiplyScalar(.5);m.lookAt(b);m.rotateX(PI/2);G.add(m);return m;},
+ arch=(x,z,w,ht,ry,rr,k)=>{const m=own(new THREE.Mesh(new THREE.TorusGeometry(1,rr/w,6,28,PI),toonOwn(k)));m.scale.set(w,ht,w);m.position.set(x,h-3,z);m.rotation.y=ry;G.add(m);return m;};
+ function toonOwn(k){return new THREE.MeshToonMaterial({color:k,gradientMap:grad});}
+ if(R==='tutup'||R==='tutupsisi'||R==='kelopak'||R==='membran'){const n0=G.children.length;setTimeout(()=>{if(STB.grp===G)STB.rear.push(...G.children.slice(n0));},0);}
+ if(!RING.has(R)){
+  if(R==='empat'){// empat tribun berasingan gaya klasik Inggeris
+   const y=M.up===3?26:M.up?24.5:12.8,o=M.up?9:0;for(const s of[-1,1]){const x=s*(45+o);box(17,.6,104,rc,x,y,50).rotation.z=s*.07;box(.4,2,104,r2,x-s*8.6,y-.7,50);for(let z=2;z<=98;z+=12){box(.6,y,.6,0xe0e4ec,x+s*8,y/2,z,.04);const t=box(16,.4,.4,0xf4f6fa,x,y+1.8,z,.03);t.rotation.z=-s*.12;}for(let z=2;z<=98;z+=5){const l=new THREE.Mesh(bgeo(.4,.3,.9),lampMat);l.position.set(x-s*8.2,y-1.9,z);G.add(l);}}
+   if(M.up!==2){const z=M.up===3?-33:M.up?-27:-17,yy=M.up===3?33:y,rb=box(84,.6,17,rc,0,yy,z);rb.rotation.x=.07;box(84,2.2,.4,r2,0,yy-.6,z+8.6);for(let x=-39;x<=39;x+=13){box(.6,yy,.6,0xe0e4ec,x,yy/2,z-8,.04);const t=box(.4,.4,16,0xf4f6fa,x,yy+1.8,z,.03);t.rotation.x=.12;}for(let x=-39;x<=39;x+=5){const l=new THREE.Mesh(bgeo(.9,.3,.4),lampMat);l.position.set(x,yy-2,z+8.3);G.add(l);}}}
+  if(R==='terbuka'){adds([[63,86,22.5],[63.4,86.4,24.6]],72,i=>i%4<2?rc:r2,{},FULL);for(let i=0;i<22;i++){const[x,z]=sellip(PI+PI*(i+.5)/22,64,87);box(.16,5,.16,0xe0e4ec,x,26,z,.02);box(2.4,1.4,.1,i%2?c1:c2,x+1.2,28,z,.03);}}
+  return;}
+ const base=(cf,o={})=>{A([[o.in||43,o.inz||66,h-(o.dip||0),o.amp||0],[56,79,h+(o.mid!=null?o.mid:2),o.amp||0],[69,92,h,o.amp2||0]],o.seg||72,cf,o.m||{});};
+ if(R==='gelang'){base(i=>i%6===0?dk(rc):rc);rim(h-.2,43,66,i=>i%10<5?r2:0xffffff,1.3);wall(rc,dk(rc));lamps(h-1.2,44,67);}
+ else if(R==='kayu'){base(i=>i%2?rc:0xb08a5c);rim(h,43,66,0xf4ead4,.8);A([[69,92,h],[72,95,h*.66],[69,92,h*.62],[72,95,h*.3],[69,92,0]],72,(i,j)=>j%2?0x3f8a4a:rc);lamps(h-1.2,44,67);}
+ else if(R==='sayap'){A([[44,67,h-1],[55,78,h+3.5],[73,96,h+7.5]],72,i=>i%5===0?0xc8d0da:rc);rim(h-1,44,67,r2,1);wall(0xe8ecf2,r2);lamps(h-2,45,68);}
+ else if(R==='kabel'){A([[42,65,h-1,0],[54,77,h+4.4,2.6],[68,91,h+1,1.2]],64,i=>i%4<2?rc:0xffffff);rim(h-1,42,65,i=>i%8<4?r2:0xffffff,1.2);A([[42,65,h+3.4],[42,65,h+3.8]],64,()=>0xe8ecf4,B);for(let i=0;i<32;i+=2){const q=arcs.length===2&&M.up===2?null:sellip(PI*2*i/32,69,92);if(!q||q[1]>100)continue;rod(new V(q[0],h-2,q[1]),new V(q[0]*1.03,h+10,50+(q[1]-50)*1.03),.35,0xf0f2f6);}wall(0xe0e4ec,r2);lamps(h-2,43,66);}
+ else if(R==='tutup'||R==='tutupsisi'){const cl=R==='tutup';A([[cl?8:32,cl?14:44,h+(cl?11:3.6)],[42,65,h+(cl?7:2.4)],[69,92,h]],72,(i,j)=>i%6===0?r2:j?rc:dk(rc));if(cl)A([[8,14,h+11],[.1,.1,h+12]],24,i=>i%2?0xf4f8ff:r2,B);rim(h+(cl?6.8:2.2),42.2,65.2,r2,.9);if(!cl)rim(h+3.4,32,44,0xffffff,.9);A([[69,92,h],[74,97,h*.55],[70,93,0]],60,(i,j)=>(i+j)%3?rc:dk(rc));lamps(h+1.4,41,64);for(let i=0;i<12;i++){const a=PI+PI*(i+.5)/12,[x,z]=sellip(a,cl?10:33,cl?16:45),[x2,z2]=sellip(a,66,89);if(z>90)continue;rod(new V(x,h+(cl?10.4:3),z),new V(x2,h-.4,z2),.3,0xe8ecf4);}}
+ else if(R==='mashrabiya'){A([[41,64,h+1],[56,79,h+2.6],[69,92,h+1]],72,i=>i%3===0?0xc8b48c:rc);rim(h+.8,41,64,i=>i%6<3?r2:0xffe8b0,1.3);A([[69,92,h+1],[72,95,h*.75],[72,95,h*.5],[72,95,h*.25],[70,93,0]],96,(i,j)=>(i+j)%2?rc:0xb89a68);A([[45,68,h-.2],[45.2,68.2,h+1.4]],96,i=>i%2?0xffe0a0:0xb89a68,B);lamps(h-.6,43,66);}
+ else if(R==='bantal'){A([[42,65,h],[52,75,h+3.4],[63,86,h+3.6],[72,95,h-3],[74,97,h*.45],[69,92,0]],56,(i,j)=>(i+j)%2?rc:(i%8<4?0xffffff:dk(rc)));rim(h-.2,42,65,r2,1.5);A([[72.4,95.4,h-3],[74.4,97.4,h*.45]],56,i=>i%2?r2:rc,B);lamps(h-1.4,43,66);}
+ else if(R==='tiang'){base(i=>i%6===0?dk(rc):rc);rim(h-.2,43,66,r2,1.2);wall(rc,dk(rc));lamps(h-1.2,44,67);for(const[x,z]of[[-34,-24],[34,-24],[-56,4],[56,4],[-56,96],[56,96]]){const t=new V(x*1.06,h+18,50+(z-50)*1.04);rod(new V(x-2.4,0,z),t,.75,r2);rod(new V(x+2.4,0,z),t,.75,r2);for(const k of[.62,.74,.86])rod(t,new V(x*k,h+1.6,50+(z-50)*(k+.06)),.16,0xf0f2f6);box(3.4,1.2,1.2,r2,t.x,t.y,t.z);}}
+ else if(R==='menara'){// menara silinder berpilin & gelegar merah
+  for(const[x,z]of[[-54,-22],[54,-22],[-54,122],[54,122],[-22,-45],[22,-45]]){const g=own(new THREE.Mesh(new THREE.CylinderGeometry(5,5,h+11,14),toonOwn(r2)));g.position.set(x,(h+11)/2,z);G.add(g);if(z>100)STB.rear.push(g);for(let j=0;j<10;j++){const b=own(new THREE.Mesh(new THREE.CylinderGeometry(5.35,5.35,.9,14),toonOwn(dk(r2))));b.position.set(x,2+j*3.4,z);G.add(b);if(z>100)STB.rear.push(b);}}
+  base(i=>i%2?0xd8dce4:0xb8c4d4,{mid:1});rim(h,43,66,0xf4f4f4,1);for(const z of[-22]){box(118,4,3,rc,0,h+7,z);for(let x=-54;x<=54;x+=6){const d=box(.5,5,.5,dk(rc),x,h+7,z+1.7,.03);d.rotation.z=x/6%2?.7:-.7;}}for(const s of[-1,1]){box(3,4,150,rc,s*54,h+7,50);}lamps(h-1.2,44,67);}
+ else if(R==='rangka'){A([[44,67,h+1],[58,81,h+3],[70,93,h+1]],48,i=>i%2?rc:0xc8d0dc);rim(h+.8,44,67,r2,1);for(let i=0;i<20;i++){const a=PI+PI*(i+.5)/20,[x,z]=sellip(a,71,94),[x2,z2]=sellip(a,46,69);if(z>98)continue;rod(new V(x,0,z),new V(x,h+6,z),.45,0x7a8898);rod(new V(x,h+6,z),new V(x2,h+2,z2),.35,0x7a8898);}lamps(h-.4,45,68);}
+ else if(R==='arka'||R==='arkaputih'){base(i=>i%6===0?0xffffff:rc,{mid:1.4});rim(h-.2,43,66,r2,1);wall(rc,dk(rc));lamps(h-1.2,44,67);const k=R==='arka'?r2:0xffffff;if(R==='arkaputih'){arch(0,-28,62,34,0,1.5,k).rotation.x=-.16;for(let i=-5;i<=5;i++)rod(new V(i*10,h-3+34*Math.sqrt(Math.max(.02,1-i*i/38)),-31),new V(i*8,h+1.4,-14),.14,0xe8ecf2);}else{if(M.up!==2)arch(0,-20,52,17,0,1.1,k);for(const s of[-1,1])arch(s*48,50,66,18,PI/2,1.1,k);}}
+ else if(R==='pisau'){base(i=>i%8===0?0x8a847a:rc,{mid:1});for(let i=0;i<26;i++){const a=PI+PI*(i+.5)/26,[x,z]=sellip(a,72,95),[x2,z2]=sellip(a,45,68);if(z>98)continue;const g=rod(new V(x,h+4,z),new V(x2,h-1,z2),.85,rc);rod(new V(x,0,z),new V(x,h+4,z),.95,rc);}rim(h-1,43,66,i=>i%6<2?0xd8202c:i%6<4?0xffffff:r2,1.2);lamps(h-1.8,44,67);}
+ else if(R==='gelombang'){A([[42,65,h-1,2.2],[56,79,h+5,3.4],[70,93,h+3,3]],20,(i,j)=>i%2?rc:0xe0ecf8);A([[41.8,64.8,h-1.4,2.2],[41.8,64.8,h-.4,2.2]],20,()=>r2,B);A([[70,93,h+3,3],[72,95,h*.6],[69,92,0]],40,(i,j)=>(i+j)%2?rc:0xc8dcf0);lamps(h-3.4,44,67);}
+ else if(R==='membran'){A([[30,53,h+1.5],[46,69,h+.4],[60,83,h+2.4],[72,95,h+1]],72,i=>i%6===0?0xe0e4e8:rc);A([[30,53,h+.8],[30,53,h+2.2]],72,i=>i%12<6?r2:0xffffff,B);for(let i=0;i<18;i++){const a=PI+PI*(i+.5)/18,[x,z]=sellip(a,71,94);if(z>98)continue;rod(new V(x,0,z),new V(x,h+1,z),.7,0xf0ece0);}lamps(h-.6,45,68);}
+ else if(R==='kelopak'){A([[14,20,h+12],[44,67,h+4,2.6],[70,93,h+5,2.2]],16,(i,j)=>i%2?rc:0xf4f8fc);A([[13.8,19.8,h+11],[13.8,19.8,h+13]],16,()=>r2,B);A([[36,56,h+1.6],[36,56,h+6]],64,i=>i%16<8?c1:0x16161a,B);A([[70,93,h+5,2.2],[76,99,h*.6],[70,93,0]],32,(i,j)=>(i+j)%2?rc:0x8a9cb0);lamps(h+.6,42,65);}
+}
+STB.key=null;
+/* ---------- syot udara pembuka: stadium & bandar sebelum sepakan pertama ---------- */
+const TUTUP=new Set(['tutup','kelopak']);
+function aerCam(u,s){const e=ease(clamp(u,0,1));if(STB.on&&TUTUP.has(STB.on.roof))return{pos:new V(s*(24-12*e),19-5*e,100-34*e),look:new V(-s*2,13-2*e,-24)};return{pos:new V(s*(34-20*e),50-22*e,132-58*e),look:new V(-s*(2+2*e),15-4*e,-30)};}
+{const _n=nextKick;nextKick=function(first){const r=_n.apply(this,arguments);if(first&&intro&&!MP.on&&!MT.on&&kickNo===0){intro.aer=1.9;intro.dur+=1.9;}return r;};
+ const _i=introShot;introShot=function(T,D){const a=intro&&intro.aer;if(!a)return _i(T,D);if(T<a){if(ltShot!==-7){ltShot=-7;subEl.textContent='';const S=CUR_STAD||stadOf(pl.team),hm=S.home!=null?S.home:pl.team;lowerThird(true,'me');drawCrest($('ltc'),TEAMS[hm]);$('lts').textContent='STADIUM · '+S.cap.toLocaleString()+' KAPASITI';$('ltn').textContent=S.n.toUpperCase();}const c=aerCam(T/a,intro.side||1);return{pos:c.pos,look:c.look,dof:0,foc:8,cut:true};}
+  if(ltShot===-7){ltShot=-1;lowerThird(false);sfx.swoosh();}return _i(T-a,D-a);};}
+
+/* ---------- kawasan luar stadium: bandar, hutan, laut, gurun atau sawah ---------- */
+(function(){const g=new THREE.BufferGeometry(),pos=[],uv=[],N=72;for(let i=0;i<N;i++){const f=(a,hx,hz)=>{const[x,z]=sellip(a,hx,hz);return[x,0,z];},A=i/N*6.2832,B=(i+1)/N*6.2832,p=[f(A,56,79),f(B,56,79),f(B,330,300),f(A,330,300)];for(const q of[0,1,2,0,2,3]){pos.push(...p[q]);uv.push(p[q][0]/36,p[q][2]/36);}}g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ const mk1=(b,f)=>{const t=ctex(96,96,c=>{c.fillStyle=b;c.fillRect(0,0,96,96);const r=rngS(b.charCodeAt(1)*7+b.charCodeAt(3));f((x,y,w,h,k)=>{c.fillStyle=k;c.fillRect(x|0,y|0,w,h);},r);});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;},pk=(r,L)=>L[(r()*L.length)|0],tr=(p,r,n,X=96)=>{for(let i=0;i<n;i++){const x=r()*X,y=r()*96;p(x,y,5,4,'#2a6a34');p(x+1,y-1,3,2,'#4a9a4a');}};
+ STB.gt={kota:mk1('#5a9048',(p,r)=>{for(const q of[0,48]){p(q,0,8,96,'#5a6070');p(0,q,96,8,'#5a6070');for(let i=0;i<96;i+=8){p(q+3.5,i,1,4,'#e8e4c0');p(i,q+3.5,4,1,'#e8e4c0');}}for(const[a,b]of[[11,11],[11,59],[59,11],[59,59]])for(let i=0;i<2;i++)for(let j=0;j<2;j++){const k=pk(r,['#c86a4a','#b8c0cc','#d8c8a8','#8a9ab0','#a85a44']);p(a+i*17,b+j*17,14,13,k);p(a+i*17,b+j*17+6,14,7,'#0002');p(a+i*17+4,b+j*17+3,4,3,'#fff5');}tr(p,r,22);for(let i=0;i<14;i++)p(r()*96,pk(r,[1,5,49,53]),3,2,pk(r,['#fff','#d8322e','#2a62b8','#ffd23f']));}),
+  hijau:mk1('#4a8a40',(p,r)=>{p(0,0,7,96,'#6a7078');tr(p,r,90);}),laut:mk1('#2f86b8',(p,r)=>{for(let i=0;i<70;i++)p(r()*96,r()*96,4+r()*8,1,pk(r,['#5ab0d8','#1f6a9c','#9adcf0']));for(let i=0;i<3;i++){const x=r()*84,y=r()*90;p(x,y,8,3,'#fff');p(x+2,y-1,4,1,'#d8322e');}}),
+  gurun:mk1('#d8b478',(p,r)=>{p(0,40,96,8,'#6a6a70');for(let i=0;i<96;i+=8)p(i,43,4,1,'#e8e4c0');for(let i=0;i<90;i++)p(r()*96,r()*96,6,1,pk(r,['#e8c890','#c09a60']));for(let i=0;i<9;i++)p(r()*90,r()*30+(i%2?52:4),10,8,'#e8d8b8');tr(p,r,6);}),
+  sawah:mk1('#7ab04a',(p,r)=>{for(let i=0;i<96;i+=16){p(0,i,96,2,'#5a7a34');p(i,0,2,96,'#5a7a34');for(let j=0;j<96;j+=4)p(i+3,j,11,1,(i/16)%2?'#a8d060':'#5a9a3a');}})};
+ STB.gnd.geometry=g;STB.gnd.material=new THREE.MeshBasicMaterial({map:STB.gt.kota,fog:false});STB.gnd.rotation.x=0;STB.gnd.position.set(0,.03,0);
+ const L=new Set('laut pelabuhan pantai surabaya makassar kobe yokohama jeddah teluk sansebastian napoli monaco nice lisbon rio santos miami newyork seattle marseille liverpool johor rabat portoalegre'.split(' ')),H=new Set('kelantan bukit bukitthai kuilputih khmer kashima fuji malang bandung bali hutan hijau jeruk lens frankfurt istana kuari thames stuttgart bergamo gunung kuching'.split(' ')),D=new Set('riyadh gurun oasis'.split(' ')),W=new Set('kedah perlis kincir'.split(' '));
+ const _p=stadPan;stadPan=function(){const r=_p();const S=STB.on;if(S){const P=TOD[todK],k=S.bg;STB.gnd.material.map=STB.gt[L.has(k)?'laut':H.has(k)?'hijau':D.has(k)?'gurun':W.has(k)?'sawah':'kota'];STB.gnd.material.color.setHex(P.night?0x26304c:todK==='senja'?0xb07a78:0xffffff);STB.gnd.material.needsUpdate=true;if(scene.fog&&!P.fogN){scene.fog.near=150;scene.fog.far=520;}}return r;};})();
 /* ---------- menu & cipta pemain ---------- */
 function paintPrev(cv,phi,clip,t,mir){cv.width=CW;cv.height=CH;const tx=getTex(cfgFromCust(),clip,t,mir,phi,12),x=cv.getContext('2d');x.clearRect(0,0,CW,CH);x.drawImage(tx.cv,0,0);}
 function renderCard(){paintPrev($('pcv'),22.5,'idle',0,false);$('pname').textContent=pl.name;$('pnum').textContent='NO. '+pl.num+' · KAKI '+(footL()?'KIRI':'KANAN')+' · '+CELS[pl.cel%CELS.length][0].toUpperCase();
