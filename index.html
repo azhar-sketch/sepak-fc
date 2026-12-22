@@ -582,6 +582,8 @@ body.dntour>*:not(#dnt):not(canvas):not(script):not(style){visibility:hidden}
 #chs .g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}#chs button.big{justify-content:center;background:#263456;box-shadow:0 0 0 3px #000,inset 0 -4px 0 #0005;border:0;min-height:52px}#chs button.rec{background:#c8202a;margin-bottom:8px}#chs button.y{background:#ffcf45;color:#140810}
 
 .gtb{display:grid;grid-template-columns:1fr 1.25fr 1.25fr;gap:5px;margin-bottom:10px}.gtb button{font:inherit;font-size:7px;padding:10px 2px;background:#0008;color:#9ab;border:0;box-shadow:inset 0 0 0 2px #ffffff18}.gtb button.on{background:#c8202a;color:#fff;box-shadow:inset 0 0 0 2px #ffd23f}#car canvas.garm{width:68px;height:82px}
+
+#car td canvas.cr{width:20px!important;height:24px!important;margin:-4px 0}
 #menu,#end{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
 #menu h1{margin:0;text-align:center;font-size:24px;line-height:1.3;color:var(--hi);text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;font-weight:400}
 #menu h1.sfc{font-size:44px;letter-spacing:2px}#menu h1.sfc b{display:inline-block;margin-left:10px;padding:0 8px;background:#c8202a;color:#fff;text-shadow:3px 3px 0 #000;border:3px solid #000;font-weight:400}#menu h1 small{display:block;font-size:10px;color:#fff;margin-top:8px;letter-spacing:1px}
@@ -7647,6 +7649,275 @@ AD.moto=function(c){const S=this.S,k=CAR&&CAR.moto;if(!k||!S.car)return;const st
 {const _t=AD.tamat;AD.tamat=function(c){if(this.lr)this.moto(c);return _t.call(this,c);};const _l=drawLuar;drawLuar=function(){AD.lr=1;try{return _l.apply(this,arguments);}finally{AD.lr=0;}};}
 /* gambar kecil: buang objek pemapar dulu supaya tak bertindih */
 {const _t=v3Thumb;v3Thumb=function(){const o=V3.obj;if(o&&V3.sc)V3.sc.remove(o);try{return _t.apply(this,arguments);}finally{if(o&&V3.sc&&V3.obj===o)V3.sc.add(o);}};}
+/* ================= LOGO KELAB v2: rekaan asli. 26 bentuk, 15 corak latar, 58 motif ================= */
+const LGO=(()=>{
+/* bentuk: laluan dalam kotak 40x48, pusat motif [x,y,saiz] */
+const SH={
+ perisai:['M3 3H37V24Q37 38 20 46Q3 38 3 24Z',20,21,1],
+ runcing:['M20 2L25 5H37V25Q36 37 20 46Q4 37 3 25V5H15Z',20,22,1],
+ telinga:['M3 3Q8 7 13 3Q20 7 27 3Q32 7 37 3Q34 12 37 23Q36 37 20 46Q4 37 3 23Q6 12 3 3Z',20,22,.95],
+ bulat:['M20 5A19 19 0 1 1 19.99 5Z',20,24,1.12],
+ cincin:['M20 5A19 19 0 1 1 19.99 5Z',20,24,.88],
+ bujur:['M20 2C32 2 37 12 37 24C37 36 32 46 20 46C8 46 3 36 3 24C3 12 8 2 20 2Z',20,24,1.08],
+ berlian:['M20 1L38 24L20 47L2 24Z',20,24,.85],
+ heksa:['M20 2L38 12.5V35.5L20 46L2 35.5V12.5Z',20,24,1.05],
+ okta:['M12 5H28L38 15V33L28 43H12L2 33V15Z',20,24,1.1],
+ petak:['M8 6H32Q37 6 37 11V37Q37 42 32 42H8Q3 42 3 37V11Q3 6 8 6Z',20,24,1.08],
+ panji:['M4 2H36V46L20 38L4 46Z',20,20,1.05],
+ segitiga:['M2 5H38L22 45Q20 47 18 45Z',20,16,.82],
+ gerbang:['M4 44V20Q4 3 20 3Q36 3 36 20V44Z',20,25,1.05],
+ terabai:['M20 1L31 9L34 24L31 39L20 47L9 39L6 24L9 9Z',20,24,.92],
+ wau:['M20 1Q22 8 27 11Q38 13 39 20Q36 27 25 28Q24 32 29 36Q36 39 36 46Q28 42 20 42Q12 42 4 46Q4 39 11 36Q16 32 15 28Q4 27 1 20Q2 13 13 11Q18 8 20 1Z',20,20,.72],
+ gear:['g12',20,24,.95],suria:['s16',20,24,.8],bunga:['f8',20,24,.98],
+ kapsul:['M20 2Q33 2 33 15V33Q33 46 20 46Q7 46 7 33V15Q7 2 20 2Z',20,24,.92],
+ titis:['M20 1Q38 20 37 30Q35 46 20 46Q5 46 3 30Q2 20 20 1Z',20,28,.92],
+ rumah:['M20 1L38 14H34V38Q34 45 20 47Q6 45 6 38V14H2Z',20,27,.92],
+ layang:['M20 1L36 16L20 47L4 16Z',20,18,.78],
+ sayap:['M1 9Q9 11 12 4H28Q31 11 39 9Q37 24 30 28Q30 39 20 46Q10 39 10 28Q3 24 1 9Z',20,20,.92],
+ kartus:['M10 3Q20 7 30 3Q31 8 37 9Q34 18 36 24Q38 34 29 38Q24 40 20 46Q16 40 11 38Q2 34 4 24Q6 18 3 9Q9 8 10 3Z',20,22,.98],
+ lebar:['M2 11Q20 3 38 11V26Q34 38 20 42Q6 38 2 26Z',20,23,1],
+ tanduk:['M2 3Q4 11 14 10Q20 6 26 10Q36 11 38 3Q40 16 35 22V31Q32 41 20 46Q8 41 5 31V22Q0 16 2 3Z',20,26,.9]};
+const poly=(n,r0,r1,w)=>{const p=new Path2D();for(let i=0;i<=n*24;i++){const a=i/(n*24)*Math.PI*2-Math.PI/2,k=Math.cos(a*n+Math.PI/2*n),t=w==='g'?(k>0?1:0):w==='s'?1-Math.abs(((a*n/Math.PI/2+100)%1)*2-1):Math.sqrt(Math.max(0,.5+.5*k)),r=r0+(r1-r0)*t,x=20+Math.cos(a)*r,y=24+Math.sin(a)*r;i?p.lineTo(x,y):p.moveTo(x,y);}p.closePath();return p;};
+const path=k=>{const d=SH[k][0];return d[0]==='g'?poly(12,16.2,19,'g'):d[0]==='s'&&d[1]==='1'?poly(16,14,19.4,'s'):d[0]==='f'?poly(8,15.6,19.2,'f'):new Path2D(d);};
+/* latar */
+const FD={
+ rata(){},belah(c,b){R(c,b,20,0,20,48);},jalur(c,b){for(let i=0;i<4;i++)R(c,b,5+i*9,0,4.5,48);},jalur3(c,b){R(c,b,13.5,0,13,48);},gelang(c,b){for(let i=0;i<5;i++)R(c,b,0,6+i*10,40,5);},pinggang(c,b){R(c,b,0,17,40,14);},
+ selempang(c,b){F(c,b,'M0 6L0 22L40 48V32Z');},silang(c,b){F(c,b,'M0 4L20 20L40 4V14L28 24L40 38V48L20 30L0 48V38L12 24L0 14Z');},suku(c,b){R(c,b,0,0,20,24);R(c,b,20,24,20,24);},
+ sinar(c,b){for(let i=0;i<8;i++){const a=i*Math.PI/4;c.fillStyle=b;c.beginPath();c.moveTo(20,24);c.lineTo(20+50*Math.cos(a),24+50*Math.sin(a));c.lineTo(20+50*Math.cos(a+.39),24+50*Math.sin(a+.39));c.fill();}},
+ ombak(c,b){F(c,b,'M0 34Q5 30 10 34T20 34T30 34T40 34V48H0Z');},cev(c,b){F(c,b,'M0 40L20 26L40 40V48H0Z');},topi(c,b){R(c,b,0,0,40,12);},kaki(c,b){R(c,b,0,34,40,14);},catur(c,b){for(let y=0;y<6;y++)for(let x=0;x<5;x++)if((x+y)%2)R(c,b,x*8,y*8,8,8);}};
+const R=(c,k,x,y,w,h)=>{c.fillStyle=k;c.fillRect(x,y,w,h);},F=(c,k,d)=>{c.fillStyle=k;c.fill(new Path2D(d));},S=(c,k,w,d)=>{c.strokeStyle=k;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.stroke(new Path2D(d));},O=(c,k,x,y,r,r2,a)=>{c.fillStyle=k;c.beginPath();c.ellipse(x,y,r,r2||r,a||0,0,7);c.fill();},N=(c,n,fn)=>{for(let i=0;i<n;i++){c.save();c.rotate(i/n*Math.PI*2);fn(i);c.restore();}},Mr=(c,fn)=>{fn();c.save();c.scale(-1,1);fn();c.restore();};
+/* motif dalam ±11; A utama, B kedua, K latar */
+const M={
+ rumahapi(c,A,B,K){F(c,A,'M-3 -6H3L5 9H-5Z');R(c,B,-4,-1,8,2.6);R(c,B,-4.6,4,9.2,2.6);R(c,A,-4,-8,8,2);F(c,A,'M-3 -8L0 -11L3 -8Z');F(c,B,'M4 -8L11 -11V-4L4 -6Z');F(c,B,'M-4 -8L-11 -11V-4L-4 -6Z');R(c,A,-8,9,16,2);},
+ kelip(c,A,B,K){for(let i=0;i<3;i++)O(c,B,0,6,8-i*2,5.6-i*1.4);O(c,A,0,-6,2.8);Mr(c,()=>{F(c,A,'M0 -4Q9 -8 11 -1Q9 6 1 2Z');S(c,A,1,'M1 -8Q3 -11 5 -10');});F(c,A,'M-3 -3H3L2 8Q0 11 -2 8Z');R(c,K,-3,3,6,1.4);R(c,K,-3,6,6,1.2);},
+ gunung(c,A,B,K){O(c,B,0,-3,6.5);F(c,A,'M-11 9L-6 0L-4 2L-2 -5L0 -3L2 -7L4 -1L6 -2L11 9Z');F(c,K,'M-2 -5L0 -3L2 -7L4 -1L2 1L0 -1L-2 1L-3 -1Z');S(c,B,1.4,'M-9 11H9');},
+ perahu(c,A,B,K){F(c,A,'M-10 4H10Q8 10 3 10H-4Q-9 10 -10 4Z');R(c,A,-.7,-11,1.4,15);F(c,B,'M1 -10Q9 -4 9 2H1Z');F(c,A,'M-1 -8Q-7 -3 -8 2H-1Z');},
+ kota(c,A,B,K){R(c,A,-10,0,4,10);R(c,B,-5.6,-4,3.4,14);F(c,A,'M-1.8 10V-7L0 -11L1.8 -7V10Z');R(c,B,2.4,-6,3.4,16);R(c,A,6.4,-1,3.8,11);for(let y=0;y<9;y+=3){R(c,K,-8.8,y+2,1.6,1.2);R(c,K,7.6,y+1.5,1.6,1.2);}},
+ jambatan(c,A,B,K){R(c,A,-11,3,22,2.4);for(const x of[-6,6]){R(c,A,x-1,-9,2,18);}S(c,B,1.3,'M-11 2L-6 -8L0 2L6 -8L11 2');S(c,B,1.3,'M-6 -8L-8 2M-6 -8L-3 2M6 -8L3 2M6 -8L8 2');S(c,B,1.6,'M-10 9Q-7 7 -4 9T2 9T8 9');},
+ minang(c,A,B,K){F(c,A,'M-11 -9Q-8 -2 0 -3Q8 -2 11 -9Q11 1 6 3H-6Q-11 1 -11 -9Z');F(c,B,'M-6 -6Q-4 -1 0 -1.5Q4 -1 6 -6Q4 -4 0 -5Q-4 -4 -6 -6Z');R(c,A,-6,4,12,6);R(c,K,-1.6,5,3.2,5);R(c,K,-5,5,2,2.4);R(c,K,3,5,2,2.4);},
+ pakau(c,A,B,K){S(c,A,1.8,'M0 -10V10M0 -7Q6 -8 6 -4Q6 -1 3 -2M0 -7Q-6 -8 -6 -4Q-6 -1 -3 -2M0 7Q6 8 6 4Q6 1 3 2M0 7Q-6 8 -6 4Q-6 1 -3 2');O(c,B,0,0,2.6);O(c,K,0,0,1);},
+ kubu(c,A,B,K){F(c,A,'M-10 10V-5H-7V-7H-4V-5H-2V-9H2V-5H4V-7H7V-5H10V10Z');F(c,K,'M-3.6 10V3Q-3.6 -1 0 -1Q3.6 -1 3.6 3V10Z');F(c,B,'M-2 10V4Q-2 1.2 0 1.2Q2 1.2 2 4V10Z');R(c,B,-10,-3,20,1.3);},
+ waubulan(c,A,B,K){F(c,A,'M0 -11Q3 -6 10 -5Q9 1 2 1Q0 1 0 1Q-9 1 -10 -5Q-3 -6 0 -11Z');F(c,B,'M-8 4Q-7 11 0 11Q7 11 8 4Q4 8 0 8Q-4 8 -8 4Z');R(c,A,-.8,0,1.6,9);O(c,K,0,-4,1.8);},
+ kompas(c,A,B,K){S(c,B,1.4,'M0 -8A8 8 0 1 1 -.01 -8');N(c,4,()=>{F(c,A,'M0 -11L2.4 -2.4L0 0L-2.4 -2.4Z');F(c,B,'M0 -11L2.4 -2.4L0 0Z');});},
+ kubah(c,A,B,K){F(c,A,'M-8 3Q-9 -4 0 -9Q9 -4 8 3Z');R(c,B,-9,3,18,1.8);R(c,A,-8,5,16,5);for(let i=-1;i<2;i++)F(c,K,`M${i*5-1.4} 10V7.4Q${i*5} 5.4 ${i*5+1.4} 7.4V10Z`);R(c,B,-.5,-11.5,1,3);},
+ labu(c,A,B,K){O(c,A,0,4.6,7.6,6);O(c,A,0,-4,4);R(c,A,-1.6,-10,3.2,5);R(c,B,-2.6,-11,5.2,1.8);R(c,B,-3.4,-.6,6.8,1.6);S(c,B,1.3,'M-6 4Q-3 1.6 0 4T6 4');},
+ padi(c,A,B,K){Mr(c,()=>{S(c,B,1.2,'M1 11Q4 0 8 -5');for(let i=0;i<5;i++){const x=2.6+i*1.4,y=3-i*2.7;O(c,A,x+2.2,y,2.4,1.2,-.6);O(c,A,x-1.6,y-1.4,2.2,1.1,-1.7);}});R(c,B,-3,7,6,1.8);},
+ bulu(c,A,B,K){for(const r of[-.42,.42]){c.save();c.rotate(r);F(c,A,'M0 10Q-5 2 -3 -8Q0 -13 3 -8Q5 2 0 10Z');F(c,K,'M-3.7 -3L3.7 -5V-1L-3.7 1Z');S(c,B,.9,'M0 11V-8');c.restore();}},
+ pedang(c,A,B,K){for(const r of[-.7,.7]){c.save();c.rotate(r);F(c,A,'M-1.2 5V-9L0 -12L1.2 -9V5Z');R(c,B,-3.4,4.4,6.8,1.6);R(c,B,-.9,6,1.8,4.4);c.restore();}},
+ raya(c,A,B,K){N(c,5,()=>{F(c,A,'M0 0Q-6 -5 -2.6 -10Q0 -8.6 2.6 -10Q6 -5 0 0Z');S(c,K,.6,'M0 -2V-7');});S(c,B,1.6,'M0 0L6 -7');for(const[x,y]of[[6,-7],[7.4,-6],[5,-8.4]])O(c,B,x,y,1.2);O(c,B,0,0,1.6);},
+ tunas(c,A,B,K){F(c,A,'M0 2Q-11 2 -10 -8Q0 -8 0 2Z');F(c,B,'M0 -1Q10 0 10 -10Q0 -10 0 -1Z');S(c,A,1.8,'M0 -1V9');S(c,B,1.8,'M-7 10Q0 6 7 10');},
+ burunghantu(c,A,B,K){F(c,A,'M-8 -10Q-5 -7 0 -7.6Q5 -7 8 -10Q10 0 7 6Q4 11 0 11Q-4 11 -7 6Q-10 0 -8 -10Z');for(const s of[-1,1]){O(c,K,s*3.6,-3,3.2);O(c,B,s*3.6,-3,2);O(c,K,s*3.6,-3,.9);}F(c,B,'M-1.4 -.6H1.4L0 2.4Z');S(c,K,1,'M-3 5L-1.5 6.4L0 5L1.5 6.4L3 5M-2 8L0 9.4L2 8');},
+ kilat(c,A,B,K){F(c,B,'M5 -11L-7 3H-1L-3 12L9 -3H2.4L7 -11Z');F(c,A,'M3 -11L-8 2H-2L-5 11L7 -3H.6L5 -11Z');},
+ suria(c,A,B,K){N(c,12,i=>F(c,i%2?B:A,'M-1.8 -5.4L0 -11L1.8 -5.4Z'));O(c,A,0,0,5);O(c,K,0,0,3.4);O(c,A,0,0,2.2);},
+ kunci(c,A,B,K){for(const r of[-.6,.6]){c.save();c.rotate(r);const q=r<0?A:B;S(c,q,2,'M0 -4A3.2 3.2 0 1 1 .01 -4');R(c,q,-1.1,-4,2.2,14);R(c,q,1,6,2.8,1.6);R(c,q,1,9,2.2,1.4);c.restore();}},
+ ombak(c,A,B,K){for(let i=0;i<3;i++)S(c,i%2?B:A,2.6,`M-10 ${-5+i*6}Q-7.5 ${-10+i*6} -5 ${-5+i*6}T0 ${-5+i*6}T5 ${-5+i*6}T10 ${-5+i*6}`);},
+ gear(c,A,B,K){N(c,8,()=>R(c,A,-2,-11,4,5));O(c,A,0,0,8);O(c,K,0,0,5.4);F(c,B,'M-1.6 5V.6H-4L0 -5L4 .6H1.6V5Z');},
+ api(c,A,B,K){F(c,A,'M0 -12Q8 -5 7 2Q9 0 8.4 -3Q11 11 0 11Q-11 11 -8 0Q-7 3 -5 3Q-7 -5 0 -12Z');F(c,B,'M0 -2Q5 3 4 7Q3 10 0 10Q-3 10 -4 7Q-4 4 -2 3Q-1 1 0 -2Z');},
+ daun(c,A,B,K){F(c,A,'M0 -11Q3 -9 3 -6Q8 -8 8 -3Q11 -1 7 2Q8 7 3 6Q2 8 .8 8V11H-.8V8Q-2 8 -3 6Q-8 7 -7 2Q-11 -1 -8 -3Q-8 -8 -3 -6Q-3 -9 0 -11Z');S(c,B,1,'M0 9V-7M0 3L5 0M0 3L-5 0M0 -2L4 -4M0 -2L-4 -4');},
+ permata(c,A,B,K){F(c,A,'M-6 -8H6L11 -2L0 10L-11 -2Z');F(c,B,'M-3 -2H3L0 10Z');S(c,K,.8,'M-11 -2H11M-6 -8L-3 -2L0 -8L3 -2L6 -8M-3 -2L0 10L3 -2');},
+ komet(c,A,B,K){F(c,B,'M-11 -9L6 0L1 6Z');F(c,A,'M-10 0L7 2L2 9Z');c.save();c.translate(5,5);N(c,5,()=>F(c,A,'M0 -6.4L2.6 0H-2.6Z'));O(c,A,0,0,2.6);c.restore();},
+ bulan(c,A,B,K){F(c,A,'M4 -10A10.5 10.5 0 1 0 4 10A8.4 8.4 0 1 1 4 -10Z');c.save();c.translate(4.4,0);N(c,5,()=>F(c,B,'M0 -5L1.8 0H-1.8Z'));c.restore();},
+ paus(c,A,B,K){F(c,A,'M-11 1Q-9 -7 0 -6Q6 -5 7 0Q10 0 11 -5Q12 2 8 5Q2 9 -5 7Q-10 6 -11 1Z');F(c,B,'M-10 3Q-4 6 4 5Q-1 8 -6 7Q-9 6 -10 3Z');O(c,K,-6.6,-1,1);S(c,B,1.3,'M-3 -8Q-3 -11 -6 -11M-3 -8Q-3 -11 0 -11');},
+ bangau(c,A,B,K){F(c,A,'M-3 2Q-4 -4 -1 -7Q1 -9 0 -11L6 -8L2 -7Q2 -3 7 0Q11 4 6 6Q0 8 -3 2Z');F(c,B,'M2 1Q8 2 11 7Q5 7 1 5Z');S(c,A,1.2,'M1 6V11M4 6V11');},
+ serigala(c,A,B,K){F(c,A,'M-10 -10L-5 -6H5L10 -10L10 0L5 7L0 11L-5 7L-10 0Z');F(c,B,'M-5 1L0 11L5 1L0 3Z');for(const s of[-1,1])F(c,K,`M${s*2} -1L${s*6.6} -3L${s*5} .6Z`);O(c,K,0,9,1.4,1);},
+ beruang(c,A,B,K){for(const s of[-1,1]){O(c,A,s*7,-7,3.6);O(c,B,s*7,-7,1.8);}O(c,A,0,0,9.4,9);O(c,B,0,4.6,4.8,3.8);O(c,K,0,2.8,1.8,1.3);for(const s of[-1,1])O(c,K,s*4,-2,1.2);S(c,K,.9,'M0 4V6');},
+ lembu(c,A,B,K){Mr(c,()=>F(c,B,'M4 -5Q10 -5 9 -11Q13 -3 5 -1Z'));F(c,A,'M-6 -5H6L5 3L3.4 10H-3.4L-5 3Z');for(const s of[-1,1])F(c,K,`M${s*1.8} -1L${s*5} -2.4L${s*4} .6Z`);O(c,B,0,7.4,3.4,2.4);O(c,K,-1.3,7.4,.7);O(c,K,1.3,7.4,.7);},
+ rubah(c,A,B,K){F(c,A,'M-10 -11L-4 -5H4L10 -11V-1L0 11L-10 -1Z');Mr(c,()=>F(c,B,'M10 0L0 11L2 4Z'));for(const s of[-1,1])O(c,K,s*4,-.6,1.3);O(c,K,0,9.4,1.6,1.3);},
+ biri(c,A,B,K){for(const s of[-1,1])S(c,B,3,`M${s*3} -6Q${s*11} -9 ${s*10} -1Q${s*9} 4 ${s*6} 2Q${s*5} 0 ${s*7} -2`);F(c,A,'M-5 -7Q0 -10 5 -7L4 4L2 10H-2L-4 4Z');for(const s of[-1,1])O(c,K,s*2.4,-1,1);S(c,K,.8,'M-1 7H1');},
+ lebah(c,A,B,K){Mr(c,()=>O(c,B,6,-4,5.4,3.2,-.5));O(c,A,0,3,4.6,7.4);R(c,K,-4.6,0,9.2,1.8);R(c,K,-4.6,4,9.2,1.8);O(c,A,0,-6,3);S(c,A,.9,'M-1 -8L-3 -11M1 -8L3 -11');},
+ mawar(c,A,B,K){N(c,5,()=>O(c,A,0,-6.6,4.6,4));N(c,5,()=>F(c,B,'M-1.2 -11L0 -8L1.2 -11Z'));O(c,B,0,0,5);N(c,5,()=>O(c,A,0,-2.4,1.8));O(c,B,0,0,1.4);},
+ obor(c,A,B,K){F(c,A,'M-4 -1H4L1.6 11H-1.6Z');R(c,B,-5,-2,10,2);F(c,B,'M0 -12Q6 -7 3.6 -3H-3.6Q-6 -7 0 -12Z');F(c,A,'M0 -8Q2.4 -5 1.4 -3H-1.4Q-2.4 -5 0 -8Z');},
+ kincir(c,A,B,K){F(c,A,'M-3 -2H3L5 11H-5Z');R(c,K,-1.4,7,2.8,4);c.save();c.translate(0,-3);c.rotate(.6);N(c,4,()=>{R(c,B,-.6,-9.6,1.2,9.6);R(c,B,.6,-9.6,2.8,6.4);});c.restore();O(c,A,0,-3,1.4);},
+ tulip(c,A,B,K){F(c,A,'M-6 -9L-3 -5L0 -11L3 -5L6 -9Q8 2 0 3Q-8 2 -6 -9Z');S(c,B,1.6,'M0 3V11');Mr(c,()=>F(c,B,'M0 10Q7 9 8 2Q2 4 0 10Z'));},
+ menara(c,A,B,K){for(const x of[-7,0,7]){const h=x?0:-3;R(c,A,x-3,-3+h,6,14-h);R(c,A,x-3.6,-6+h,2,3);R(c,A,x-1,-6+h,2,3);R(c,A,x+1.6,-6+h,2,3);R(c,B,x-.9,1+h,1.8,3);}F(c,K,'M-1.8 11V8Q0 5 1.8 8V11Z');},
+ loceng(c,A,B,K){F(c,A,'M-2 -9H2Q7 -7 7 2L10 7H-10L-7 2Q-7 -7 -2 -9Z');R(c,B,-7.4,2,14.8,1.6);O(c,B,0,8.6,2.4);S(c,A,1.4,'M0 -11V-9');},
+ gitar(c,A,B,K){c.save();c.rotate(.5);O(c,A,0,6,5.6,5);O(c,A,0,.6,3.9,3.6);O(c,K,0,3.6,1.8);R(c,B,-1,-10,2,13);R(c,A,-2,-12,4,3);R(c,B,-2.4,7,4.8,1.2);c.restore();},
+ palma(c,A,B,K){S(c,B,2,'M0 11Q-2 3 1 -4');for(const[a,s]of[[-2.7,1],[-2.1,1],[-1.5,1],[-.9,1],[-.3,1]]){c.save();c.translate(1,-4);c.rotate(a);F(c,A,'M0 0Q5 -4 10 1Q5 -.6 0 0Z');c.restore();}F(c,A,'M-7 11Q0 7 7 11Z');},
+ kuda(c,A,B,K){F(c,A,'M-6 11Q-7 2 -3 -3Q-3 -8 0 -11L2 -8Q8 -5 9 1L6 4L2 1Q4 6 5 11Z');F(c,B,'M-6 11Q-7 2 -3 -3Q-3 -8 0 -11Q-7 -8 -8 0Q-9 6 -6 11Z');O(c,K,3,-4,1);},
+ kunta(c,A,B,K){O(c,A,0,0,10);N(c,5,()=>F(c,K,'M0 -10.6L3 -8L0 -6L-3 -8Z'));F(c,K,'M0 -4L3.8 -1.2L2.4 3.2H-2.4L-3.8 -1.2Z');N(c,5,()=>S(c,K,1,'M0 -4V-7'));},
+ roda(c,A,B,K){S(c,A,2.4,'M0 -9A9 9 0 1 1 -.01 -9');N(c,8,()=>S(c,B,1.3,'M0 0V-8'));O(c,A,0,0,2.6);},
+ perisaiK(c,A,B,K){F(c,A,'M-7 -9H7V1Q7 7 0 11Q-7 7 -7 1Z');F(c,B,'M0 -9H7V1H0ZM-7 1H0V11Q-7 7 -7 1Z');},
+ trisula(c,A,B,K){S(c,A,2,'M0 11V-9M-7 -9V-4Q-7 1 0 1Q7 1 7 -4V-9');for(const x of[-7,0,7])F(c,B,`M${x-2.4} -7L${x} -12L${x+2.4} -7Z`);},
+ burung(c,A,B,K){F(c,A,'M-11 -6Q-4 -8 0 -1Q4 -8 11 -6Q7 -1 4 1Q3 6 0 10Q-3 6 -4 1Q-7 -1 -11 -6Z');F(c,B,'M-7 -4Q-3 -4 0 2Q3 -4 7 -4Q4 1 0 7Q-4 1 -7 -4Z');},
+ teratai(c,A,B,K){Mr(c,()=>{F(c,B,'M0 7Q10 7 11 -2Q4 -1 0 7Z');F(c,A,'M0 7Q8 3 7 -7Q1 -3 0 7Z');});F(c,B,'M0 7Q-4 -2 0 -10Q4 -2 0 7Z');S(c,A,1.4,'M-8 10H8');},
+ fuji(c,A,B,K){O(c,B,0,-3,7.4);F(c,A,'M-11 9Q-5 4 -3 -4H3Q5 4 11 9Z');F(c,K,'M-3 -4H3L4 0L2 -1L.6 1.6L-1 -.6L-2.6 1.4L-4 0Z');},
+ tanglung(c,A,B,K){F(c,A,'M-4 -6H4L7 0L4 8H-4L-7 0Z');F(c,B,'M-1.6 -6H1.6L3 0L1.6 8H-1.6L-3 0Z');R(c,A,-5,8,10,2);F(c,A,'M-3 -7L0 -10L3 -7Z');S(c,A,1,'M0 -12V-10');},
+ tukul(c,A,B,K){for(const r of[-.75,.75]){c.save();c.rotate(r);R(c,B,-1,-6,2,17);r<0?R(c,A,-5,-10,10,5):F(c,A,'M-6 -10Q0 -12 6 -8L2 -5H-5Z');c.restore();}},
+ kapal(c,A,B,K){F(c,A,'M-10 3H10L7 9H-7Z');R(c,A,-4,-3,8,6);R(c,B,-2.6,-9,2.4,6);R(c,B,1,-9,2.4,6);S(c,B,1.4,'M-10 11.4Q-7 9.6 -4 11.4T2 11.4T8 11.4');for(let i=-1;i<2;i++)R(c,K,i*2.6-.6,-1,1.2,1.4);},
+ pokok(c,A,B,K){O(c,A,0,-4,7);O(c,A,-6,-1,4.4);O(c,A,6,-1,4.4);F(c,B,'M-1.6 1H1.6V9L5 11H-5L-1.6 9Z');O(c,B,-3,-5,1);O(c,B,3,-3,1);O(c,B,1,-8,1);},
+ bintang(c,A,B,K){N(c,5,()=>{F(c,A,'M0 -11.4L3 -3.6L0 0L-3 -3.6Z');F(c,B,'M0 -11.4L3 -3.6L0 0Z');});}};
+/* [bentuk, latar, motif, warna: a baju b hiasan c ketiga; 'gaya' cincin/pita] ikut kod kelab. Format: bentuk latar motif latar1 latar2 motif1 motif2 bingkai [pita] */
+const Z={w:'#f4f4f0',k:'#14161c',g:'#e2b23a',r:'#d0242e',b:'#1f4a9a',n:'#14204a',h:'#1a7a44',o:'#ee7a1e',s:'#8cc6ee',y:'#f6d02c',p:'#5a2d8a',m:'#7a1a30',e:'#8a909c',t:'#18a0a0',q:'#5a3418',i:'#f2a8c4',l:'#7ac83a'};
+const D=`JDK telinga sinar rumahapi n b w r r
+SLG gear cev obor r m y w y
+SBH segitiga ombak gunung r b w y w
+TRG titis ombak perahu w k k g k
+KLS petak belah kota w r n r r p
+PNG lebar pinggang jambatan n g w y g
+NSB tanduk rata minang y y r k r
+KCH terabai rata pakau h h y r r
+MLK gerbang kaki kubu r n w y w
+KLT wau rata waubulan m m w y y
+SCF berlian rata kompas k k w r w
+BRN kapsul rata kubah y y k r k
+PRK kartus selempang labu y k q w k
+KDH bujur topi padi h y w y y
+SRW terabai cev beruang k r o y y
+ATN runcing cev pedang h q w g g
+BRY bunga rata raya w i r y r
+KLU cincin rata komet k k o w o
+JHM bulat ombak tunas s w n h n
+UND heksa rata burunghantu n b y w y
+BRJ okta suku kilat n b y w w
+BKU gerbang rata loceng w w r k r
+MTG segitiga jalur api r k y w y
+PTB cincin ombak kapal o b w n b
+CRI suria rata suria k o y w o
+PTM panji cev teratai r w w y w p
+RCB kapsul rata tanglung o o n w b
+CBR titis ombak paus b s w n w
+PSB lebar belah pokok b w y h y
+PJK rumah rata menara r r w y w
+PBY tanduk selempang bulu h w y k y
+ARM cincin rata serigala n b w r w
+BLU bunga sinar raya r k w y w
+BSM heksa kaki api k o o y o
+PSM kartus rata perahu m m w y w
+PSS panji ombak rumahapi b n w y w
+KWF berlian ombak komet s k k w k
+YHM bulat belah trisula b r w y w
+URW petak suku mawar r k w r k
+KSM layang rata daun m n w y w
+KBE runcing cev gear m k w e w
+GMO okta jalur ombak b k w s w
+NGO bujur kaki obor r o w y y
+HRP heksa sinar bangau p w y w p
+NSR kapsul belah tanglung y b n w b
+HLL berlian rata ombak b n w s w
+ITH gear sinar lebah y k k w k
+AHL gerbang rata palma h h w y w
+SHB terabai jalur3 pedang w k g w k
+ETF rumah belah kubah h r w y w
+TWU layang cev suria b y y w y
+FTH kartus belah pokok b h w y w
+MCB heksa ombak lebah s n n w n
+MCM rumah rata gear r r w k k
+LVM titis cev rumahapi r h w y w
+CHD petak suku kunci b n w y w
+ASH segitiga topi mawar r n w y w
+TOH layang rata menara w w n e n
+NCS okta gelang jambatan w k r k k
+ASV kartus belah loceng m s w y s
+WHU bujur pinggang kapal m s w m s
+FLH kapsul belah burunghantu w k r w k
+RMD lebar rata kunta w w n g g
+BCL okta suku matari m b y w y
+ATM gerbang jalur3 lembu r w n r n
+SVL berlian belah teratai w r r y r
+VLS bunga rata api w w o r o
+VRL terabai ombak kapal y b b w b
+RBT titis sinar daun h w w y h
+GRD sayap rata bangau r r w y w
+BLB cincin rata tukul r r w k k
+SSD segitiga ombak paus b w w n w
+INM suria rata bulan b k y w k
+ACM kapsul cev api k r r y r
+JVT layang belah biri k w e k k
+NPO titis ombak gunung s n w r w
+ASR gerbang rata kubu m m y w y
+LZA bujur sinar obor s w n y n
+ATT panji jalur roda b k w y w
+FRT bunga rata burung p p w y w
+BMN berlian suku permata r b w s w
+DTM gear rata kilat y y k r k
+LVK petak cev roda k r w r r
+LPZ heksa rata komet w w r y r
+FKF gerbang jalur3 kota k w r k r
+STG lebar kaki gitar w r k y r
+GLB rumah belah kuda w h k h h
+BRM kapsul ombak kunci h w w y w
+PSJ okta sinar tanglung n b w r r
+MRS layang ombak kapal w s n s s
+MNO petak rata permata r r w y y
+LYN bulat belah roda w n r y n
+LLO bujur suku kincir r n w y w
+NSS gear rata suria k r y r r
+RNS titis cev kelip k r w y r
+LNS runcing kaki tukul y r r k k
+BFK bunga sinar obor r m w y y
+SPT rumah rata trisula h h w y y
+PTO lebar ombak jambatan b n w y w
+BRG tanduk cev kubu r w w y y
+VTO heksa belah pedang w k g e k
+BVT layang catur rubah k w o w o
+FMK kartus rata padi b b w y w
+GVS bujur belah burung r b w y w
+AJK panji jalur3 kincir w r w k k
+FYN okta kaki gear r k w e k
+PSW gear rata kilat r r w y w
+AZA kapsul cev tulip r w w y w
+TWN lebar rata rubah r r w k k
+UTR segitiga belah kubu w r k w k
+HRV berlian selempang bangau b w w r n
+GRN suria rata tulip h h w y w
+FLM gerbang gelang burung k r w y y
+FLN bujur jalur3 permata m h w y w
+PLM gear rata teratai h h w l w
+KRT rumah belah serigala w k r e k
+SPL bulat pinggang gunung w r k r k
+SNT lebar ombak rumahapi w k k g k
+GRM okta jalur kuda s k w n k
+BTF panji rata bulan k k w e w
+IMA suria rata palma k i i w i
+ORL heksa cev kilat p y w y y
+LAG layang sinar gitar n b y w y
+LAZ berlian rata kota k k g w g
+NYR petak kaki obor w r n r r
+STS terabai ombak daun l b w n b
+ATU gerbang jalur bangau m k w y y
+CLK gear belah tukul y k r w k
+MAS sinar21 rata raya n n r y y
+THA bujur gelang teratai r w n y n
+IDN perisai pinggang api r w g r g
+JPN cincin rata fuji n n w r r
+KSA kapsul rata tanglung h h w y y
+ENG runcing suku pokok w s h r n
+ESP gerbang pinggang lembu r y k r y
+ITA lebar jalur3 daun b h w r w
+GER petak rata menara w w k r k
+FRA rumah belah burung n r w y w
+POR kartus belah kapal h r w y y
+NED titis rata tulip o o w h n
+BRA berlian rata palma h y y b y
+ARG bulat gelang suria s w y o n
+USA panji jalur obor r w n y n
+MAR okta rata kubah m m w l l`;
+const T0={};D.split('\n').forEach(l=>{const a=l.split(' ');if(a[1]==='sinar21')a[1]='suria';if(a[3]==='matari')a[3]='suria';T0[a[0]]=a;});
+const NATK={};
+const dk=(h,k)=>{const n=parseInt(h.slice(1),16);return'#'+[16,8,0].map(s=>Math.round((n>>s&255)*k).toString(16).padStart(2,'0')).join('');};
+const lum=h=>{const n=parseInt(h.slice(1),16);return((n>>16&255)*.3+(n>>8&255)*.59+(n&255)*.11);};
+function lukis(T){const a=T0[T.s]||[T.s,...['perisai','heksa','bulat','okta','lebar'].slice((T.s.charCodeAt(0)||0)%5,((T.s.charCodeAt(0)||0)%5)+1),'cev','kunta'],hx=n=>'#'+(n>>>0).toString(16).padStart(6,'0'),C=i=>Z[a[i]]||hx(i%2?T.shirt:T.trim),
+  f1=C(4),f2=C(5),A=C(6),B=C(7),E=C(8),Q=6,W=40*Q,H=48*Q,v=document.createElement('canvas');v.width=W;v.height=H;const c=v.getContext('2d'),sh=a[1],P=path(sh),q=SH[sh]||SH.perisai;c.scale(Q,Q);
+  c.lineJoin='round';c.save();c.fillStyle=f1;c.fill(P);c.clip(P);if(a[2]!=='rata')(FD[a[2]]||FD.rata)(c,f2);
+  if(sh==='cincin'){c.fillStyle=E;c.beginPath();c.arc(20,24,19.5,0,7);c.arc(20,24,13.6,0,7,true);c.fill();c.strokeStyle=lum(E)>150?Z.k:Z.w;c.lineWidth=.9;c.beginPath();c.arc(20,24,13.6,0,7);c.stroke();}
+  /* kilau atas */c.fillStyle='rgba(255,255,255,.12)';c.fillRect(0,0,40,sh==='cincin'?0:16);c.fillStyle='rgba(0,0,0,.12)';c.fillRect(0,36,40,12);c.restore();
+  c.save();c.clip(P);c.strokeStyle=E;c.lineWidth=sh==='cincin'?0.01:5.4;c.stroke(P);c.restore();
+  c.strokeStyle='#0a0a12';c.lineWidth=1.5;c.stroke(P);
+  if(sh==='cincin'){const tx=(T.s+' '+T.s).toUpperCase(),n=8;for(let i=0;i<n;i++){const t=i/n*Math.PI*2-Math.PI/2;c.fillStyle=lum(E)>150?Z.k:Z.w;c.beginPath();c.arc(20+Math.cos(t)*16.4,24+Math.sin(t)*16.4,i%2?.8:1.4,0,7);c.fill();}}
+  /* motif, dengan garis luar supaya jelas di atas corak */
+  const m=document.createElement('canvas');m.width=W;m.height=H;const x=m.getContext('2d');x.scale(Q,Q);x.translate(q[1],q[2]);x.scale(q[3],q[3]);(M[a[3]]||M.kunta)(x,A,B,f1);
+  const s=document.createElement('canvas');s.width=W;s.height=H;const y=s.getContext('2d');y.drawImage(m,0,0);y.globalCompositeOperation='source-in';y.fillStyle=lum(A)>120?dk(f1,.38):(lum(f1)>150?Z.w:'#f4f4f0');y.fillRect(0,0,W,H);
+  c.setTransform(1,0,0,1,0,0);if(a[2]!=='rata')for(let i=0;i<12;i++)c.drawImage(s,Math.cos(i*.5236)*7,Math.sin(i*.5236)*7);else if(lum(A)>120){c.globalAlpha=.55;c.drawImage(s,3,5);c.globalAlpha=1;}c.drawImage(m,0,0);
+  /* kecilkan ke 40x48 & ketatkan warna supaya kekal piksel */
+  const o=document.createElement('canvas');o.width=40;o.height=48;const z=o.getContext('2d');z.imageSmoothingEnabled=true;z.imageSmoothingQuality='high';const hf=document.createElement('canvas');hf.width=120;hf.height=144;const hz=hf.getContext('2d');hz.drawImage(v,0,0,120,144);z.drawImage(hf,0,0,40,48);
+  const I=z.getImageData(0,0,40,48),d=I.data,pal=[];for(const h of[f1,f2,A,B,E]){for(const k of[1,.8]){const n=parseInt(dk(h,k).slice(1),16);pal.push([n>>16&255,n>>8&255,n&255]);}}pal.push([10,10,18]);{const n=parseInt(dk(f1,.38).slice(1),16);pal.push([n>>16&255,n>>8&255,n&255]);}
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<120){d[i+3]=0;continue;}d[i+3]=255;let b=0,bd=1e9;for(const p of pal){const e=(d[i]-p[0])**2+(d[i+1]-p[1])**2+(d[i+2]-p[2])**2;if(e<bd){bd=e;b=p;}}d[i]=d[i]*.2+b[0]*.8;d[i+1]=d[i+1]*.2+b[1]*.8;d[i+2]=d[i+2]*.2+b[2]*.8;}z.putImageData(I,0,0);return o;}
+const cache={};return{T0,SH,M,get(T){const k=T.lid==='NAT'?'NAT'+T.s:T.s;return cache[k]||(cache[k]=lukis(T));}};})();
+/* saiz kecil: purata lembut supaya tak pecah bila dilukis dalam adegan */
+{const _d=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(im,x,y,w,h){if(im&&im._cr&&arguments.length===5){const m=this.getTransform(),pw=Math.round(Math.abs(w*Math.hypot(m.a,m.b))),ph=Math.round(Math.abs(h*Math.hypot(m.c,m.d)));if(pw>0&&pw<38&&ph>0){const k=pw+'x'+ph;let v=im._mp[k];if(!v){v=im._mp[k]=document.createElement('canvas');v.width=pw;v.height=ph;const c=v.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';_d.call(c,im,0,0,pw,ph);}return _d.call(this,v,x,y,w,h);}}return _d.apply(this,arguments);};}
+drawCrest=function(cv,T){if(!cv||!T)return;const t=T._o?T._o:T,im=LGO.get(t);if(cv.isConnected&&!cv._cs){cv._cs=1;cv.width=20;cv.height=24;const r=getComputedStyle(cv);if(r.width==='20px'||r.width==='auto'){cv.style.width='20px';cv.style.height='24px';}}cv.width=40;cv.height=48;const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(im,0,0);};
+crestOf=function(t){let c=crestC[t];if(!c||!c._cr){c=document.createElement('canvas');drawCrest(c,TEAMS[t]);c._cr=1;c._mp={};crestC[t]=c;}return c;};
+for(const k in crestC)delete crestC[k];
 /* ---------- menu & cipta pemain ---------- */
 function paintPrev(cv,phi,clip,t,mir){cv.width=CW;cv.height=CH;const tx=getTex(cfgFromCust(),clip,t,mir,phi,12),x=cv.getContext('2d');x.clearRect(0,0,CW,CH);x.drawImage(tx.cv,0,0);}
 function renderCard(){paintPrev($('pcv'),22.5,'idle',0,false);$('pname').textContent=pl.name;$('pnum').textContent='NO. '+pl.num+' · KAKI '+(footL()?'KIRI':'KANAN')+' · '+CELS[pl.cel%CELS.length][0].toUpperCase();
