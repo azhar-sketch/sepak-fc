@@ -7098,6 +7098,56 @@ function hsEnd(){MT.pl.forEach(p=>{p.po=null;p.pf=null;p.pt=0;});}
  const _e=introEnd;introEnd=function(){hsEnd();blStop();$('pskip').textContent='KETUK UNTUK LANGKAU ›';return _e.apply(this,arguments);};
  const _c=mtCam;mtCam=function(dt){const I=MT.int;if(MT.ph==='intro'&&I&&(I.st===1||I.st===2||I.st===4)){const por=innerWidth<innerHeight;let fv=46;if(I.st===1){const u=I.hs/HS.d,z=W3(0,-4.4)[1]+u*3.4;camPos.set(por?2.6:.6,2.3,z+4.6-u*2.4);camLook.set(-4.4,1.7,z-.8);fv=por?56:40;}else{const s=(BL.h?1:-1)*Math.sin(BL.t*.13);camPos.set(s*7,4.2,31);camLook.set(s*3,8.4,-12);fv=por?64:50;}camera.position.copy(camPos);camera.lookAt(camLook);if(Math.abs(camera.fov-fv)>.05){camera.fov=fv;camera.updateProjectionMatrix();}postU.dof.value=I.st===1?.45:.8;postU.focus.value=I.st===1?6.5:3;return;}return _c(dt);};
  const _h=mt3Hide;mt3Hide=function(){if(BL.on)blStop();return _h.apply(this,arguments);};}
+/* ================= SUARA SEBENAR: rakaman stadium & muzik CC0 (folder bunyi/), sandaran = bunyi jana kod ================= */
+const SR={b:{},st:0,base:'bunyi/',lp:{amb:30,gemuruh:28,panas:26},A:{},last:{},K1:['wisel1','wisel2','wisel3','sepak','lantun','tangkap','badan','badan2','rumput','gol','keluh','sorak','sorak2','lega','tepuk'],K2:['amb','gemuruh','panas','boo','gendang1','gendang2','gendang3','guruh','bunga','letup','dentum']};
+const srOK=k=>!!(SR.b[k]&&AC&&sfxOn);
+async function srLoad(){if(SR.st||!ac()||!window.fetch)return;SR.st=1;const one=async k=>{try{const r=await fetch(SR.base+k+'.mp3');if(!r.ok)throw 0;const d=await r.arrayBuffer();SR.b[k]=await new Promise((a,b)=>AC.decodeAudioData(d,a,b));}catch(e){SR.f=(SR.f||0)+1;}};
+ for(const L of[SR.K1,SR.K2]){const q=L.slice();await Promise.all([0,1,2,3].map(async()=>{while(q.length)await one(q.shift());}));}SR.st=2;}
+for(const e of['pointerdown','keydown'])document.addEventListener(e,()=>srLoad(),{passive:true});
+/* main satu rakaman: v isi padu, w gema, p kiri-kanan, r kelajuan, o mula, d tempoh, gap jarak ulangan */
+function srP(k,v=1,{w=.12,p=0,r=1,o=0,d=0,t=0,gap=0}={}){if(!srOK(k))return false;const n=AC.currentTime;if(gap&&n-(SR.last[k]||-9)<gap)return true;SR.last[k]=n;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=SR.b[k];s.playbackRate.value=r;const t0=n+t,L=(s.buffer.duration-o)/r;g.gain.setValueAtTime(v,t0);if(d&&d<L){g.gain.setValueAtTime(v,t0+d*.6);g.gain.linearRampToValueAtTime(.0001,t0+d);}s.connect(g);route(g,w,p);s.start(t0,o);if(d&&d<L)s.stop(t0+d+.05);return true;}
+const srR=(a,b)=>a+Math.random()*(b-a);
+/* ---------- bunyi permainan ---------- */
+{const o={};for(const k in sfx)o[k]=sfx[k];
+ sfx.whistle=function(l){if(!srOK('wisel1'))return o.whistle.call(this,l);if(l){srP('wisel2',.5,{w:.35});srP('wisel2',.5,{w:.35,t:.85});srP('wisel3',.55,{w:.4,t:1.7});}else if(!srP(Math.random()<.5?'wisel1':'wisel2',.5,{w:.35}))o.whistle.call(this,l);};
+ sfx.kick=function(pw=.7,pan=0){if(!srOK('sepak'))return o.kick.call(this,pw,pan);srP('sepak',.55+pw*.75,{w:.08,p:pan,r:srR(.94,1.05)*(1.12-pw*.16)});osc('sine',130,42,.13,.32+pw*.35,{wet:.05,pan});};
+ sfx.net=function(){o.net.call(this);srP('rumput',.35,{w:.2,r:1.3,t:.03});};
+ sfx.save=function(){if(!srOK('tangkap'))return o.save.call(this);srP('tangkap',.95,{w:.15,r:srR(.88,1)});srP('badan2',.35,{w:.12,t:.02});setTimeout(()=>crowdVoice('o',1.5,.4,1),130);};
+ sfx.wall=function(){if(!srP('badan',.9,{w:.15,r:srR(.9,1.05)}))o.wall.call(this);};
+ sfx.land=function(){if(!srP('rumput',.8,{w:.12,r:srR(.85,1)}))o.land.call(this);else srP('badan2',.4,{w:.1});};
+ sfx.boom=function(){if(!srP('dentum',.8,{w:.2}))o.boom.call(this);};
+ sfx.pop=function(){if(!srP('bunga',.5,{w:.45,r:srR(.85,1.15),p:srR(-.7,.7)}))o.pop.call(this);};
+ sfx.thunder=function(){if(!srP('guruh',.9,{w:.4,r:srR(.85,1.05)}))o.thunder.call(this);};
+ sfx.horn=function(){if(!srOK('gol'))o.horn.call(this);};
+ sfx.goal=function(){if(!srOK('gol'))return o.goal.call(this);this.net();srP('gol',1.15,{w:.18,gap:3,t:.06});srP('sorak',.35,{w:.25,gap:3,t:1.2,p:.4});};
+ sfx.miss=function(){if(!srOK('keluh'))return o.miss.call(this);srP('keluh',.75,{w:.2,gap:1});claps(1.2,20);};}
+/* ---------- penonton ---------- */
+{const v0=crowdVoice,c0=claps,h0=clubChant,n0=chant,b0=CRW.boo;
+ crowdVoice=function(v,dur,peak,dir){if(!srOK('gol')||!srOK('keluh'))return v0(v,dur,peak,dir);const q=Math.min(1,peak*1.5);if(v==='u'||(v==='o'&&dir<0)){srP('keluh',.3+q*.6,{w:.2,gap:.9,d:Math.max(1.8,dur*1.6)});return;}if(v==='o'){srP('lega',.3+q*.6,{w:.2,gap:.9,d:Math.max(2,dur*1.8)});return;}
+  if(peak>=.55&&dur>=2.4){srP('gol',Math.min(.9,.35+peak*.7),{w:.18,gap:4,d:dur*2.4});return;}if(v==='a'&&peak>=.3){srP('sorak2',.3+q*.5,{w:.22,gap:1.2,d:Math.max(2.4,dur*1.8)});return;}srP('sorak',.14+q*.5,{w:.25,gap:1.2,o:srR(0,2),d:Math.max(2,dur*2)});};
+ claps=function(dur,n=60){if(!srP('tepuk',Math.min(.6,.1+n/220),{w:.3,gap:1.1,r:srR(.94,1.06),d:Math.max(1.4,dur*1.2)}))c0(dur,n);};
+ clubChant=function(t,vol=1,kind=0,pan=0){const k='gendang'+(1+(t*7+kind)%3);if(!srOK(k))return h0(t,vol,kind,pan);srP(k,Math.min(.85,.5*vol),{w:.25,p:pan*.7,gap:9,r:1+((t*13)%7-3)*.012});};
+ chant=function(){if(!srOK('gendang1'))return n0();};
+ CRW.boo=function(v=1,d=1.8){if(!srP('boo',Math.min(.8,.45*v),{w:.2,gap:1.5,d:d*1.9}))b0.call(this,v,d);};}
+/* gelung suasana: riuh asas, gemuruh stadium penuh, gendang bila panas */
+function srLoop(k){if(SR.A[k]||!srOK(k))return SR.A[k];const s=AC.createBufferSource(),g=AC.createGain();s.buffer=SR.b[k];s.loop=true;s.loopStart=.25;s.loopEnd=.25+SR.lp[k];g.gain.value=0;s.connect(g);g.connect(srBus());s.start(0,srR(.3,SR.lp[k]-1));return SR.A[k]={s,g};}
+const srBus=()=>ABUS.dry||ABUS.master;
+{const _u=updAmb;updAmb=function(rdt){const real=SR.b.amb&&SR.b.gemuruh;if(real)drumT=9;_u(rdt);if(!real||!AC||!ABUS)return;const n=AC.currentTime;if(CB)CB.g.gain.setTargetAtTime(0,n,.1);const A=srLoop('amb'),B=srLoop('gemuruh'),C=srLoop('panas');if(!A||!B)return;
+  const tour=typeof TUR!=='undefined'&&TUR.on,mt=MT.on&&MT.view,play=mt||tour||['aim','shot','wait','intro','duel','replay'].includes(state);let lv=!play||CARV&&!tour?0:mt?(MT.ph==='lift'?1.3:MT.ph==='intro'?.75:CRW.lv):charging?.12:state==='aim'?.45:flags.goal?1.5:.6;if(!sfxOn||document.hidden)lv=0;
+  const cap=clamp(((STB.on&&STB.on.cap)||30000)/80000,.15,1.1),big=typeof SU!=='undefined'&&SU.lv===3?1.25:1,sl=(tScale<.6?.45:1)*.5,bl=typeof BL!=='undefined'&&BL.on?.45:1;
+  A.g.gain.setTargetAtTime(Math.min(.42,lv*.36)*sl*bl,n,.5);B.g.gain.setTargetAtTime(Math.min(.5,Math.max(0,lv-.38)*.36*cap*big)*sl*bl,n,lv>1?.15:.7);if(C)C.g.gain.setTargetAtTime(Math.min(.3,Math.max(0,lv-.66)*.42*big)*sl*bl*(mt?1:.6),n,.6);};}
+/* bola melantun di padang */
+{let by=0,bv=0,lt=0;const _u=updateCamera;updateCamera=function(dt){_u(dt);if(!srOK('lantun')||state==='menu')return;const y=ball.pos.y,v=(y-by)/Math.max(.001,dt),n=performance.now();if(bv<-2.2&&v>.2&&y<.5&&n-lt>110&&!ball.held&&!(MT.on&&MT.view)){lt=n;srP('lantun',Math.min(.6,-bv*.07),{w:.1,p:clamp(ball.pos.x/12,-.6,.6),r:srR(.92,1.08)});}by=y;bv=v;};}
+/* ---------- muzik ---------- */
+const MZK={cur:'',el:{},bad:{},v:{m_menu:.5,m_kerjaya:.34,m_bandar:.34,m_barisan:.5,m_juara:.6},go:0};
+function mzWant(){if(!MUS.on||!sfxOn||document.hidden)return'';if(MT.on&&MT.view){if(MT.ph==='intro')return'm_barisan';if(MT.ph==='lift')return MT.lift&&MT.lift.t>2.4?'m_juara':'';return'';}if(typeof TUR!=='undefined'&&TUR.on)return'';if(CARV)return carTab==='bandar'?'m_bandar':'m_kerjaya';if(state==='menu'&&$('menu').style.display!=='none')return'm_menu';return'';}
+function mzTick(){if(!MZK.go)return;const w=mzWant();if(w!==MZK.cur){MZK.cur=w;if(w&&!MZK.bad[w]){let e=MZK.el[w];if(!e){e=MZK.el[w]=new Audio();e.preload='auto';e.loop=true;e.volume=0;e.onerror=()=>{MZK.bad[w]=1;};e.src=SR.base+w+'.mp3';}if(w!=='m_menu'&&w!=='m_kerjaya')try{e.currentTime=0;}catch(x){}const p=e.play();if(p&&p.catch)p.catch(()=>{if(!e.error)MZK.cur='';});}}
+ for(const k in MZK.el){const e=MZK.el[k];if(MZK.bad[k])continue;const g=k===MZK.cur?MZK.v[k]:0,d=g>e.volume?.035:.05;e.volume=clamp(e.volume+clamp(g-e.volume,-d,d),0,1);if(!g&&e.volume<=.001&&!e.paused)e.pause();}}
+setInterval(mzTick,60);document.addEventListener('pointerdown',()=>{MZK.go=1;},{passive:true});
+{const _w=musWant;musWant=function(){const w=mzWant();if(w&&!MZK.bad[w])return-1;return _w();};}
+/* kredit dalam Tetapan */
+const SRKR='Rakaman CC0: itmightgetloud (Stadium Millerntor), _vk (Maracana), felix.blume (penyokong Chile), Sandermotions, FoolBoyMedia, Krizin, NeoSpica, strongbot, Rosa-Orenes256, musita182, NathanaelBray, trevornau22fv, Ephisus, F3ather, Wyzowl. Muzik CC0 (FreePD): Bryan Teoh, Alexander Nakarada.';
+{const _m=m3UI;m3UI=function(){_m.apply(this,arguments);const g=$('m3gr');if(g&&!$('m3kr')){const p=document.createElement('p');p.id='m3kr';p.style.cssText='font-size:7px;line-height:1.9;opacity:.6;margin:14px 0 0';g.after(p);p.textContent=SRKR;}};}
 /* ---------- menu & cipta pemain ---------- */
 function paintPrev(cv,phi,clip,t,mir){cv.width=CW;cv.height=CH;const tx=getTex(cfgFromCust(),clip,t,mir,phi,12),x=cv.getContext('2d');x.clearRect(0,0,CW,CH);x.drawImage(tx.cv,0,0);}
 function renderCard(){paintPrev($('pcv'),22.5,'idle',0,false);$('pname').textContent=pl.name;$('pnum').textContent='NO. '+pl.num+' · KAKI '+(footL()?'KIRI':'KANAN')+' · '+CELS[pl.cel%CELS.length][0].toUpperCase();

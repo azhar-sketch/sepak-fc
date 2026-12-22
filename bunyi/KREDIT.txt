@@ -1,0 +1,29 @@
+SEPAK FC - KREDIT BUNYI & MUZIK
+Semua rakaman di bawah dilepaskan oleh pembuatnya sebagai CC0 1.0 (domain awam):
+https://creativecommons.org/publicdomain/zero/1.0/
+Dipotong, digelung dan dilaraskan kelantangan untuk Sepak FC.
+
+amb.mp3            itmightgetloud (Philipp Feit) - Millerntor Stadium General Ambience 01  freesound.org/s/829454
+gol.mp3            itmightgetloud - Millerntor Stadium Crowd Reaction Goal 01  freesound.org/s/829455
+lega.mp3           itmightgetloud - Millerntor Stadium Mood Waves 01  freesound.org/s/829456
+gemuruh.mp3        _vk - Maraca_04 (Flamengo v Botafogo, Maracana)  freesound.org/s/369420
+panas, gendang1-3  felix.blume - Soccer fans screaming and playing drums, Chile  freesound.org/s/500250
+keluh.mp3          Sandermotions - Soccer stadium Oehh  freesound.org/s/494362
+sorak.mp3          FoolBoyMedia - Crowd Cheer  freesound.org/s/397434
+sorak2.mp3         Krizin - Crowd Cheer 5  freesound.org/s/651646
+boo.mp3            NeoSpica - Booing Crowd  freesound.org/s/504621
+wisel1.mp3         Rosa-Orenes256 - Referee whistle sound  freesound.org/s/538422
+wisel2-3.mp3       strongbot - metal whistle  freesound.org/s/568995
+sepak.mp3          musita182 - Soccer Kick  freesound.org/s/261267
+lantun.mp3         NathanaelBray - Bouncy Ball Bouncing on Dry Grass  freesound.org/s/650976
+tangkap.mp3        trevornau22fv - palming football  freesound.org/s/94647
+badan, badan2      Ephisus - body falls  freesound.org/s/266346
+rumput.mp3         F3ather - object falling on grass  freesound.org/s/711443
+tepuk, bunga, letup, guruh, dentum   SFX Kit by Wyzowl (npm @fastmotion/sfx)
+
+MUZIK (FreePD.com, melalui arkib github.com/SoundSafari/CC0-1.0-Music)
+m_menu.mp3         Bryan Teoh - Take the Ride
+m_kerjaya.mp3      Bryan Teoh - Downtown Boogie
+m_bandar.mp3       Bryan Teoh - Gotta Keep On Movin
+m_barisan.mp3      Kings Trailer
+m_juara.mp3        Alexander Nakarada - Fanfare X
