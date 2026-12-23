@@ -759,6 +759,9 @@ body:has(#iso){touch-action:manipulation}
 #iso.tonton #kwb,#iso.tonton #pbt [data-k=tak],#iso.tonton #pbt [data-k=tkr],#iso.tonton #pbt [data-k=jrt]{display:none!important}#iso.tonton #pbt{grid-template-columns:1fr 1fr!important}#iso.tonton #kwh{display:none!important}
 @media(max-height:480px){.bbt canvas{width:44px;height:52px}.bbt{padding-top:8px;gap:5px}.bbt b{min-height:0}}
 #bbs canvas{position:static!important;inset:auto!important}
+.bvb{display:inline-flex!important;gap:3px;align-items:flex-end}.bvb i{display:block;width:7px;height:8px;background:currentColor;opacity:.25}.bvb i:nth-child(2){height:12px}.bvb i:nth-child(3){height:16px}.bvb i.o{opacity:1}
+#m3kr{cursor:pointer;margin:10px 0 0!important}#m3kr.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8px!important;line-height:2.6!important}
+#m3gr button{padding-top:9px!important;padding-bottom:9px!important}#m3g .m3gb{max-height:calc(100dvh - 20px);overflow-y:auto}
 #menu,#end{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
 #menu h1{margin:0;text-align:center;font-size:24px;line-height:1.3;color:var(--hi);text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;font-weight:400}
 #menu h1.sfc{font-size:44px;letter-spacing:2px}#menu h1.sfc b{display:inline-block;margin-left:10px;padding:0 8px;background:#c8202a;color:#fff;text-shadow:3px 3px 0 #000;border:3px solid #000;font-weight:400}#menu h1 small{display:block;font-size:10px;color:#fff;margin-top:8px;letter-spacing:1px}
@@ -10176,8 +10179,65 @@ const GSK=1.36;let g2G=null;scene.children.forEach(o=>{if(o.isGroup&&o.position.
 function gsSasar(A,kind){const T=A.to,s=Math.sign(T.x)||1,ax=Math.abs(T.x);if(A.wood==='tiang'){T.x=s*4.07*GSK/LGW;T.z*=GSK;}else if(A.wood==='palang'){T.x*=GSK;T.z=2.67*GSK-.42;}
  else if(A.g||A.save){T.x=s*Math.min(ax*GSK*1.06,5.6);T.z=Math.min(T.z*GSK*1.08,2.75);}
  else if(ax>4.2)T.x=s*(ax*GSK+.9);else{T.x*=GSK;T.z=Math.max(T.z*GSK,3.75);}}
+/* ================= BUNYI v2: lembut & bertema stadium (rakaman ditala semula, wisel sebenar, butang bunyi bola/gendang/marimba, muzik gubahan sendiri) ================= */
+SR.base='bunyi2/';SR.lp={amb:28.6,gemuruh:26.6,panas:24.6};
+SR.K1=['ketik','gedap','nada','wisel1','wisel2','wisel3','sepak1','sepak2','sepak3','tangkap','badan','badan2','rumput','lantun','jaring','tiang','tepuk1','gol','keluh','lega','sorak','sorak2','tepuk'];
+SR.K2=['amb','gemuruh','panas','boo','gendang1','gendang2','gendang3','guruh','bunga','letup','dentum'];
+/* tiga tahap kuat: muzik, penonton, kesan (0 senyap - 3 kuat) */
+const BV={m:2,p:2,k:2,G:[0,.5,1,1.5]};try{const o=JSON.parse(localStorage.getItem('sfc_vol')||'{}');for(const k of'mpk')if(o[k]>=0&&o[k]<4)BV[k]=o[k]|0;}catch(e){}
+{const _b=buildBus;buildBus=function(){_b();const a=AC,B=ABUS;
+ /* pemampat lama menaikkan semua bunyi perlahan lebih kurang 8 dB; kini lembut, diikuti penapis nada tajam */
+ B.comp.threshold.value=-14;B.comp.knee.value=18;B.comp.ratio.value=2.5;B.comp.attack.value=.012;B.comp.release.value=.35;
+ B.comp.disconnect();const p=a.createBiquadFilter(),s=a.createBiquadFilter(),t=a.createGain();p.type='peaking';p.frequency.value=3000;p.Q.value=.7;p.gain.value=-3;s.type='highshelf';s.frequency.value=5200;s.gain.value=-5;t.gain.value=1.12;B.comp.connect(p);p.connect(s);s.connect(t);t.connect(B.master);
+ B.revG.gain.value=.22;B.pen=a.createGain();B.dk=a.createGain();B.kes=a.createGain();B.pen.connect(B.dk);B.dk.connect(B.dry);B.kes.connect(B.dry);bvSet();};
+ const _r=route;route=function(node,wet=.25,pan=0,bus){const B=ABUS;if(!B.kes)return _r(node,wet,pan);let n=node;if(pan&&AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=clamp(pan,-1,1)*.8;n.connect(p);n=p;}n.connect(bus||B.kes);if(wet>0){const g=AC.createGain();g.gain.value=wet*(bus===B.pen?BV.G[BV.p]:BV.G[BV.k]);n.connect(g);g.connect(B.revIn);}};}
+function bvSet(){if(ABUS&&ABUS.pen){const n=AC.currentTime;ABUS.pen.gain.setTargetAtTime(BV.G[BV.p],n,.08);ABUS.kes.gain.setTargetAtTime(BV.G[BV.k],n,.08);}for(const k in BV.M0)MZK.v[k]=Math.min(1,BV.M0[k]*BV.G[BV.m]);}
+/* penonton merendah sekejap supaya wisel jelas tanpa perlu kuat */
+function bvDuck(q=.55,d=.7){if(!ABUS||!ABUS.dk)return;const g=ABUS.dk.gain,n=AC.currentTime;g.cancelScheduledValues(n);g.setTargetAtTime(q,n,.05);g.setTargetAtTime(1,n+d,.5);}
+/* aras & laluan setiap rakaman: [gandaan, bas penonton?] */
+const BK={wisel1:[2],wisel2:[1.9],wisel3:[1.9],sepak1:[1],sepak2:[1],sepak3:[1],tangkap:[.95],badan:[.8],badan2:[.7],rumput:[.75],lantun:[.7],jaring:[.9],tiang:[.95],ketik:[.8],gedap:[.8],nada:[.75],tepuk1:[.5,1],gol:[.8,1],keluh:[.62,1],lega:[.5,1],sorak:[.5,1],sorak2:[.55,1],tepuk:[.55,1],boo:[.55,1],gendang1:[.62,1],gendang2:[.62,1],gendang3:[.62,1],guruh:[.8],bunga:[.7],letup:[.7],dentum:[.8]};
+srP=function(k,v=1,{w=.12,p=0,r=1,o=0,d=0,t=0,gap=0,a=0}={}){if(k==='sepak')k='sepak'+(1+(Math.random()*3|0));if(!srOK(k))return false;const n=AC.currentTime,K=BK[k]||[1];if(gap&&n-(SR.last[k]||-99)<gap)return true;SR.last[k]=n;
+ const s=AC.createBufferSource(),g=AC.createGain(),V=v*K[0],t0=n+t;s.buffer=SR.b[k];s.playbackRate.value=r;const L=(s.buffer.duration-o)/r,E=d&&d<L?d:0;if(o&&!a)a=.12;if(a){g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(V,t0+a);}else g.gain.setValueAtTime(V,t0);if(E){g.gain.setValueAtTime(V,t0+Math.max(a,E*.45));g.gain.linearRampToValueAtTime(.0001,t0+E);}
+ s.connect(g);route(g,w,p,K[1]?ABUS.pen:ABUS.kes);s.start(t0,o);if(E)s.stop(t0+E+.05);return true;};
+/* tiada lagi gelombang petak/gergaji tajam: ditukar ke segi tiga dan nada tinggi diturunkan */
+{const _o=osc;osc=function(ty,f0,f1,dur,pk,op){let k=1;if(ty==='square'||ty==='sawtooth'){ty='triangle';pk*=.8;}while(f0*k>1300)k/=2;return _o(ty,f0*k,(f1||f0)*k,dur,pk*(k<1?.6:1),op);};
+ const _t=tone;let lt=-9;tone=function(f,d,type='square',v=.05,slide=0,delay=0){if(!ac()||!sfxOn)return;if(!srOK('nada')||!srOK('ketik'))return _t(f,d,type,v*.6,slide,delay);const n=AC.currentTime+delay;if(Math.abs(n-lt)<.035)return;lt=n;const q=clamp(v/.05,.5,1.4);
+  if(type==='sawtooth'||f<=320)return void srP('gedap',q,{w:.05,r:clamp(.85+(f-150)/500,.75,1.25),t:delay});if(d<=.062)return void srP('ketik',q,{w:.03,r:clamp(.92+(f-600)/2200,.85,1.2)*srR(.98,1.02),t:delay});let m=f;while(m>900)m/=2;while(m<400)m*=2;srP('nada',q,{w:.12,r:m/523.25,t:delay});};}
+/* ---------- kesan permainan ---------- */
+{const o={};for(const k in sfx)o[k]=sfx[k];let lw=-9;
+ sfx.swoosh=function(){nz(.16,.022,{f:340,f1:900,q:.7,wet:.08,a:.03});};
+ sfx.whistle=function(l){if(!srOK('wisel2'))return o.whistle.call(this,l);const n=AC.currentTime;if(n-lw<.3)return;lw=n;bvDuck(.6,l?2.2:.6);srP(l?'wisel3':Math.random()<.35?'wisel1':'wisel2',1,{w:.1,r:srR(.975,1.02)});};
+ sfx.kick=function(pw=.7,pan=0){if(!srOK('sepak1'))return o.kick.call(this,pw,pan);srP('sepak',.4+pw*.6,{w:.06,p:pan,r:srR(.95,1.05)*(1.14-pw*.2)});};
+ sfx.net=function(){if(!srP('jaring',1,{w:.15,gap:.5,r:srR(.92,1.06)}))o.net.call(this);};
+ sfx.post=function(){if(!srOK('tiang'))return o.post.call(this);srP('tiang',1,{w:.2,r:srR(.95,1.05)});setTimeout(()=>crowdVoice('o',1.6,.5,-1),160);};
+ sfx.save=function(){if(!srOK('tangkap'))return o.save.call(this);srP('tangkap',1,{w:.1,r:srR(.92,1.05)});srP('badan2',.5,{w:.08,t:.09});setTimeout(()=>crowdVoice('o',1.6,.4,1),180);};
+ sfx.wall=function(){if(!srP('badan',1,{w:.1,r:srR(.92,1.05)}))o.wall.call(this);};
+ sfx.land=function(){if(!srP('rumput',.9,{w:.08,r:srR(.88,1)}))o.land.call(this);};
+ sfx.thunder=function(){if(!srP('guruh',.7,{w:.2,gap:16,r:srR(.85,1.02),a:.05}))o.thunder.call(this);};
+ sfx.pop=function(){if(!srP('bunga',.6,{w:.2,gap:.18,r:srR(.85,1.12),p:srR(-.6,.6)}))o.pop.call(this);};
+ sfx.boom=function(){if(!srP('dentum',.7,{w:.12}))o.boom.call(this);};
+ sfx.goal=function(){if(!srOK('gol'))return o.goal.call(this);this.net();srP('gol',1.1,{w:.12,gap:4,t:.12});srP('sorak',.5,{w:.15,gap:4,t:1.6,p:.35});};
+ sfx.miss=function(){crowdVoice('o',1.7,.5,-1);};}
+/* ---------- reaksi penonton: jarang bertindih, tidak berulang serupa ---------- */
+{const v0=crowdVoice,c0=claps,h0=clubChant,b0=CRW.boo,k0=CRW.corner;const R=(k,v,d,g,w=.14)=>srP(k,v,{w,gap:g,d,r:srR(.95,1.05),a:.1,p:srR(-.25,.25)});
+ crowdVoice=function(v,dur,peak,dir){if(!ac()||!sfxOn)return;if(!srOK('gol')||!srOK('keluh'))return SR.st===2?v0(v,dur,peak*.6,dir):0;const q=Math.min(1,peak*1.4);if(v==='u'||(v==='o'&&dir<0)){R('keluh',.5+q*.5,Math.max(2.2,dur*1.6),4.5);return;}if(v==='o'){R('lega',.4+q*.5,Math.max(2.4,dur*1.8),9);return;}
+  if(peak>=.55&&dur>=2.4){R('gol',.45+q*.4,dur*2.4,8);return;}if(v==='a'&&peak>=.3){R('sorak2',.45+q*.4,Math.max(2.6,dur*1.9),5.5);return;}srP('sorak',.3+q*.5,{w:.15,gap:6,o:srR(.2,2.4),a:.35,d:Math.max(2.6,dur*2)});};
+ claps=function(dur,n=60){if(!ac()||!sfxOn)return;if(!srP('tepuk',Math.min(1,.35+n/160),{w:.15,gap:3.5,a:.12,r:srR(.95,1.05),d:Math.max(1.8,dur*1.3)})&&SR.st===2)c0(dur,Math.min(24,n));};
+ CRW.corner=function(h){if(!srOK('tepuk1'))return k0.call(this,h);if(h!==this.side())return;let t=.1,g=.5;for(let i=0;i<10;i++){srP('tepuk1',.55+i*.04,{t,w:.12,r:srR(.96,1.04)});if(srOK('gedap'))srP('gedap',.55,{t,w:.15,r:.8});t+=g;g*=.87;}};
+ CRW.boo=function(v=1,d=1.8){if(!srP('boo',Math.min(1,.7*v),{w:.14,gap:5,a:.25,d:d*2}))if(SR.st===2)b0.call(this,v*.6,d);};}
+/* ---------- alas stadium: stabil, naik turun perlahan ikut bahaya ---------- */
+{let lv=.5;const _u=updAmb;updAmb=function(rdt){_u(rdt);if(!AC||!ABUS||!SR.A.amb||!SR.A.gemuruh)return;for(const k in SR.A)if(!SR.A[k].b2){SR.A[k].b2=1;SR.A[k].g.disconnect();SR.A[k].g.connect(ABUS.pen);}
+  const tour=typeof TUR!=='undefined'&&TUR.on,mt=MT.on&&MT.view,play=mt||tour||['aim','shot','wait','intro','duel','replay'].includes(state);let w=!play||CARV&&!tour?0:mt?(MT.ph==='lift'?1:MT.ph==='intro'?.62:clamp(CRW.lv,.38,1.05)):charging?.32:state==='aim'?.5:flags.goal?1.05:.58;if(!sfxOn||document.hidden)w=0;
+  lv+=(w-lv)*(1-Math.exp(-rdt/(w>lv?.9:2.2)));const n=AC.currentTime,cap=clamp(((STB.on&&STB.on.cap)||30000)/80000,.3,1.05),bl=typeof BL!=='undefined'&&BL.on?.6:1,sl=(tScale<.6?.6:1)*bl,set=(k,v)=>{const A=SR.A[k];if(A)A.g.gain.setTargetAtTime(v*sl,n,.25);};
+  set('amb',(w?.16:0)+lv*.95);set('gemuruh',Math.max(0,lv-.26)*1.05*cap);set('panas',mt?Math.max(0,lv-.6)*.8:0);ABUS.revG.gain.setTargetAtTime(tScale<.6?.34:.22,n,.15);};}
+/* ---------- muzik: fail kini sama kuat, jadi muzik tidak melonjak antara skrin ---------- */
+BV.M0={m_menu:.62,m_kerjaya:.5,m_bandar:.42,m_barisan:.62,m_juara:.7};bvSet();
+/* ---------- tahap kuat dalam Tetapan ---------- */
+{const _m=m3UI;m3UI=function(){_m.apply(this,arguments);const g=$('m3gr');if(!g||g.querySelector('[data-v]'))return;const h=[['m','KUAT MUZIK'],['p','KUAT PENONTON'],['k','KUAT KESAN']].map(([k,n])=>`<button data-v="${k}" aria-label="${n}, tahap ${BV[k]} daripada 3"><span>${n}</span><b class="bvb">${[1,2,3].map(i=>`<i class="${i<=BV[k]?'o':''}"></i>`).join('')}</b></button>`).join(''),t=g.querySelector('[data-s="tod"]');if(t)t.insertAdjacentHTML('beforebegin',h);else g.insertAdjacentHTML('beforeend',h);const c=$('m3kr');if(c&&!c.b2){c.b2=1;const f=()=>{const t=c.classList.toggle('t');c.textContent=t?'KREDIT BUNYI (ketuk)':SRKR2;};c.classList.remove('t');f();c.onclick=f;}};
+ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m3gr [data-v]');if(!b)return;const k=b.dataset.v;ac();BV[k]=(BV[k]+1)%4;try{localStorage.setItem('sfc_vol',JSON.stringify({m:BV.m,p:BV.p,k:BV.k}));}catch(x){}bvSet();m3UI();const p={m:()=>{},p:()=>{SR.last.sorak2=-99;srP('sorak2',.8,{d:2.4,a:.1});},k:()=>srP('sepak',.9)}[k];setTimeout(p,90);});}
+const SRKR2='Rakaman CC0: itmightgetloud (Stadium Millerntor), _vk (Maracana), felix.blume (penyokong Chile), Sandermotions, FoolBoyMedia, Krizin, NeoSpica, musita182, NathanaelBray, trevornau22fv, Ephisus, F3ather, Wyzowl. Wisel, gendang & instrumen: Versilian Studios VCSL dan VSCO 2 CE (CC0). Muzik menu, kerjaya & barisan: gubahan Sepak FC. Muzik CC0 lain (FreePD): Bryan Teoh, Alexander Nakarada.';
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=104;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=105;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */

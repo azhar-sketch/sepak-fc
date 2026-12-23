@@ -1,0 +1,23 @@
+SEPAK FC - KREDIT BUNYI & MUZIK (v105)
+Semua sumber di bawah CC0 1.0 (domain awam): https://creativecommons.org/publicdomain/zero/1.0/
+Dipotong, digelung, ditapis dan dilaraskan untuk Sepak FC.
+
+amb, gol, lega        itmightgetloud (Millerntor Stadium)      freesound.org/s/829454, 829455, 829456
+gemuruh               _vk (Maracana)                           freesound.org/s/369420
+panas, gendang1-3     felix.blume (Soccer fans, Chile)         freesound.org/s/500250
+keluh                 Sandermotions                            freesound.org/s/494362
+sorak / sorak2        FoolBoyMedia / Krizin                    freesound.org/s/397434, 651646
+boo                   NeoSpica                                 freesound.org/s/504621
+sepak1-3              musita182 + cajon VCSL                   freesound.org/s/261267
+lantun                NathanaelBray + conga VCSL               freesound.org/s/650976
+tangkap               trevornau22fv + tepukan & conga VCSL     freesound.org/s/94647
+badan, badan2         Ephisus                                  freesound.org/s/266346
+rumput                F3ather                                  freesound.org/s/711443
+tepuk, bunga, letup, guruh, dentum   Wyzowl SFX Kit (npm @fastmotion/sfx)
+wisel1-3, tiang, tepuk1, ketik, gedap, nada   Versilian Community Sample Library (github.com/sgossner/VCSL)
+jaring                dijana sendiri
+
+MUZIK
+m_menu, m_kerjaya, m_barisan   gubahan asli Sepak FC, instrumen VSCO 2 CE & VCSL (github.com/sgossner)
+m_bandar              Bryan Teoh - Gotta Keep On Movin (FreePD)
+m_juara               Alexander Nakarada - Fanfare X (FreePD)
