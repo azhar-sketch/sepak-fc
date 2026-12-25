@@ -365,7 +365,8 @@ export class FilmHud {
     // A small plate in the corner: a badge and two lines.
     private plate(r: Renderer, h: Hud, club: i32, small: string, big: string): void {
         let l = this.take(big, 27, true);
-        let w = Mathf.min(l.width, 190) + 66;
+        let over = this.take(small, 15, false);
+        let w = Mathf.min(Mathf.max(l.width, over.width), 190) + 66;
         h.slip(r, 12 + w * 0.5, 42, w, 46, kNavy);
         h.locker.badge(r, club, 38, 42, 42);
         this.say(r, small, 64, 34, 15, kGold, false, 190, -1);

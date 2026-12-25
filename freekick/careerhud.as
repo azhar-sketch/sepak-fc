@@ -363,7 +363,7 @@ export class Desk {
         let wide = h.width > h.height;
         this.k = Mathf.min(h.width / 390, h.height / (wide ? <f32>600 : 640));
         this.tall = h.height / this.k;
-        this.left = wide ? Mathf.min(h.width * 0.05, 90) : (h.width - 390 * this.k) * 0.5;
+        this.left = wide ? Mathf.min(h.width * 0.012, 90) : (h.width - 390 * this.k) * 0.5;
         let page = this.page;
         let tabs = page <= Page.me;
         this.low = this.tall - (tabs ? <f32>72 : 14);

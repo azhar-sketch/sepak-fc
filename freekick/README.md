@@ -1,8 +1,9 @@
-# Full match, free kick and duels
+# Sepak FC in Rive: career, match, free kick and duels
 
-A whole 3D match, eleven against eleven, plus a free kick 22 m out and duels
-one against one or three, made with the Rive CLI. All code is
-AnimaScript and WGSL; there is no `.riv` file to open in the editor.
+A whole 3D match, eleven against eleven, set pieces, duels one against one or
+three, and a career around them, made with the Rive CLI. All code is
+AnimaScript and WGSL; `game.rml` only holds the artboard, the list of assets
+and the two strings a career is kept in.
 
 ## Run it on Windows
 
@@ -51,6 +52,30 @@ A referee follows the play and an assistant runs along each side line.
   most likely to bring a yellow card. A second yellow is a red, and so is
   bringing down a man who was through on goal. A man sent off walks away and
   his side plays on with one less.
+
+### My career
+
+The button under the name of the ground. Make a player (name, position, club,
+number, looks) and live his years, as in Sepak FC:
+
+- **Home**: the next match. PLAY goes there, home or away, in the second shirts
+  when the colours clash. "Skip it" works it out without you. A season is ten
+  league rounds and a cup; a cup match that ends level goes to penalties.
+- **News**: Rizal Rahim, Sukan Harian, Pak Leman and the rest, with how sure
+  they are.
+- **League**: table, scorers, matches, squad.
+- **City**: training (five penalties, corners, free kicks or duels, played for
+  real), rest, food, boots, cars, homes. The car and the home are the ones
+  behind him on the page.
+- **Phone**: Shah the agent with offers, to sign, bargain over or refuse, and
+  InstaBola. A move plays the signing film.
+- **Me**: his numbers, his cups, his looks, the end of it.
+
+`web/index.html` is a page that keeps the career: in the browser, and on
+claude.ai in the player's own private document too. Put `rive.js`, `rive.wasm`
+and `rive_fallback.wasm` of `@rive-app/webgl2` and `build/freekick.riv` (from
+`rive freekick --publish=local`) beside it. In the preview window, and on a
+`rive.to` page, a career lasts until the page is closed.
 
 ### From the match into the other scenes
 
@@ -127,6 +152,10 @@ After a mistake the result says what would have been right.
 | File | What it does |
 | --- | --- |
 | `main.as` | Turns of play, input, results |
+| `career.as` | A career, without a picture: calendar, table, form, money, news, offers, and the text it is kept as (`career_test.as` lives through years of it) |
+| `careerhud.as` | The pages of a career |
+| `store.as`, `game.rml`, `web/index.html` | How it is kept between visits |
+| `piece.as`, `piecehud.as` | Penalties, corners and shoot-outs on the pitch of the match (`piece_test.as`) |
 | `match.as` | The match itself, without a picture: positions, passes, shots, tackles, keepers, restarts, clock (`match_test.as` plays eight of them) |
 | `chance_test.as` | When the match goes to another scene, what comes back, and eight whole matches with both |
 | `pilot.as` | What a finger does in a match (`pilot_test.as` tries every touch) |
