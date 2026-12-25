@@ -1,5 +1,5 @@
-// Everything that touches the GPU. The scene is drawn into a small canvas and
-// shown with hard edged pixels.
+// Everything that touches the GPU: the painting, the live things over it with
+// their shadows, and the ink lines.
 import { Context } from "rive/host";
 import {
     GPUBindGroup, GPUBindGroupLayout, GPUBindGroupSampler, GPUBindGroupTexture, GPUBindGroupUBO,
@@ -9,13 +9,14 @@ import {
 } from "rive/gpu";
 import {
     BlendFactor, BufferUsage, ColorWriteMask, CompareFunction, Filter, IndexFormat,
-    PrimitiveTopology, StoreOp, TextureAspect, TextureFormat, VertexFormat, VertexStepMode, WrapMode,
+    StoreOp, TextureAspect, TextureFormat, VertexFormat, VertexStepMode, WrapMode,
 } from "rive/gpu_enums";
+import { Image } from "rive/image";
 import { Vector } from "rive/vector";
 import { Camera } from "./camera";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
-import { buildSet, buildCrowd, buildFan, kFanStride } from "./stadium";
+import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
 
 export const kSlots: i32 = 7;      // the ball, the kicker, four in the wall, the keeper
 export const kBones: i32 = 13;
@@ -24,9 +25,12 @@ const kActorUsed: u32 = 1056;
 const kFrameBytes: i32 = 256;
 const kFxMax: i32 = 420;
 const kFxStride: i32 = 20;
-const kShadowW: u32 = 512;
-const kShadowH: u32 = 1024;
-const kRows: f32 = 430;            // pixels up the picture, about
+const kShadowW: u32 = 1024;
+const kShadowH: u32 = 2048;
+// Pixels up the picture: phones with finer screens are scaled up from this,
+// coarse ones are drawn finer and scaled down.
+const kRowsMin: f32 = 1500;
+const kRowsMax: f32 = 1900;
 
 export class MeshBuffers {
     vertices: GPUBuffer;
@@ -62,7 +66,7 @@ function layout(stride: u32, formats: Array<VertexFormat>, sizes: Array<u32>, fi
 
 export class Gfx {
     canvas: GPUCanvas;
-    pixel: f32 = 2; // points a drawn pixel covers
+    pixel: f32 = 0.5; // points a drawn pixel covers
     actors: ArrayBuffer = new ArrayBuffer(kActorBytes * kSlots);
     meshes: Array<MeshBuffers?> = [];
     fxCount: i32 = 0;
@@ -80,9 +84,12 @@ export class Gfx {
     private fanCount: u32;
     private stage: MeshBuffers;
     private fan: MeshBuffers;
-    private goalFirst: u32;
+    private tufts: GPUBuffer;
+    private tuftCount: u32;
     private goalCount: u32;
 
+    private backPipe: GPUPipeline;
+    private tuftPipe: GPUPipeline;
     private setPipe: GPUPipeline;
     private actorPipe: GPUPipeline;
     private crowdPipe: GPUPipeline;
@@ -92,7 +99,11 @@ export class Gfx {
     private shadowSetPipe: GPUPipeline;
     private postPipe: GPUPipeline;
 
-    private frameGroup: GPUBindGroup;
+    private sky: Image;
+    private field: Image;
+    private sceneLayout: GPUBindGroupLayout;
+    private sampler: GPUSampler;
+    private frameGroup: GPUBindGroup? = null; // once both paintings are decoded
     private actorGroup: GPUBindGroup;
     private shadowFrameGroup: GPUBindGroup;
     private shadowActorGroup: GPUBindGroup;
@@ -106,10 +117,11 @@ export class Gfx {
     private postPass: GPUPassDesc = new GPUPassDesc();
     private offsets: Array<Array<u32>> = [];
 
-    constructor(canvas: GPUCanvas, scene: GPUShaderModule, shadow: GPUShaderModule, post: GPUShaderModule, net: Net) {
+    constructor(canvas: GPUCanvas, scene: GPUShaderModule, shadow: GPUShaderModule, post: GPUShaderModule, net: Net, sky: Image, field: Image) {
         this.canvas = canvas;
+        this.sky = sky;
+        this.field = field;
         let stage = new Mesh();
-        this.goalFirst = 0;
         this.goalCount = buildSet(stage);
         this.stage = new MeshBuffers(stage);
         let fan = new Mesh();
@@ -119,11 +131,15 @@ export class Gfx {
         this.fans = new GPUBuffer(BufferUsage.vertex, <u32>fans.byteLength, fans, true);
         this.fanCount = <u32>(fans.byteLength / kFanStride);
 
+        let tufts = buildTufts();
+        this.tufts = new GPUBuffer(BufferUsage.vertex, <u32>tufts.byteLength, tufts, true);
+        this.tuftCount = <u32>(tufts.byteLength / kTuftStride);
+
         this.frameBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
         this.postBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
         this.actorBuffer = new GPUBuffer(BufferUsage.uniform, kActorBytes * kSlots);
         this.netBuffer = new GPUBuffer(BufferUsage.vertex, <u32>net.lines.byteLength, net.lines);
-        this.netCount = <u32>(net.lines.byteLength / 16);
+        this.netCount = <u32>(net.lines.byteLength / 32);
         this.fxBuffer = new GPUBuffer(BufferUsage.vertex, kFxMax * kFxStride);
 
         // Shadow map of the pitch, seen from above.
@@ -133,7 +149,7 @@ export class Gfx {
         shadowDesc.format = TextureFormat.rgba8unorm;
         shadowDesc.renderTarget = true;
         this.shadowView = new GPUTexture(shadowDesc).view();
-        let sampler = new GPUSampler(
+        this.sampler = new GPUSampler(
             Filter.linear, Filter.linear, Filter.nearest, WrapMode.clampToEdge, WrapMode.clampToEdge);
 
         let person = layout(32, [VertexFormat.float3, VertexFormat.float3, VertexFormat.uint8x4, VertexFormat.uint8x4],
@@ -142,18 +158,20 @@ export class Gfx {
             [12, 12, 4, 4], 0, VertexStepMode.vertex);
         let fanAt = layout(<u32>kFanStride, [VertexFormat.float4, VertexFormat.unorm8x4, VertexFormat.unorm8x4, VertexFormat.unorm8x4],
             [16, 4, 4, 4], 4, VertexStepMode.instance);
-        let line = layout(16, [VertexFormat.float4], [16], 0, VertexStepMode.vertex);
+        let cord = layout(32, [VertexFormat.float4, VertexFormat.float4], [16, 16], 0, VertexStepMode.instance);
+        let tuft = layout(<u32>kTuftStride, [VertexFormat.float4], [16], 0, VertexStepMode.instance);
         let square = layout(<u32>kFxStride, [VertexFormat.float4, VertexFormat.unorm8x4], [16, 4], 0, VertexStepMode.instance);
 
         let g0 = GPUBindGroupLayout.fromShader(scene, 0)!;
         let g1 = GPUBindGroupLayout.fromShader(scene, 1, [0])!;
+        this.sceneLayout = g0;
+        this.backPipe = pipe(scene, "vsBack", "fsBack", [], [g0], true, false);
+        this.tuftPipe = pipe(scene, "vsTuft", "fsTuft", [tuft], [g0], true, false);
         this.setPipe = pipe(scene, "vsSet", "fsSet", [thing], [g0], true, false);
         this.actorPipe = pipe(scene, "vsActor", "fsActor", [person], [g0, g1], true, false);
         this.crowdPipe = pipe(scene, "vsCrowd", "fsCrowd", [person, fanAt], [g0], true, false);
-        this.netPipe = pipe(scene, "vsNet", "fsNet", [line], [g0], false, true, PrimitiveTopology.lineList);
+        this.netPipe = pipe(scene, "vsNet", "fsNet", [cord], [g0], false, true);
         this.fxPipe = pipe(scene, "vsFx", "fsFx", [square], [g0], false, true);
-        this.frameGroup = new GPUBindGroup(g0, [new GPUBindGroupUBO(0, this.frameBuffer)],
-            [new GPUBindGroupTexture(1, this.shadowView)], [new GPUBindGroupSampler(2, sampler)]);
         this.actorGroup = new GPUBindGroup(g1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
 
         let s0 = GPUBindGroupLayout.fromShader(shadow, 0)!;
@@ -184,19 +202,38 @@ export class Gfx {
         let scene = context.shader("shaders/scene");
         let shadow = context.shader("shaders/shadow");
         let post = context.shader("shaders/post");
-        if (canvas == null || scene == null || shadow == null || post == null) {
+        let sky = context.image("sky");
+        let field = context.image("field");
+        if (canvas == null || scene == null || shadow == null || post == null || sky == null || field == null) {
             return null;
         }
-        return new Gfx(canvas, scene, shadow, post, net);
+        return new Gfx(canvas, scene, shadow, post, net, sky, field);
     }
 
-    // Sizes the picture so that one of its pixels is a whole number of the
-    // screen's.
+    // The paintings decode after the start; true once they are here.
+    get ready(): bool {
+        if (this.frameGroup != null) {
+            return true;
+        }
+        if (this.sky.width == 0 || this.field.width == 0) {
+            return false;
+        }
+        let sky = this.sky.view();
+        let field = this.field.view();
+        if (sky == null || field == null) {
+            return false;
+        }
+        this.frameGroup = new GPUBindGroup(this.sceneLayout, [new GPUBindGroupUBO(0, this.frameBuffer)],
+            [new GPUBindGroupTexture(1, this.shadowView), new GPUBindGroupTexture(3, sky), new GPUBindGroupTexture(4, field)],
+            [new GPUBindGroupSampler(2, this.sampler)]);
+        return true;
+    }
+
     resize(width: f32, height: f32, scale: f32): void {
-        let cell = Mathf.max(1, Mathf.round(height * scale / kRows));
-        let w = <u32>Mathf.max(1, Mathf.ceil(width * scale / cell));
-        let h = <u32>Mathf.max(1, Mathf.ceil(height * scale / cell));
-        this.pixel = cell / scale;
+        let rows = Mathf.min(Mathf.max(height * scale, kRowsMin), kRowsMax);
+        let h = <u32>rows;
+        let w = <u32>Mathf.max(1, Mathf.round(rows * width / height));
+        this.pixel = height / rows;
         if (this.color != null && this.canvas.width == w && this.canvas.height == h) {
             return;
         }
@@ -244,7 +281,8 @@ export class Gfx {
         }
     }
 
-    // One square in the 3D scene. `color` is 0xAABBGGRR.
+    // One mark in the 3D scene: a dot, a leaf (size + 1) or a star (size + 2).
+    // `color` is 0xAABBGGRR.
     spark(p: Vector, size: f32, color: u32): void {
         if (this.fxCount >= kFxMax) {
             return;
@@ -258,17 +296,23 @@ export class Gfx {
         this.fxCount++;
     }
 
-    draw(camera: Camera, net: Net, time: f32, joy: f32, flash: f32, ballX: f32, ballZ: f32): void {
+    draw(camera: Camera, net: Net, time: f32, joy: f32, flash: f32): void {
         let f = changetype<usize>(this.frame);
         camera.vp.writeToBuffer(this.frame, 0);
-        vec4(f + 64, -0.42, 0.82, 0.39, 0);
+        vec4(f + 64, -0.560, 0.720, 0.410, 0);
         vec4(f + 80, camera.eye.x, camera.eye.y, camera.eye.z, 0);
         vec4(f + 96, time, joy, <f32>this.canvas.width, <f32>this.canvas.height);
         vec4(f + 112, 0, 12.5, 8.5, 16.5);
-        vec4(f + 128, ballX, ballZ, camera.lens, 0);
+        let lens = camera.lens;
+        let rows = <f32>this.canvas.height;
+        vec4(f + 128, camera.seenX, camera.seenY, lens * rows * 0.5, 0);
+        let wide = camera.width / camera.height / lens;
+        vec4(f + 144, camera.right.x * wide, camera.right.y * wide, camera.right.z * wide, 0);
+        vec4(f + 160, camera.up.x / lens, camera.up.y / lens, camera.up.z / lens, 0);
+        vec4(f + 176, camera.forward.x, camera.forward.y, camera.forward.z, 0);
         this.frameBuffer.update(0, this.frame);
         let p = changetype<usize>(this.post);
-        vec4(p, <f32>this.canvas.width, <f32>this.canvas.height, flash, 0);
+        vec4(p, <f32>this.canvas.width, rows, flash, Mathf.max(rows / 1688 * 3.0, 1));
         vec4(p + 16, camera.near, camera.far, 0, 0);
         this.postBuffer.update(0, this.post);
         this.actorBuffer.update(0, this.actors);
@@ -289,24 +333,31 @@ export class Gfx {
         pass.finish();
 
         pass = this.canvas.beginRenderPass(this.scenePass);
-        // People first: they hide the most expensive pixels behind them.
+        // Nearest things first, the painting last: it only fills what is left.
         pass.setPipeline(this.actorPipe);
-        pass.setBindGroup(0, this.frameGroup);
+        pass.setBindGroup(0, this.frameGroup!);
         this.drawActors(pass, this.actorGroup);
+        pass.setPipeline(this.tuftPipe);
+        pass.setBindGroup(0, this.frameGroup!);
+        pass.setVertexBuffer(0, this.tufts);
+        pass.draw(9, this.tuftCount);
         pass.setPipeline(this.setPipe);
-        pass.setBindGroup(0, this.frameGroup);
+        pass.setBindGroup(0, this.frameGroup!);
         this.stage.draw(pass);
         pass.setPipeline(this.crowdPipe);
-        pass.setBindGroup(0, this.frameGroup);
+        pass.setBindGroup(0, this.frameGroup!);
         pass.setVertexBuffer(1, this.fans);
         this.fan.draw(pass, this.fanCount);
+        pass.setPipeline(this.backPipe);
+        pass.setBindGroup(0, this.frameGroup!);
+        pass.draw(3);
         pass.setPipeline(this.netPipe);
-        pass.setBindGroup(0, this.frameGroup);
+        pass.setBindGroup(0, this.frameGroup!);
         pass.setVertexBuffer(0, this.netBuffer);
-        pass.draw(this.netCount);
+        pass.draw(6, this.netCount);
         if (this.fxCount > 0) {
             pass.setPipeline(this.fxPipe);
-            pass.setBindGroup(0, this.frameGroup);
+            pass.setBindGroup(0, this.frameGroup!);
             pass.setVertexBuffer(0, this.fxBuffer);
             pass.draw(6, <u32>this.fxCount);
         }
@@ -339,15 +390,13 @@ export function vec4(at: usize, x: f32, y: f32, z: f32, w: f32): void {
 
 // A pipeline of the scene pass. See-through ones leave depth and ids alone.
 function pipe(shader: GPUShaderModule, vs: string, fs: string, buffers: Array<GPUVertexBufferLayout>,
-              groups: Array<GPUBindGroupLayout?>, solid: bool, blend: bool,
-              topology: PrimitiveTopology = PrimitiveTopology.triangleList): GPUPipeline {
+              groups: Array<GPUBindGroupLayout?>, solid: bool, blend: bool): GPUPipeline {
     let desc = new GPUPipelineDesc();
     desc.vertexModule = shader;
     desc.vertexEntryPoint = vs;
     desc.fragmentEntryPoint = fs;
     desc.vertexBuffers = buffers;
     desc.bindGroupLayouts = groups;
-    desc.topology = topology;
     let target = new GPUColorTargetDesc();
     target.format = TextureFormat.rgba8unorm;
     if (blend) {

@@ -1,59 +1,145 @@
-// The 3D pass, drawn small. Colour alpha carries an id the outline pass reads:
-// 0 nothing, 1 ground, 2..19 set, 20..31 crowd, 40+ people and the ball.
+// The 3D pass. Colour alpha carries an id the ink pass reads:
+// 0 the painting, 1 live grass, 3 goal, 20..31 crowd, 40+ people and the ball.
 struct Frame {
     vp: mat4x4<f32>,
-    light: vec4<f32>,   // xyz towards the light
+    light: vec4<f32>,   // xyz towards the sun
     cam: vec4<f32>,     // xyz eye
     params: vec4<f32>,  // time, crowd excitement, canvas w, canvas h
     region: vec4<f32>,  // shadow map: centre x, centre z, half x, half z
-    ball: vec4<f32>,    // ball start x, z, lens
+    bake: vec4<f32>,    // how much of the painting shows, x y; pixels a metre covers at 1 m
+    right: vec4<f32>,   // camera axes, scaled by the lens
+    up: vec4<f32>,
+    fwd: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var shadowTex: texture_2d<f32>;
-@group(0) @binding(2) var shadowSmp: sampler;
+@group(0) @binding(2) var smp: sampler;
+@group(0) @binding(3) var skyTex: texture_2d<f32>;
+@group(0) @binding(4) var fieldTex: texture_2d<f32>;
 
 struct Actor {
     bones: array<mat4x4<f32>, 13>,
-    pal: array<vec4<f32>, 12>,
-    info: vec4<f32>,  // id base, shirt number, shirt pattern, face
-    sway: vec4<f32>,  // cloth offset in world space, blink
+    pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, -, -
+    info: vec4<f32>,            // id base, shirt number, shirt pattern, face style
+    sway: vec4<f32>,            // cloth offset, blink
 };
 @group(1) @binding(0) var<uniform> A: Actor;
 
+const SHADE = vec3<f32>(0.58, 0.51, 0.70);
+const SUN = vec3<f32>(1.07, 1.03, 0.94);
+
 fn hash(p: vec2<f32>) -> f32 {
-    let q = fract(p * vec2<f32>(0.1031, 0.1130));
-    let r = q + dot(q, q.yx + 33.33);
-    return fract((r.x + r.y) * r.x * 7.13);
+    var q = fract(vec3<f32>(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
 }
 
-// Soft toon light: three tones with blurred steps, cool in the shade.
-fn shade(albedo: vec3<f32>, n: vec3<f32>, view: vec3<f32>, rim: f32) -> vec3<f32> {
-    let l = dot(n, F.light.xyz) * 0.5 + 0.5;
-    let t = smoothstep(0.30, 0.50, l) * 0.55 + smoothstep(0.60, 0.80, l) * 0.45;
-    let cool = albedo * vec3<f32>(0.46, 0.44, 0.62);
-    var c = mix(cool, albedo * vec3<f32>(1.08, 1.04, 0.98), t);
-    let r = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0) * rim * smoothstep(-0.2, 0.6, n.y);
-    return c + vec3<f32>(0.55, 0.62, 0.75) * r;
+fn groundShadow(p: vec2<f32>) -> f32 {
+    let c = (p - F.region.xy) / F.region.zw;
+    let uv = vec2<f32>(c.x * 0.5 + 0.5, c.y * 0.5 + 0.5);
+    let s = textureSampleLevel(shadowTex, smp, uv, 0.0).r;
+    let edge = step(max(abs(c.x), abs(c.y)), 0.99);
+    return smoothstep(0.25, 0.75, s) * edge;
 }
 
-fn groundShadow(p: vec3<f32>) -> f32 {
-    let uv = vec2<f32>((p.x - F.region.x) / F.region.z, (p.z - F.region.y) / F.region.w) * 0.5 + 0.5;
-    let o = vec2<f32>(0.0030, 0.0015);
-    var s = textureSampleLevel(shadowTex, shadowSmp, uv, 0.0).r * 2.0;
-    s += textureSampleLevel(shadowTex, shadowSmp, uv + vec2<f32>(o.x, o.y), 0.0).r;
-    s += textureSampleLevel(shadowTex, shadowSmp, uv + vec2<f32>(-o.x, o.y), 0.0).r;
-    s += textureSampleLevel(shadowTex, shadowSmp, uv + vec2<f32>(o.x, -o.y), 0.0).r;
-    s += textureSampleLevel(shadowTex, shadowSmp, uv + vec2<f32>(-o.x, -o.y), 0.0).r;
-    return s / 6.0;
+// Gusts that travel over the field.
+fn gust(p: vec2<f32>) -> f32 {
+    let t = F.params.x;
+    let a = sin(p.x * 0.55 + p.y * 0.30 - t * 1.25 + sin(p.y * 0.7 + t * 0.4) * 0.9);
+    let b = sin(p.x * 0.23 - p.y * 0.62 - t * 0.9 + 1.7);
+    return smoothstep(0.35, 1.5, a + b * 0.75);
 }
 
-// ---- Set: pitch, goal, boards, stand ----
+// Two tones, a warm one and a cool one, with a hard step between them.
+fn cel(c: vec3<f32>, lit: f32) -> vec3<f32> {
+    return mix(c * SHADE, c * SUN, smoothstep(-0.03, 0.05, lit));
+}
+
+// ---- The painting ----
+struct BOut { @builtin(position) clip: vec4<f32>, @location(0) ndc: vec2<f32> };
+
+@vertex fn vsBack(@builtin(vertex_index) v: u32) -> BOut {
+    var t = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
+    var o: BOut;
+    o.clip = vec4<f32>(t[v], 1.0, 1.0);
+    o.ndc = t[v];
+    return o;
+}
+
+fn paintingUv(ndc: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(0.5 + ndc.x * F.bake.x * 0.5, 0.5 - ndc.y * F.bake.y * 0.5);
+}
+
+@fragment fn fsBack(i: BOut) -> @location(0) vec4<f32> {
+    let t = F.params.x;
+    let uv = paintingUv(i.ndc);
+    // Clouds drift.
+    let sky = textureSampleLevel(skyTex, smp, vec2<f32>(uv.x * 0.95 + 0.025 + 0.024 * sin(t * 0.035), uv.y * 2.0), 0.0).rgb;
+    var f = textureSampleLevel(fieldTex, smp, uv, 0.0);
+    let ray = F.fwd.xyz + F.right.xyz * i.ndc.x + F.up.xyz * i.ndc.y;
+    let reach = -F.cam.y / min(ray.y, -0.0001);
+    let spot = F.cam.xz + ray.xz * reach;
+    let onGrass = ray.y < 0.0 && spot.y > -10.4;
+    if (!onGrass) {
+        // Only leaves move: they are the green parts of the town.
+        let leafy = clamp((f.g - max(f.r * 0.98, f.b * 1.12)) * 9.0, 0.0, 1.0);
+        if (leafy > 0.0) {
+            let w = vec2<f32>(sin(t * 1.9 + uv.x * 70.0 + uv.y * 31.0) + 0.5 * sin(t * 3.7 + uv.x * 160.0),
+                              0.6 * sin(t * 2.3 + uv.x * 47.0 + uv.y * 90.0));
+            f = textureSampleLevel(fieldTex, smp, uv + w * 0.00085 * leafy, 0.0);
+        }
+        return vec4<f32>(f.rgb + sky * (1.0 - f.a), 0.0);
+    }
+    let g = gust(spot);
+    let near = clamp(10.0 / reach, 0.1, 1.0);
+    let sway = vec2<f32>(sin(t * 2.6 + spot.x * 3.1 + spot.y * 1.7) * (0.35 + g), 0.0) * 0.0011 * near;
+    var c = textureSampleLevel(fieldTex, smp, uv + sway, 0.0).rgb;
+    c *= 1.0 + g * 0.13;
+    let s = groundShadow(spot + vec2<f32>(sin(spot.y * 19.0 + spot.x * 31.0) * 0.045, 0.0));
+    // Where the painting is already in the shade a shadow adds little.
+    let bright = smoothstep(0.20, 0.50, c.g);
+    c *= mix(vec3<f32>(1.0), mix(vec3<f32>(0.72, 0.78, 0.86), vec3<f32>(0.30, 0.50, 0.62), bright), s);
+    return vec4<f32>(c, 0.0);
+}
+
+// ---- Live grass: single blades that take their colour from the painting ----
+struct TOut { @builtin(position) clip: vec4<f32>, @location(0) col: vec3<f32> };
+
+@vertex fn vsTuft(@builtin(vertex_index) v: u32, @location(0) at: vec4<f32>) -> TOut {
+    // Two quads and a tip.
+    var up = array<f32, 9>(0.0, 0.0, 0.5, 0.0, 0.5, 0.5, 0.5, 0.5, 1.0);
+    var side = array<f32, 9>(-1.0, 1.0, -0.8, 1.0, 0.8, -0.8, -0.8, 0.8, 0.0);
+    let t = F.params.x;
+    let h = up[v];
+    let seed = at.w;
+    let base = vec3<f32>(at.x, 0.0, at.y);
+    let g = gust(at.xy);
+    let lean = (fract(seed * 7.13) - 0.42) * 0.75 + g * 0.55 + sin(t * (2.0 + fract(seed * 3.3)) + seed * 40.0) * (0.10 + g * 0.16);
+    let depth = dot(base - F.cam.xyz, F.fwd.xyz);
+    let wide = max(at.z * 0.075, 0.9 * depth / F.bake.z);
+    var p = base + vec3<f32>(side[v] * wide * (1.0 - h * 0.35), h * at.z, 0.0);
+    p.x += lean * at.z * h * h;
+    p.y -= abs(lean) * at.z * h * h * 0.25;
+    let root = F.vp * vec4<f32>(base, 1.0);
+    let tone = textureSampleLevel(fieldTex, smp, paintingUv(root.xy / root.w), 0.0).rgb;
+    let s = groundShadow(at.xy);
+    var o: TOut;
+    o.clip = F.vp * vec4<f32>(p, 1.0);
+    let lift = mix(0.90, 1.0 + 0.42 * fract(seed * 5.7) + g * 0.12, h);
+    let bright = smoothstep(0.20, 0.50, tone.g);
+    o.col = tone * lift * mix(vec3<f32>(1.0), mix(vec3<f32>(0.75, 0.80, 0.88), vec3<f32>(0.34, 0.53, 0.64), bright), s);
+    return o;
+}
+
+@fragment fn fsTuft(i: TOut) -> @location(0) vec4<f32> { return vec4<f32>(i.col, 1.0 / 255.0); }
+
+// ---- The goal ----
 struct SOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) n: vec3<f32>,
     @location(2) col: vec4<f32>,
-    @location(3) @interpolate(flat) mat: vec2<f32>,
+    @location(3) mat: vec2<f32>, // kind, id
 };
 
 @vertex fn vsSet(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -67,72 +153,19 @@ struct SOut {
     return o;
 }
 
-// 1 on a painted line. A line thinner than a pixel is held at one pixel.
-fn band(d: f32, half: f32, px: f32) -> f32 {
-    return 1.0 - step(max(half, px * 0.62), abs(d));
-}
-
-fn pitch(p: vec3<f32>, fw: vec2<f32>) -> vec3<f32> {
-    let stripe = step(0.5, fract((p.z + 1.1) / 5.5));
-    var c = mix(vec3<f32>(0.235, 0.560, 0.235), vec3<f32>(0.325, 0.675, 0.270), stripe);
-    let cell = floor(p.xz * vec2<f32>(9.0, 5.0));
-    let near = 1.0 - smoothstep(9.0, 24.0, distance(p, F.cam.xyz));
-    let h = hash(cell);
-    c *= 1.0 + (h - 0.5) * 0.10 * near;
-    c += vec3<f32>(0.05, 0.08, 0.02) * step(0.93, h) * near;
-    // Worn grass in the goalmouth.
-    let worn = (1.0 - smoothstep(0.4, 2.6, length(p.xz * vec2<f32>(0.42, 1.0) - vec2<f32>(0.0, 0.7)))) * step(0.42, hash(cell + 7.0));
-    c = mix(c, vec3<f32>(0.56, 0.56, 0.30), worn * 0.5);
-    let w = 0.06;
-    let ax = abs(p.x);
-    var l = band(p.z, w, fw.y) * step(ax, 40.0);
-    l = max(l, band(p.z - 5.5, w, fw.y) * step(ax, 9.16));
-    l = max(l, band(ax - 9.16, w, fw.x) * step(0.0, p.z) * step(p.z, 5.5));
-    l = max(l, band(p.z - 16.5, w, fw.y) * step(ax, 20.16));
-    l = max(l, band(ax - 20.16, w, fw.x) * step(0.0, p.z) * step(p.z, 16.5));
-    l = max(l, 1.0 - step(0.16, length((p.xz - vec2<f32>(0.0, 11.0)) * vec2<f32>(1.0, 0.8))));
-    let arc = length(p.xz - vec2<f32>(0.0, 11.0)) - 9.15;
-    l = max(l, band(arc, w, max(fw.x, fw.y)) * step(16.5, p.z));
-    return mix(c, vec3<f32>(0.93, 0.96, 0.90), l * 0.92);
-}
-
-// Advertising boards: made-up blocks and chevrons, no brands.
-fn board(p: vec3<f32>, col: vec3<f32>) -> vec3<f32> {
-    let u = fract(p.x / 1.1) - 0.5;
-    let v = p.y - 0.45;
-    let chevron = step(abs(abs(v) * 1.1 + u * 0.9 - 0.05), 0.13);
-    let edge = step(0.36, abs(v));
-    let c = mix(col, vec3<f32>(0.97, 0.94, 0.84), chevron);
-    return mix(c, col * 0.55, edge);
-}
-
 @fragment fn fsSet(i: SOut) -> @location(0) vec4<f32> {
-    let fw = fwidth(i.world.xz);
-    let m = i32(i.mat.x + 0.5);
-    let view = normalize(F.cam.xyz - i.world);
-    var c: vec3<f32>;
-    if (m == 1) {
-        c = pitch(i.world, fw);
-        let s = groundShadow(i.world);
-        c = mix(c, c * vec3<f32>(0.42, 0.47, 0.60), clamp(s, 0.0, 1.0) * 0.86);
-    } else if (m == 2) {
-        c = board(i.world, i.col.rgb);
-    } else if (m == 3) {
-        c = i.col.rgb;
-    } else {
-        c = shade(i.col.rgb, normalize(i.n), view, 0.0);
-    }
-    return vec4<f32>(c, i.mat.y / 255.0);
+    let lit = dot(normalize(i.n), F.light.xyz);
+    return vec4<f32>(mix(i.col.rgb * vec3<f32>(0.66, 0.70, 0.84), i.col.rgb, smoothstep(-0.05, 0.10, lit)), i.mat.y / 255.0);
 }
 
-// ---- People and the ball ----
+// ---- People ----
 struct AOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) n: vec3<f32>,
     @location(2) rest: vec3<f32>,
     @location(3) restN: vec3<f32>,
-    @location(4) @interpolate(flat) mat: vec2<f32>,  // slot, id
+    @location(4) @interpolate(flat) mat: vec2<f32>, // slot, id
 };
 
 @vertex fn vsActor(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -143,7 +176,10 @@ struct AOut {
     let b1 = A.bones[skin.y];
     var world = (b0 * p).xyz * w + (b1 * p).xyz * (1.0 - w);
     let n = (b0 * vec4<f32>(nrm, 0.0)).xyz * w + (b1 * vec4<f32>(nrm, 0.0)).xyz * (1.0 - w);
-    world += A.sway.xyz * (f32(skin.w) / 255.0);
+    let loose = f32(skin.w) / 255.0;
+    // Loose cloth trails, and a gust gets under it.
+    world += A.sway.xyz * loose;
+    world += vec3<f32>(sin(F.params.x * 5.0 + pos.y * 14.0 + pos.z * 9.0) * 0.006 + 0.004, 0.0, 0.0) * loose;
     var o: AOut;
     o.clip = F.vp * vec4<f32>(world, 1.0);
     o.world = world;
@@ -154,28 +190,25 @@ struct AOut {
     return o;
 }
 
-// A 3x5 digit; `p` runs 0..3, 0..5 from the top left.
-fn digit(d: i32, p: vec2<f32>) -> f32 {
-    if (p.x < 0.0 || p.y < 0.0 || p.x >= 3.0 || p.y >= 5.0) { return 0.0; }
-    var rows = 0x7B6F;                       // 0
-    if (d == 1) { rows = 0x2C97; }
-    if (d == 2) { rows = 0x73E7; }
-    if (d == 3) { rows = 0x73CF; }
-    if (d == 4) { rows = 0x5BC9; }
-    if (d == 5) { rows = 0x79CF; }
-    if (d == 6) { rows = 0x79EF; }
-    if (d == 7) { rows = 0x7292; }
-    if (d == 8) { rows = 0x7BEF; }
-    if (d == 9) { rows = 0x7BCF; }
-    let bit = 14 - (i32(p.y) * 3 + i32(p.x));
-    return f32((rows >> u32(bit)) & 1);
+fn segment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+    let ab = b - a;
+    let t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+    return vec2<f32>(length(p - a - ab * t), t);
 }
 
-fn number(value: i32, uv: vec2<f32>) -> f32 {
-    if (value >= 10) {
-        return max(digit(value / 10, uv + vec2<f32>(3.5, 2.5)), digit(value % 10, uv + vec2<f32>(-0.5, 2.5)));
-    }
-    return digit(value, uv + vec2<f32>(1.5, 2.5));
+// A pen stroke that thins out along its way.
+fn stroke(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, w: f32) -> f32 {
+    let s = segment(p, a, b);
+    return step(s.x, w * (1.0 - s.y * 0.85));
+}
+
+// "10", drawn with a broad brush.
+fn ten(p: vec2<f32>, grow: f32) -> f32 {
+    let one = min(segment(p, vec2<f32>(-0.052, 0.070), vec2<f32>(-0.058, -0.072)).x,
+                  segment(p, vec2<f32>(-0.052, 0.070), vec2<f32>(-0.080, 0.046)).x);
+    let q = (p - vec2<f32>(0.036, 0.0)) / vec2<f32>(0.040, 0.066);
+    let zero = abs(length(q) - 1.0) * 0.046;
+    return step(min(one, zero), 0.0145 + grow);
 }
 
 fn shirt(i: AOut) -> vec3<f32> {
@@ -184,52 +217,69 @@ fn shirt(i: AOut) -> vec3<f32> {
     let p = i.rest;
     var c = base;
     let kind = i32(A.info.z + 0.5);
-    if (kind == 1) {        // a broad band that falls from the shoulder
-        let d = p.y - 1.02 + p.x * 0.75 * sign(p.z + 0.0001);
-        if (abs(d) < 0.075) { c = trim; }
-    } else if (kind == 2) { // uneven pinstripes
-        let f = fract(p.x * 9.0 + 0.5);
-        if (f < 0.30) { c = trim; }
-    } else if (kind == 3) { // keeper: dark yoke with teeth
-        let teeth = abs(fract(p.x * 8.0) - 0.5) * 0.09;
-        if (p.y > 1.12 + teeth) { c = trim; }
+    if (kind == 1) {        // a sash that falls from the shoulder
+        let d = p.y - 1.13 + p.x * 0.85 * sign(p.z + 0.0001) + sin(p.x * 30.0) * 0.004;
+        if (abs(d) < 0.052) { c = trim; }
+        if (abs(d + 0.078) < 0.010) { c = trim; }
+    } else if (kind == 2) { // one hoop round the chest
+        if (abs(p.y - 1.185 + sin(p.x * 26.0) * 0.003) < 0.034) { c = trim; }
+        if (abs(p.y - 1.132) < 0.008) { c = trim; }
+    } else if (kind == 3) { // keeper: dark yoke with a notch
+        if (p.y > 1.235 - abs(p.x) * 0.35) { c = trim; }
     }
-    // Number on the back.
-    if (p.z < 0.0 && i.restN.z < -0.2) {
-        let uv = vec2<f32>(-p.x / 0.036, (1.02 - p.y) / 0.044);
-        let own = number(i32(A.info.y + 0.5), uv);
-        let grow = max(max(number(i32(A.info.y + 0.5), uv + vec2<f32>(0.6, 0.0)), number(i32(A.info.y + 0.5), uv - vec2<f32>(0.6, 0.0))),
-                       max(number(i32(A.info.y + 0.5), uv + vec2<f32>(0.0, 0.6)), number(i32(A.info.y + 0.5), uv - vec2<f32>(0.0, 0.6))));
-        if (grow > 0.5) { c = base * 0.35; }
-        if (own > 0.5) { c = A.pal[9].rgb; }
+    if (A.info.y > 0.5 && i.restN.z < -0.1) {
+        let q = vec2<f32>(-p.x, p.y - 1.13);
+        if (ten(q, 0.007) > 0.5) { c = base * 0.42; }
+        if (ten(q, 0.0) > 0.5) { c = A.pal[9].rgb; }
     }
     return c;
 }
 
-// The face is painted on the head: narrow eyes, heavy brows, a jaw with
-// stubble. `f` is the face style.
+// Pen lines where the cloth pulls: from the armpits and round the waist.
+fn creases(p: vec3<f32>, back: f32) -> f32 {
+    let q = vec2<f32>(p.x * back, p.y);
+    var k = 0.0;
+    k = max(k, stroke(q, vec2<f32>(0.165, 1.225), vec2<f32>(0.085, 1.150), 0.0058));
+    k = max(k, stroke(q, vec2<f32>(-0.165, 1.215), vec2<f32>(-0.105, 1.165), 0.0055));
+    k = max(k, stroke(q, vec2<f32>(-0.180, 1.010), vec2<f32>(-0.050, 0.955), 0.0060));
+    k = max(k, stroke(q, vec2<f32>(0.185, 0.960), vec2<f32>(0.075, 0.930), 0.0058));
+    k = max(k, stroke(q, vec2<f32>(0.190, 0.900), vec2<f32>(0.040, 0.865), 0.0055));
+    k = max(k, stroke(q, vec2<f32>(-0.070, 0.800), vec2<f32>(-0.095, 0.890), 0.0055));
+    return k;
+}
+
 fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
-    let p = (i.rest - vec3<f32>(0.0, 1.475, 0.0)) / vec3<f32>(0.175, 0.205, 0.19);
+    let p = (i.rest - vec3<f32>(0.0, 1.565, 0.0)) / vec3<f32>(0.122, 0.155, 0.132);
     if (p.z < 0.12) { return skin; }
     let f = i32(A.info.w + 0.5);
     let hair = A.pal[6].rgb;
+    let ink = vec3<f32>(0.13, 0.08, 0.11);
     let ax = abs(p.x);
     var c = skin;
-    let beard = select(0.0, 1.0, f == 1 || f == 3);
-    let jaw = smoothstep(-0.28, -0.42, p.y - ax * 0.34);
-    c = mix(c, mix(skin, hair, 0.82), jaw * mix(0.26, 0.95, beard));
-    // Mouth: a flat, set line.
-    if (abs(p.y + 0.50) < 0.055 && ax < 0.27) { c = vec3<f32>(0.42, 0.17, 0.16); }
-    // Cheekbones and the shade under the brow.
-    c = mix(c, skin * vec3<f32>(0.80, 0.70, 0.70), smoothstep(0.16, 0.0, abs(p.y + 0.16 + (ax - 0.5) * 0.3)) * smoothstep(0.42, 0.72, ax) * 0.55);
-    let ex = ax - 0.40;
-    if (abs(p.y - 0.02) < 0.115 && abs(ex) < 0.20) {
-        c = vec3<f32>(0.96, 0.95, 0.92);
-        if (abs(ex + 0.03) < 0.095) { c = vec3<f32>(0.09, 0.07, 0.09); }
-        if (A.sway.w > 0.5) { c = skin * 0.72; }
+    // Stubble or a short beard.
+    if (f == 1 || f == 3) {
+        if (p.y < -0.36 + ax * 0.42) { c = mix(skin, hair, select(0.20, 0.78, f == 3)); }
     }
-    let brow = 0.21 + (ax - 0.4) * 0.16;
-    if (abs(p.y - brow) < 0.072 && ax > 0.13 && ax < 0.68) { c = mix(hair, vec3<f32>(0.06, 0.05, 0.06), 0.45); }
+    c = mix(c, skin * vec3<f32>(1.0, 0.72, 0.66), smoothstep(0.20, 0.05, length((vec2<f32>(ax - 0.56, p.y + 0.34)) * vec2<f32>(0.8, 1.2))) * 0.45);
+    // Mouth, and the shade under the nose.
+    let smile = select(0.0, 0.10, f == 2);
+    if (abs(p.y + 0.60 - smile * ax * 2.0) < 0.030 && ax < 0.21) { c = vec3<f32>(0.36, 0.13, 0.13); }
+    if (abs(p.y + 0.36) < 0.030 && ax < 0.085) { c = skin * vec3<f32>(0.68, 0.50, 0.50); }
+    // Eyes: narrow, with a heavy upper lid.
+    let ex = ax - 0.40;
+    let ey = p.y + 0.09;
+    if (A.sway.w > 0.5) {
+        if (abs(ey) < 0.030 && abs(ex) < 0.18) { c = ink; }
+    } else {
+        if (abs(ex) < 0.175 && abs(ey) < 0.115 - abs(ex) * 0.22) {
+            c = vec3<f32>(0.98, 0.96, 0.92);
+            if (abs(ex + 0.02) < 0.085) { c = vec3<f32>(0.20, 0.11, 0.09); }
+            if (length(vec2<f32>(ex + 0.045, ey - 0.045)) < 0.034) { c = vec3<f32>(1.0); }
+        }
+        if (abs(ey - 0.115 + abs(ex) * 0.20) < 0.032 && abs(ex) < 0.20) { c = ink; }
+    }
+    let brow = 0.17 + (ax - 0.4) * 0.17;
+    if (abs(p.y - brow) < 0.040 - (ax - 0.4) * 0.05 && ax > 0.17 && ax < 0.66) { c = hair * 0.55; }
     return c;
 }
 
@@ -240,101 +290,200 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     let a = abs(n);
     // Distance to the nearest of the twelve corners of an icosahedron.
     let d = max(max(a.y * t + a.x * s, a.z * t + a.y * s), a.x * t + a.z * s);
-    var c = vec3<f32>(0.98, 0.98, 0.95);
-    if (d > 0.957) { c = vec3<f32>(0.10, 0.11, 0.20); }
-    else if (d > 0.925) { c = vec3<f32>(1.0, 0.42, 0.26); }
-    return c;
+    // Second nearest: seams run between the patches.
+    if (d > 0.935) { return vec3<f32>(0.13, 0.12, 0.18); }
+    let e = min(min(abs(a.y * t + a.x * s - (a.z * t + a.y * s)), abs(a.z * t + a.y * s - (a.x * t + a.z * s))), abs(a.x * t + a.z * s - (a.y * t + a.x * s)));
+    if (e < 0.018 && d < 0.90) { return vec3<f32>(0.62, 0.62, 0.68); }
+    return vec3<f32>(1.0, 0.99, 0.95);
 }
 
 @fragment fn fsActor(i: AOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    if (i.world.y < 0.0) { discard; }
     let slot = i32(i.mat.x + 0.5);
     let view = normalize(F.cam.xyz - i.world);
-    var c = A.pal[min(slot, 11)].rgb;
-    if (slot == 0) { c = face(i, c); }
-    else if (slot == 1) { c = shirt(i); }
-    else if (slot == 3) {
-        if (abs(i.rest.x) > 0.196 && i.rest.y < 0.75) { c = A.pal[2].rgb; }
-    } else if (slot == 4) {
-        if (i.rest.y > 0.355) { c = A.pal[2].rgb; }
-    } else if (slot == 11) { c = ballPattern(i.rest); }
+    let p = i.rest;
     var n = normalize(i.n);
-    if (dot(n, view) < -0.25) { c = c * 0.45; n = -n; }
-    let lit = shade(c, n, view, select(0.35, 0.16, slot == 11));
-    // A little contact shade near the grass.
-    let ground = smoothstep(0.0, 0.5, i.world.y) * 0.22 + 0.78;
-    return vec4<f32>(lit * ground, i.mat.y / 255.0);
+    var c = A.pal[0].rgb;
+    if (slot > 0 && slot < 11) { c = A.pal[slot].rgb; }
+    var bias = 0.0;      // pushes a spot into the light or the shade
+    var ink = 0.0;
+    if (slot == 0) {
+        c = face(i, c);
+        bias = 0.10;
+        // Hair throws a shadow on the forehead.
+        if (p.y > 1.632 - abs(p.x) * 0.25) { bias = -1.0; }
+    } else if (slot == 1 || slot == 2) {
+        if (slot == 1) { c = shirt(i); }
+        let back = select(1.0, -1.0, i.restN.z < 0.0);
+        ink = creases(p, back);
+        // Soft folds: slanting valleys that go dark in the light.
+        let f = sin(p.y * 47.0 + p.x * 21.0 * back + sin(p.x * 17.0 + p.y * 9.0) * 1.7);
+        bias = -smoothstep(0.50, 1.0, f) * smoothstep(1.20, 0.90, p.y) * 0.95 - smoothstep(0.7, 1.0, sin(p.x * 60.0 + p.y * 30.0)) * smoothstep(0.90, 0.80, p.y) * 0.6;
+    } else if (slot == 3) {
+        if (abs(p.x) > 0.178 && p.y < 0.86) { c = A.pal[2].rgb; }
+        let f = sin(p.y * 40.0 - abs(p.x) * 46.0 + sin(p.z * 22.0) * 1.2);
+        bias = -smoothstep(0.55, 1.0, f) * 0.7;
+        if (p.y > 0.76) { bias -= 0.8; }                 // under the shirt
+        ink = max(stroke(vec2<f32>(abs(p.x), p.y), vec2<f32>(0.02, 0.80), vec2<f32>(0.10, 0.70), 0.0055),
+                  stroke(vec2<f32>(abs(p.x), p.y), vec2<f32>(0.20, 0.66), vec2<f32>(0.13, 0.61), 0.0055));
+    } else if (slot == 4) {
+        if (p.y > 0.300 && p.y < 0.325) { c = A.pal[2].rgb; }
+        if (abs(p.y - 0.135) < 0.004 || abs(p.y - 0.165) < 0.003) { ink = 0.6; }
+    } else if (slot == 5) {
+        if (p.y < 0.026) { c = vec3<f32>(0.96, 0.93, 0.86); }
+        else if (p.z > 0.02 && p.z < 0.10 && fract(p.z * 45.0) < 0.35 && p.y > 0.062) { c = vec3<f32>(0.96, 0.93, 0.86); }
+    } else if (slot == 6) {
+        // A band of shine with a ragged edge.
+        let a = atan2(p.x, p.z);
+        let y = p.y - 1.650 - sin(a * 13.0) * 0.010 - sin(a * 29.0) * 0.006;
+        if (abs(y) < 0.011) { c = c * 1.5 + vec3<f32>(0.10, 0.09, 0.10); }
+        bias = -smoothstep(0.55, 0.95, sin(a * 17.0 + p.y * 40.0)) * 0.5;
+    } else if (slot == 7 || slot == 8) {
+        if (slot == 8 && p.y > 1.055) { bias = -1.0; }   // under the sleeve
+        let q = vec2<f32>(p.z, p.y);
+        if (slot == 7 && p.y < 0.745 && (abs(p.z - 0.012) < 0.0028 || abs(p.z + 0.008) < 0.0028 || abs(p.z - 0.031) < 0.0028)) { ink = 0.8; }
+    } else if (slot == 11) {
+        c = ballPattern(p);
+    } else if (slot == 12) {
+        if (p.y > 0.515) { bias = -1.0; }                // under the shorts
+        if (p.z > 0.0 && stroke(vec2<f32>(abs(p.x) - 0.088, p.y), vec2<f32>(-0.022, 0.478), vec2<f32>(0.016, 0.470), 0.0045) > 0.5) { ink = 0.6; }
+        if (p.z < 0.0 && stroke(vec2<f32>(abs(p.x) - 0.088, p.y), vec2<f32>(-0.024, 0.492), vec2<f32>(0.020, 0.486), 0.0050) > 0.5) { ink = 0.7; }
+    } else if (slot == 13) {
+        if (p.y < 1.45) { bias = -0.9; }                 // under the chin
+    }
+    if (dot(n, view) < -0.2) { c *= 0.55; n = -n; bias = -1.0; }
+    let lit = dot(n, F.light.xyz) + bias - 0.02;
+    var o = cel(c, lit);
+    if (slot == 11) { o = mix(c * vec3<f32>(0.66, 0.68, 0.82), c, smoothstep(-0.12, 0.10, lit)); }
+    // Sun along the edge, and the green of the grass from below.
+    let edge = 1.0 - max(dot(n, view), 0.0);
+    o += c * vec3<f32>(0.34, 0.28, 0.16) * smoothstep(0.62, 0.74, edge) * smoothstep(0.10, 0.40, lit);
+    o += vec3<f32>(0.02, 0.05, 0.01) * smoothstep(0.1, -0.8, n.y);
+    o = mix(o, o * vec3<f32>(0.30, 0.22, 0.30), ink);
+    return vec4<f32>(o, i.mat.y / 255.0);
 }
 
-// ---- Crowd ----
+// ---- The crowd ----
+struct COut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) n: vec3<f32>,
+    @location(1) rest: vec3<f32>,
+    @location(2) @interpolate(flat) col: vec3<f32>,
+    @location(3) @interpolate(flat) hair: vec3<f32>,
+    @location(4) @interpolate(flat) mat: vec3<f32>, // slot, id, seed
+};
+
 @vertex fn vsCrowd(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
                    @location(2) skin: vec4<u32>, @location(3) data: vec4<u32>,
                    @location(4) at: vec4<f32>, @location(5) shirtCol: vec4<f32>,
-                   @location(6) skinCol: vec4<f32>, @location(7) hairCol: vec4<f32>) -> SOut {
+                   @location(6) skinCol: vec4<f32>, @location(7) hairCol: vec4<f32>) -> COut {
     let t = F.params.x;
     let joy = F.params.y;
     let seed = at.w;
-    let beat = 2.2 + fract(seed * 7.3) * 1.6 + joy * 4.5;
+    let beat = 2.0 + fract(seed * 7.3) * 1.2 + joy * 5.0;
     let hop = abs(sin(t * beat + seed * 6.283));
-    var p = pos;
+    let tall = 0.86 + fract(seed * 5.1) * 0.20;
+    var p = pos * vec3<f32>(0.96 + fract(seed * 9.7) * 0.18, 1.0, 1.0);
+    // Arms go up with the joy; some always wave.
     let arm = f32(skin.x) / 255.0;   // 1 at the hand
-    let up = clamp(joy * 1.6 - fract(seed * 3.7) * 0.6, 0.0, 1.0);
-    p.y += arm * up * 0.62;
-    p.x += arm * up * sin(t * 7.0 + seed * 20.0) * 0.09;
-    p.x += sin(t * 1.3 + seed * 6.283) * 0.022 * p.y;
-    p.y += hop * (0.018 + joy * 0.24);
-    var o: SOut;
+    let wave = step(0.90, fract(seed * 13.9)) * (0.5 + 0.5 * sin(t * 0.5 + seed * 50.0));
+    let up = clamp(joy * 1.7 - fract(seed * 3.7) * 0.6 + wave, 0.0, 1.0);
+    p.y += arm * up * 1.02;
+    p.z += arm * up * 0.06;
+    p.x += arm * up * (sin(t * 6.0 + seed * 20.0) * 0.10 - sign(pos.x) * 0.03);
+    p.x += sin(t * 1.1 + seed * 6.283) * 0.020 * pos.y;
+    p.y = p.y * tall + hop * (0.010 + joy * 0.26);
     let world = p + at.xyz;
+    var o: COut;
     o.clip = F.vp * vec4<f32>(world, 1.0);
-    o.world = world;
     o.n = nrm;
-    var c = shirtCol;
-    if (data.x == 0u) { c = skinCol; }
-    if (data.x == 2u) { c = hairCol; }
+    o.rest = pos;
+    var c = shirtCol.rgb;
+    if (data.x == 0u) { c = skinCol.rgb; }
+    if (data.x == 2u) { c = hairCol.rgb; }
+    if (data.x == 3u) { c = mix(vec3<f32>(0.20, 0.22, 0.34), vec3<f32>(0.55, 0.45, 0.36), fract(seed * 17.0)); }
     o.col = c;
-    o.mat = vec2<f32>(9.0, 20.0 + floor(fract(seed * 11.7) * 12.0));
+    o.hair = hairCol.rgb;
+    o.mat = vec3<f32>(f32(data.x), 20.0 + floor(fract(seed * 11.7) * 12.0), seed);
     return o;
 }
 
-@fragment fn fsCrowd(i: SOut) -> @location(0) vec4<f32> {
-    let view = normalize(F.cam.xyz - i.world);
-    var c = shade(i.col.rgb, normalize(i.n), view, 0.0);
-    // Rows further up fall into the dark of the stand.
-    let back = smoothstep(-6.0, -21.0, i.world.z);
-    c = mix(c, c * vec3<f32>(0.46, 0.46, 0.66), back * 0.85);
-    return vec4<f32>(c * 0.92, i.mat.y / 255.0);
+@fragment fn fsCrowd(i: COut) -> @location(0) vec4<f32> {
+    var c = i.col;
+    let slot = i32(i.mat.x + 0.5);
+    let p = i.rest;
+    if (slot == 0 && p.y > 1.30 && p.z > 0.05) {
+        let ax = abs(p.x);
+        if (abs(p.y - 1.475) < 0.016 && abs(ax - 0.047) < 0.016) { c = vec3<f32>(0.14, 0.09, 0.12); }
+        if (abs(p.y - 1.510) < 0.007 && abs(ax - 0.050) < 0.026) { c = i.hair * 0.6; }
+        let open = 0.008 + F.params.y * 0.022;
+        if (abs(p.y - 1.405) < open && ax < 0.030) { c = vec3<f32>(0.45, 0.12, 0.13); }
+    }
+    if (slot == 1 && fract(i.mat.z * 23.0) > 0.62 && fract(p.y * 9.0) < 0.45) { c = mix(c, vec3<f32>(0.98, 0.94, 0.84), 0.85); }
+    // They stand in the shade of the trees, with patches of sun.
+    let sunny = step(0.45, fract(i.mat.z * 31.0));
+    let lit = dot(normalize(i.n), F.light.xyz) - 0.05;
+    var o = cel(c, lit);
+    o *= mix(vec3<f32>(0.70, 0.74, 0.88), vec3<f32>(1.0), sunny);
+    return vec4<f32>(o, i.mat.y / 255.0);
 }
 
-// ---- Net: one pixel wide lines ----
+// ---- Net: cords with a width ----
 struct NOut { @builtin(position) clip: vec4<f32>, @location(0) glow: f32 };
 
-@vertex fn vsNet(@location(0) pos: vec4<f32>) -> NOut {
+@vertex fn vsNet(@builtin(vertex_index) v: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>) -> NOut {
+    var end = array<f32, 6>(0.0, 0.0, 1.0, 0.0, 1.0, 1.0);
+    var side = array<f32, 6>(-1.0, 1.0, -1.0, 1.0, 1.0, -1.0);
+    let ca = F.vp * vec4<f32>(a.xyz, 1.0);
+    let cb = F.vp * vec4<f32>(b.xyz, 1.0);
+    let half = F.params.zw * 0.5;
+    let d = normalize((cb.xy / cb.w - ca.xy / ca.w) * half + vec2<f32>(0.0001, 0.0));
+    var c = mix(ca, cb, end[v]);
+    let glow = mix(a.w, b.w, end[v]);
+    let wide = max(0.0085 * F.bake.z / c.w, 0.62) + glow * 0.9;
+    c = vec4<f32>(c.xy + vec2<f32>(-d.y, d.x) * side[v] * wide / half * c.w, c.zw);
     var o: NOut;
-    o.clip = F.vp * vec4<f32>(pos.xyz, 1.0);
-    o.glow = pos.w;
+    o.clip = c;
+    o.glow = glow;
     return o;
 }
 
 @fragment fn fsNet(i: NOut) -> @location(0) vec4<f32> {
-    return vec4<f32>(vec3<f32>(0.90, 0.93, 0.98), clamp(0.44 + i.glow, 0.0, 0.95));
+    return vec4<f32>(vec3<f32>(0.97, 0.98, 0.97), clamp(0.72 + i.glow, 0.0, 1.0));
 }
 
-// ---- Trail, grass, confetti, flashes: squares that face the camera ----
-struct POut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32> };
+// ---- Trail, grass, confetti, stars: small shapes that face the camera ----
+struct POut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32>, @location(1) uv: vec2<f32>, @location(2) @interpolate(flat) kind: f32 };
 
+// `at.w` holds the size; whole metres on top of it pick the shape:
+// 0 soft dot, 1 leaf that spins, 2 four pointed star.
 @vertex fn vsFx(@builtin(vertex_index) v: u32, @location(0) at: vec4<f32>, @location(1) col: vec4<f32>) -> POut {
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
         vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0));
+    let kind = floor(at.w);
+    let size = at.w - kind;
+    let q = corners[v];
+    var r = q * size;
+    if (kind == 1.0) {
+        let a = F.params.x * 6.0 + at.x * 9.0 + at.z * 5.0;
+        r = vec2<f32>(q.x * cos(a) - q.y * sin(a) * 0.45, q.x * sin(a) + q.y * cos(a) * 0.45) * size;
+    }
     var o: POut;
-    var clip = F.vp * vec4<f32>(at.xyz, 1.0);
-    let aspect = F.params.w / F.params.z;
-    let k = F.ball.z;  // the lens
-    let c = corners[v];
-    clip.x += c.x * at.w * k * aspect;
-    clip.y += c.y * at.w * k;
-    o.clip = clip;
+    let c = F.vp * vec4<f32>(at.xyz, 1.0);
+    let half = F.params.zw * 0.5;
+    o.clip = vec4<f32>(c.xy + r * F.bake.z / half, c.zw);
     o.col = col;
+    o.uv = q;
+    o.kind = kind;
     return o;
 }
 
-@fragment fn fsFx(i: POut) -> @location(0) vec4<f32> { return i.col; }
+@fragment fn fsFx(i: POut) -> @location(0) vec4<f32> {
+    var a = i.col.a;
+    let d = length(i.uv);
+    if (i.kind < 0.5) { a *= smoothstep(1.0, 0.72, d); }
+    else if (i.kind < 1.5) { a *= step(d, 1.0); }
+    else { a *= step(sqrt(abs(i.uv.x)) + sqrt(abs(i.uv.y)), 1.0); }
+    return vec4<f32>(i.col.rgb, a);
+}

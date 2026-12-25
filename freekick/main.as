@@ -7,12 +7,13 @@ import { BlendMode } from "rive/paint";
 import { Renderer } from "rive/renderer";
 import { Vector } from "rive/vector";
 import { Camera } from "./camera";
+import { Cast, Mood } from "./cast";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
 import { Hud } from "./hud";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
-    Ball, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitPost,
+    Ball, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitKeeper, kHitPost, kHitWall,
 } from "./physics";
 
 enum Phase { aim = 0, run = 1, fly = 2, done = 3 }
@@ -28,7 +29,8 @@ export class Main extends Layout {
     camera: Camera = new Camera();
     ball: Ball = new Ball();
     net: Net = new Net();
-    sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.nearest);
+    cast: Cast = new Cast(kSpotX, Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX));
+    sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.bilinear);
     spotZ: f32 = 0;
 
     phase: Phase = Phase.aim;
@@ -72,13 +74,15 @@ export class Main extends Layout {
         this.gfx = gfx;
         this.hud = hud;
         let ball = new Mesh();
-        ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 16, 10, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
+        ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 28, 18, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
         gfx.meshes[0] = new MeshBuffers(ball);
 
-        // Behind the ball on its line to the goal.
+        this.cast.build(gfx);
+
+        // Behind the ball on its line to the goal; tools/paint.py has the same.
         let to = Vector.xyz(-kSpotX, 0, -this.spotZ).normalized();
-        let eye = Vector.xyz(kSpotX, 0, this.spotZ) - to * 9.6 + Vector.xyz(0, 3.25, 0);
-        this.camera.look(eye, Vector.xyz(kSpotX * 0.12, -0.55, 2));
+        let eye = Vector.xyz(kSpotX, 0, this.spotZ) - to * 12 + Vector.xyz(0, 3.4, 0);
+        this.camera.look(eye, eye + Vector.xyz(to.x, -0.129, to.z));
         this.reset();
         return true;
     }
@@ -98,7 +102,9 @@ export class Main extends Layout {
 
     reset(): void {
         this.ball.place(kSpotX, this.spotZ);
+        this.cast.reset(false);
         this.phase = Phase.aim;
+        this.power = 0;
         this.age = 0;
         this.rest = 0;
         this.inside = false;
@@ -204,12 +210,16 @@ export class Main extends Layout {
 
     shoot(): void {
         this.kicks++;
-        this.strike();
+        let hud = this.hud!;
+        this.cast.run(hud.shot, hud.rightFoot, this.aimX, this.aimZ);
+        this.phase = Phase.run;
+        this.age = 0;
     }
 
     strike(): void {
         let hud = this.hud!;
         kick(this.ball, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
+        this.cast.struck(this.ball);
         this.phase = Phase.fly;
         this.age = 0;
     }
@@ -225,7 +235,12 @@ export class Main extends Layout {
         }
         this.clock += dt;
         this.age += dt;
-        if (this.phase == Phase.fly || this.phase == Phase.done) {
+        let held = this.cast.held;
+        this.cast.advance(dt, hud.rightFoot, this.ball, hud.aiming ? this.power : 0);
+        if (this.phase == Phase.run && this.cast.since >= 0) {
+            this.strike();
+        }
+        if ((this.phase == Phase.fly || this.phase == Phase.done) && !held) {
             this.rest += dt;
             while (this.rest >= kStep) {
                 this.rest -= kStep;
@@ -252,7 +267,11 @@ export class Main extends Layout {
         let ball = this.ball;
         let before = ball.pos;
         ball.fly(kStep);
+        if (this.cast.held) {
+            return;
+        }
         this.hits |= ball.ground();
+        this.hits |= this.cast.touch(ball);
         if (Mathf.abs(ball.pos.z) < 0.5) {
             this.hits |= ball.frame();
         }
@@ -297,22 +316,34 @@ export class Main extends Layout {
             this.flash = 0.55;
             return;
         }
+        if (this.cast.held) {
+            this.end("SAVED", "SAFE HANDS", 0xFFFFD45E);
+            return;
+        }
         // Dead: past the line, stopped, or no longer coming.
         let coming = ball.vel.z < -1.5;
         this.idle = coming ? 0 : this.idle + dt;
-        if (this.past || this.idle > 0.45 || this.age > 5) {
+        let saved = (this.hits & kHitKeeper) != 0;
+        if (this.past || this.idle > (saved ? <f32>0.22 : 0.45) || this.age > 5) {
+            if (saved) {
+                this.end("SAVED", "", 0xFFFFD45E);
+                return;
+            }
             let detail = "";
             if ((this.hits & kHitPost) != 0) {
                 detail = "OFF THE POST";
+            } else if ((this.hits & kHitWall) != 0) {
+                detail = "INTO THE WALL";
             } else if (this.past) {
                 detail = Mathf.abs(ball.pos.x) > kGoalHalf ? "WIDE" : "OVER THE BAR";
             }
-            this.end("MISSED", detail, 0xFFFF6B4A);
+            this.end("MISSED", detail, 0xFFFF7A52);
         }
     }
 
     end(result: string, detail: string, color: u32): void {
         this.phase = Phase.done;
+        this.cast.feel(result == "GOAL" ? Mood.goal : result == "SAVED" ? Mood.saved : Mood.missed);
         this.age = 0;
         this.hud!.show(result, detail, color);
         console.log("result " + result + " " + detail + " x " + this.ball.pos.x.toString() + " y " + this.ball.pos.y.toString());
@@ -323,13 +354,14 @@ export class Main extends Layout {
     override draw(renderer: Renderer): void {
         let gfx = this.gfx;
         let hud = this.hud;
-        if (gfx == null || hud == null || gfx.canvas.width == 0) {
+        if (gfx == null || hud == null || gfx.canvas.width == 0 || !gfx.ready) {
             return;
         }
         gfx.fxCount = 0;
         this.placeBall(gfx);
+        this.cast.write(gfx);
         this.drawTrail(gfx);
-        gfx.draw(this.camera, this.net, this.clock, this.joy, this.flash * this.flash, kSpotX, this.spotZ);
+        gfx.draw(this.camera, this.net, this.clock, this.joy, this.flash * this.flash);
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);

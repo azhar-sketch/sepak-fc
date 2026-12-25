@@ -2,11 +2,11 @@
 import { Vector } from "rive/vector";
 import { kGoalHalf, kGoalHeight, kNetTop, kBallRadius, netBack } from "./physics";
 
-const kColumns: i32 = 28;
+const kColumns: i32 = 34;
 const kRoofRows: i32 = 4;
-const kBackRows: i32 = 10;
-const kSideColumns: i32 = 7;
-const kStride: i32 = 16; // bytes a line vertex: position and glow
+const kBackRows: i32 = 11;
+const kSideColumns: i32 = 8;
+const kStride: i32 = 16; // bytes a cord's end: position and glow
 
 export class Net {
     rest: Array<f32> = [];

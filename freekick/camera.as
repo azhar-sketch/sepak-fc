@@ -2,7 +2,9 @@
 import { Mat4 } from "rive/mat4";
 import { Vector } from "rive/vector";
 
-const kFov: f32 = 0.663; // vertical, on a portrait phone
+// tools/paint.py paints for this same camera: change the two together.
+const kHalf: f32 = 0.3247;      // tan of half the height of the view on a phone
+const kPainted: f32 = 0.345;    // the same for the painting, both ways
 const kNear: f32 = 2;
 const kFar: f32 = 95;
 
@@ -15,6 +17,9 @@ export class Camera {
     lens: f32 = 1;   // 1 / tan(half the vertical field of view)
     width: f32 = 390;
     height: f32 = 844;
+    // How much of the painting shows.
+    seenX: f32 = 1;
+    seenY: f32 = 1;
     near: f32 = kNear;
     far: f32 = kFar;
 
@@ -30,8 +35,11 @@ export class Camera {
         this.width = width;
         this.height = height;
         let aspect = width / height;
-        // Keeps the goal in frame on screens narrower than a phone.
-        let half = Mathf.max(Mathf.tan(kFov * 0.5), 0.155 / aspect);
+        // Keeps the goal in frame on narrow screens and stays inside the
+        // painting on wide ones.
+        let half = Mathf.min(Mathf.max(kHalf, 0.150 / aspect), kPainted / Mathf.max(aspect, 1));
+        this.seenX = half * aspect / kPainted;
+        this.seenY = half / kPainted;
         this.lens = 1 / half;
         let t = this.eye + this.forward;
         this.vp = Mat4.perspective(Mathf.atan(half) * 2, aspect, kNear, kFar)

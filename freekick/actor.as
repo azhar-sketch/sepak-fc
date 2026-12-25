@@ -1,0 +1,266 @@
+// One player on the pitch: turns a pose into bones, plants feet and hands with
+// two-bone reach, and offers its limbs for the ball to hit.
+import { Mat4 } from "rive/mat4";
+import { Vector } from "rive/vector";
+import { Bone, kAnkle, kForeArm, kHips, kParent, kRest, kShin, kThigh, kUpperArm } from "./body";
+import { kActorBytes, kBones, vec4 } from "./gfx";
+import { Ball, clampf } from "./physics";
+import { P, Pose } from "./pose";
+
+export class Actor {
+    slot: i32;
+    pose: Pose = new Pose();
+    // Standing place on the grass and the way it faces: 0 is +z, towards the
+    // kicker, and it grows to the player's left.
+    x: f32 = 0;
+    z: f32 = 0;
+    facing: f32 = 0;
+    lift: f32 = 0;           // feet off the grass
+    grounded: bool = true;   // rest the lower foot on the grass
+    number: f32 = 0;
+    pattern: f32 = 0;
+    face: f32 = 0;
+    palette: StaticArray<u32> = new StaticArray<u32>(12);
+    joints: Array<Mat4> = [];
+    // Points to hold to, when set.
+    plantL: f32 = 0;
+    plantR: f32 = 0;
+    plantLAt: Vector = Vector.xyz(0, 0, 0);
+    plantRAt: Vector = Vector.xyz(0, 0, 0);
+    reach: f32 = 0;
+    reachAt: Vector = Vector.xyz(0, 0, 0);
+    reachGap: f32 = 0.10;
+    // Overrides the lean with an axis for the spine; for dives.
+    tilt: f32 = 0;
+    // Cloth lag.
+    private sway: Vector = Vector.xyz(0, 0, 0);
+    private swaySpeed: Vector = Vector.xyz(0, 0, 0);
+    private lastHips: Vector = Vector.xyz(0, 0, 0);
+    private lastMove: Vector = Vector.xyz(0, 0, 0);
+    private fresh: bool = true;
+    private prior: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
+    private velocity: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
+    blink: f32 = 0;
+
+    constructor(slot: i32) {
+        this.slot = slot;
+        for (let i = 0; i < kBones; i++) {
+            this.joints.push(Mat4.identity());
+        }
+    }
+
+    joint(b: i32): Vector {
+        let m = this.joints[b].m;
+        return Vector.xyz(m[12], m[13], m[14]);
+    }
+
+    // The palm, past the wrist.
+    palm(side: i32): Vector {
+        return this.joints[side == 0 ? Bone.foreL : Bone.foreR].transformPoint(0, -kForeArm, 0);
+    }
+
+    settle(): void {
+        this.fresh = true;
+    }
+
+    // Bones from the pose.
+    solve(dt: f32): void {
+        let v = this.pose.v;
+        let sin = Mathf.sin(this.facing);
+        let cos = Mathf.cos(this.facing);
+        let px = this.x + v[P.x] * cos + v[P.z] * sin;
+        let pz = this.z - v[P.x] * sin + v[P.z] * cos;
+        let root = Mat4.fromTranslation(px, kHips + v[P.y] + this.lift, pz)
+            * Mat4.fromRotationZ(-this.tilt)
+            * Mat4.fromRotationY(this.facing + v[P.yaw]);
+        root = root * Mat4.fromRotationX(v[P.pitch]) * Mat4.fromRotationZ(-v[P.roll]);
+        this.joints[0] = root;
+        this.hang(Bone.chest, Mat4.fromRotationY(v[P.chestYaw]) * Mat4.fromRotationX(v[P.chestPitch]) * Mat4.fromRotationZ(-v[P.chestRoll]));
+        this.hang(Bone.head, Mat4.fromRotationY(v[P.headYaw]) * Mat4.fromRotationX(v[P.headPitch]) * Mat4.fromRotationZ(-v[P.headRoll]));
+        for (let side = 0; side < 2; side++) {
+            let s: f32 = side == 0 ? 1 : -1;
+            let a = side == 0 ? <i32>P.armL : <i32>P.armR;
+            let up = side == 0 ? Bone.armL : Bone.armR;
+            this.hang(up, Mat4.fromRotationX(-v[a]) * Mat4.fromRotationZ(s * v[a + 1]) * Mat4.fromRotationY(s * v[a + 2]));
+            this.hang(up + 1, Mat4.fromRotationX(-v[a + 3]));
+            let l = side == 0 ? <i32>P.legL : <i32>P.legR;
+            let thigh = side == 0 ? Bone.thighL : Bone.thighR;
+            this.hang(thigh, Mat4.fromRotationX(-v[l]) * Mat4.fromRotationZ(s * v[l + 1]));
+            this.hang(thigh + 1, Mat4.fromRotationX(v[l + 2]));
+            this.hang(thigh + 2, Mat4.fromRotationX(-v[l + 3]));
+        }
+        if (this.grounded) {
+            let low = Mathf.min(this.sole(Bone.footL), this.sole(Bone.footR));
+            for (let i = 0; i < kBones; i++) {
+                this.joints[i].m[13] -= low - this.lift;
+            }
+        }
+        let forward = Vector.xyz(sin, 0, cos);
+        if (this.plantL > 0) {
+            this.plant(Bone.thighL, this.plantLAt, this.plantL, forward);
+        }
+        if (this.plantR > 0) {
+            this.plant(Bone.thighR, this.plantRAt, this.plantR, forward);
+        }
+        if (this.reach > 0) {
+            let across = this.joints[Bone.chest];
+            let side = Vector.xyz(across.m[0], across.m[1], across.m[2]) * this.reachGap;
+            this.grasp(Bone.armL, this.reachAt + side, this.reach);
+            this.grasp(Bone.armR, this.reachAt - side, this.reach);
+        }
+        this.trackCloth(dt);
+        this.trackSpeed(dt);
+    }
+
+    // Height of a boot's sole at heel or toe, whichever is lower.
+    private sole(foot: i32): f32 {
+        let m = this.joints[foot];
+        return Mathf.min(m.transformPoint(0, -kAnkle, -0.07).y, m.transformPoint(0, -kAnkle, 0.15).y);
+    }
+
+    private hang(b: i32, turn: Mat4): void {
+        let p = kParent[b];
+        this.joints[b] = this.joints[p]
+            * Mat4.fromTranslation(kRest[b * 3] - kRest[p * 3], kRest[b * 3 + 1] - kRest[p * 3 + 1], kRest[b * 3 + 2] - kRest[p * 3 + 2])
+            * turn;
+    }
+
+    private plant(thigh: i32, at: Vector, amount: f32, forward: Vector): void {
+        let foot = thigh + 2;
+        let target = Vector.lerp(this.joint(foot), Vector.xyz(at.x, kAnkle + at.y, at.z), amount);
+        this.bend(thigh, target, kThigh, kShin, forward);
+        this.joints[foot] = basis(target, Vector.xyz(0, 1, 0), forward);
+    }
+
+    private grasp(arm: i32, at: Vector, amount: f32): void {
+        let palm = this.joints[arm + 1].transformPoint(0, -kForeArm, 0);
+        let target = Vector.lerp(palm, at, amount);
+        // Elbows point back and down.
+        let m = this.joints[Bone.chest].m;
+        this.bend(arm, target, kUpperArm, kForeArm, Vector.xyz(m[8], m[9], m[10]) * -1);
+    }
+
+    // Two bones from joint `a` to `target`; the middle bends towards `pole`.
+    private bend(a: i32, target: Vector, l1: f32, l2: f32, pole: Vector): void {
+        let from = this.joint(a);
+        let d = target - from;
+        let len = clampf(d.length(), 0.05, l1 + l2 - 0.002);
+        let dir = d.normalized();
+        let cosine = clampf((l1 * l1 + len * len - l2 * l2) / (2 * l1 * len), -1, 1);
+        let aside = (pole - dir * pole.dot(dir)).normalized();
+        let mid = from + dir * (l1 * cosine) + aside * (l1 * Mathf.sqrt(1 - cosine * cosine));
+        let end = from + dir * len;
+        // At rest a limb hangs along -y with the body's front at +z.
+        let isArm = a == Bone.armL || a == Bone.armR;
+        let front = isArm ? pole * -1 : pole;
+        this.joints[a] = basis(from, (from - mid).normalized(), front);
+        this.joints[a + 1] = basis(mid, (mid - end).normalized(), front);
+    }
+
+    private trackCloth(dt: f32): void {
+        let hips = this.joint(0);
+        if (this.fresh || dt <= 0) {
+            this.lastHips = hips;
+            this.lastMove = Vector.xyz(0, 0, 0);
+            this.sway = Vector.xyz(0, 0, 0);
+            this.swaySpeed = Vector.xyz(0, 0, 0);
+            return;
+        }
+        // Loose cloth trails the body and swings past it.
+        let move = (hips - this.lastHips) * (1 / dt);
+        let jolt = (move - this.lastMove) * (1 / dt);
+        this.lastHips = hips;
+        this.lastMove = move;
+        let limit = Mathf.min(1, 60 / Mathf.max(jolt.length(), 0.001));
+        let pull = jolt * (-0.55 * limit) - move * 1.6 - this.sway * 190 - this.swaySpeed * 13;
+        let h = Mathf.min(dt, 0.02);
+        this.swaySpeed = this.swaySpeed + pull * h;
+        this.sway = this.sway + this.swaySpeed * h;
+        let far = this.sway.length();
+        if (far > 0.09) {
+            this.sway = this.sway * (0.09 / far);
+        }
+    }
+
+    private trackSpeed(dt: f32): void {
+        for (let i = 0; i < kBones; i++) {
+            let m = this.joints[i].m;
+            for (let k = 0; k < 3; k++) {
+                let now = m[12 + k];
+                this.velocity[i * 3 + k] = this.fresh || dt <= 0 ? 0 : clampf((now - this.prior[i * 3 + k]) / dt, -9, 9);
+                this.prior[i * 3 + k] = now;
+            }
+        }
+        this.fresh = false;
+    }
+
+    private speedOf(b: i32): Vector {
+        return Vector.xyz(this.velocity[b * 3], this.velocity[b * 3 + 1], this.velocity[b * 3 + 2]);
+    }
+
+    // True when the ball hit this body; 2 when it hit a hand.
+    collide(ball: Ball, hand: f32, bounce: f32): i32 {
+        let hips = this.joint(0);
+        if (hips.distanceSquared(ball.pos) > 3.2) {
+            return 0;
+        }
+        for (let side = 0; side < 2; side++) {
+            let palm = this.palm(side);
+            let fore = side == 0 ? Bone.foreL : Bone.foreR;
+            if (ball.capsule(this.joint(fore), palm, hand, this.speedOf(fore), bounce)) {
+                return 2;
+            }
+            if (ball.capsule(this.joint(fore - 1), this.joint(fore), 0.05, this.speedOf(fore), bounce)) {
+                return 1;
+            }
+        }
+        let skull = this.joints[Bone.head].transformPoint(0, 0.165, 0);
+        if (ball.capsule(skull, skull, 0.14, this.speedOf(Bone.head), bounce)) {
+            return 1;
+        }
+        let neck = this.joints[Bone.chest].transformPoint(0, 0.22, 0);
+        if (ball.capsule(hips, neck, 0.15, this.speedOf(Bone.chest), bounce)) {
+            return 1;
+        }
+        for (let side = 0; side < 2; side++) {
+            let thigh = side == 0 ? Bone.thighL : Bone.thighR;
+            if (ball.capsule(this.joint(thigh), this.joint(thigh + 1), 0.08, this.speedOf(thigh + 1), bounce)
+                || ball.capsule(this.joint(thigh + 1), this.joint(thigh + 2), 0.055, this.speedOf(thigh + 2), bounce)) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    write(to: ArrayBuffer): void {
+        let at = changetype<usize>(to) + <usize>(this.slot * kActorBytes);
+        for (let i = 0; i < kBones; i++) {
+            // The bone's place now, after taking away its place at rest.
+            let m = this.joints[i].m;
+            let x = kRest[i * 3];
+            let y = kRest[i * 3 + 1];
+            let z = kRest[i * 3 + 2];
+            let b = at + <usize>i * 64;
+            vec4(b, m[0], m[1], m[2], 0);
+            vec4(b + 16, m[4], m[5], m[6], 0);
+            vec4(b + 32, m[8], m[9], m[10], 0);
+            vec4(b + 48,
+                m[12] - m[0] * x - m[4] * y - m[8] * z,
+                m[13] - m[1] * x - m[5] * y - m[9] * z,
+                m[14] - m[2] * x - m[6] * y - m[10] * z, 1);
+        }
+        for (let i = 0; i < 12; i++) {
+            let c = this.palette[i];
+            vec4(at + 832 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
+        }
+        vec4(at + 1024, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
+        vec4(at + 1040, this.sway.x, this.sway.y, this.sway.z, this.blink);
+    }
+}
+
+// A frame at `p` whose y axis is `up`, with z as close to `front` as it goes.
+function basis(p: Vector, up: Vector, front: Vector): Mat4 {
+    let x = Vector.cross3(up, front).normalized();
+    let z = Vector.cross3(x, up);
+    return Mat4.values(x.x, x.y, x.z, 0, up.x, up.y, up.z, 0, z.x, z.y, z.z, 0, p.x, p.y, p.z, 1);
+}

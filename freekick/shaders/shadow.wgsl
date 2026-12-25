@@ -5,7 +5,10 @@ struct Frame {
     cam: vec4<f32>,
     params: vec4<f32>,
     region: vec4<f32>,
-    ball: vec4<f32>,
+    bake: vec4<f32>,
+    right: vec4<f32>,
+    up: vec4<f32>,
+    fwd: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> F: Frame;
 struct Actor {
