@@ -74,7 +74,7 @@ After a mistake the result says what would have been right.
 | `duelhud.as` | The wheel of eight, the sign, the closing ring |
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
-| `kit.as` | The kits, sleeves, tape and socks (`kit_test.as` tries every mix). Club colours over patterns of our own, with no crests or sponsors |
+| `kit.as` | The kits, sleeves, tape and socks (`kit_test.as` tries every mix). Club colours over patterns of our own, with badges of our own and no real crests or sponsors |
 | `locker.as` | The sheet they are picked from |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
 | `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |

@@ -223,6 +223,38 @@ fn ten(p: vec2<f32>, grow: f32) -> f32 {
     return step(min(one, zero), 0.0145 + grow);
 }
 
+// Inside a shield one unit wide to either side.
+fn shield(q: vec2<f32>) -> bool {
+    let low = clamp((-0.10 - q.y) / 1.10, 0.0, 1.0);
+    return q.y < 0.92 + 0.10 * abs(q.x) && q.y > -1.20 && abs(q.x) < 0.88 * sqrt(1.0 - low * low);
+}
+
+// The sign on a badge, one of our own for each kit.
+fn emblem(q: vec2<f32>, kind: i32) -> bool {
+    let ax = abs(q.x);
+    if (kind == 4) {        // a star
+        let a = atan2(q.x, q.y);
+        let k = abs(fract(a / 1.2566371 + 0.5) - 0.5) * 2.0;
+        return length(q) < mix(0.62, 0.27, k);
+    } else if (kind == 5) { // three waves
+        return ax < 0.60 && abs(fract((q.y + sin(q.x * 6.0) * 0.09) / 0.42 + 0.5) - 0.5) < 0.24 && abs(q.y) < 0.62;
+    } else if (kind == 6) { // a flame
+        let y = q.y + 0.55;
+        return y > 0.0 && y < 1.20 && abs(q.x - sin(y * 5.0) * 0.10) < 0.46 * sqrt(max(y * 3.2, 0.0)) * (1.0 - y / 1.20);
+    } else if (kind == 7) { // a bolt
+        let up = segment(q, vec2<f32>(0.22, 0.66), vec2<f32>(-0.20, 0.02)).x;
+        let mid = segment(q, vec2<f32>(-0.20, 0.02), vec2<f32>(0.22, -0.02)).x;
+        let low = segment(q, vec2<f32>(0.22, -0.02), vec2<f32>(-0.18, -0.72)).x;
+        return min(min(up, mid), low) < 0.13;
+    } else if (kind == 8) { // two chevrons
+        let v = q.y + ax * 0.75;
+        return ax < 0.56 && (abs(v - 0.42) < 0.15 || abs(v + 0.08) < 0.15);
+    } else if (kind == 1) { // the sun over the sea
+        return (length(q - vec2<f32>(0.0, 0.05)) < 0.42 && q.y > 0.0) || (ax < 0.56 && (abs(q.y + 0.22) < 0.09 || abs(q.y + 0.52) < 0.09));
+    }
+    return length(q) < 0.42 && length(q) > 0.20;
+}
+
 fn shirt(i: AOut) -> vec3<f32> {
     let base = A.pal[1].rgb;
     let trim = A.pal[2].rgb;
@@ -261,6 +293,12 @@ fn shirt(i: AOut) -> vec3<f32> {
     } else if (kind == 8) { // broad stripes, barely darker, and a white side
         if (fract(p.x / 0.090 + 0.25) < 0.5) { c = base * 0.88; }
         if (abs(p.z) < 0.030 - (p.y - 0.80) * 0.030) { c = trim; }
+    }
+    if (i.restN.z > 0.1 && p.z > 0.0) {
+        // On the heart.
+        let q = (p.xy - vec2<f32>(0.084, 1.256)) / 0.031;
+        if (shield(q / 1.20)) { c = base * 0.42; }
+        if (shield(q)) { c = select(vec3<f32>(1.0, 0.98, 0.92), base, emblem(q, kind)); }
     }
     if (A.info.y > 0.5 && i.restN.z < -0.1) {
         let q = vec2<f32>(-p.x, p.y - 1.13);

@@ -1,5 +1,6 @@
 // What a player wears: the shirts, and how he likes his sleeves, his wrist and
-// his socks. Club colours over patterns of our own: no crests, no sponsors.
+// his socks. Club colours, with patterns and badges of our own: no real
+// crests and no sponsors.
 export enum Sleeve { short = 0, long = 1, inner = 2 }
 export enum Wrap { none = 0, left = 1, right = 2, both = 3 } // tape, on his own left or right
 export enum Socks { full = 0, medium = 1, short = 2 }
