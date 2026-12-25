@@ -52,6 +52,23 @@ A referee follows the play and an assistant runs along each side line.
   bringing down a man who was through on goal. A man sent off walks away and
   his side plays on with one less.
 
+### From the match into the other scenes
+
+The match stops for a moment, says what is on, and goes there by itself, with
+the same players in the same shirts:
+
+- a free kick of yours within 34 m of their goal: the free kick scene, taken by
+  the man you picked in the locker;
+- your man on the ball with one defender left, or three before him: attack
+  1 v 1 or 1 v 3;
+- one of theirs against your last man, or three of them against one or two:
+  defend 1 v 1 or 1 v 3.
+
+The result goes into the score, and the match goes on: kick-off after a goal,
+the keeper's ball after a save, a goal kick after a miss, and who won the duel
+has the ball. Between two duels there are at least 17 seconds of play. Other
+free kicks are taken on the pitch.
+
 ### Sound
 
 The crowd rises as the ball nears a goal, and goes quiet for the whistle.
@@ -69,7 +86,7 @@ tags, turns it off and on.
 - The wheel picks curve, knuckle, power, chip or trivela. Each has its own
   colour for the shapes the kicker leaves behind and the flash of the strike.
 - Left / Right switches the kicking foot, which also flips the bend.
-- The tags at the top change the taker's hair (10 cuts), run-up (8, each with
+- The tags at the top change the taker's hair (29 cuts), run-up (8, each with
   its own stance and strike) and celebration (16, or a surprise). Tap the right half for the next one,
   the left half for the one before.
 - In a club's shirt you are one of its players. The strip above the sheet, or
@@ -111,6 +128,7 @@ After a mistake the result says what would have been right.
 | --- | --- |
 | `main.as` | Turns of play, input, results |
 | `match.as` | The match itself, without a picture: positions, passes, shots, tackles, keepers, restarts, clock (`match_test.as` plays eight of them) |
+| `chance_test.as` | When the match goes to another scene, what comes back, and eight whole matches with both |
 | `pilot.as` | What a finger does in a match (`pilot_test.as` tries every touch) |
 | `officials.as` | Where the referee and his assistants run, and what they signal (`rules_test.as` tests offside, cards and the three of them) |
 | `refview.as` | Their black kit, flags, cards and signals |
@@ -129,7 +147,7 @@ After a mistake the result says what would have been right.
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
 | `kit.as` | The kits, sleeves, tape and socks (`kit_test.as` tries every mix). Club colours over patterns of our own, with badges of our own and no real crests or sponsors |
-| `roster.as` | The clubs' elevens (season 2026/27, line-ups of December 2026): name, number, skin, hair, beard, brows, eyes, jaw, height, boots. The faces are drawn by hand from traits, not from photographs. `roster_test.as` checks that all 55 are there, differ and can be built |
+| `roster.as` | The clubs' elevens (season 2026/27, line-ups of December 2026): name, number, skin, hair and hairline, beard (13 kinds), brows, eyes and lids, lines, freckles, height, boots, and the bones: eight outlines of a face, jaw, chin, cheekbones, brow ridge, nose, lips, ears. The faces are drawn by hand from traits, not from photographs. `roster_test.as` checks that all 55 are there, differ and can be built |
 | `locker.as` | The sheet they are picked from |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
 | `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |

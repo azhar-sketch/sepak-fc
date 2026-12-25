@@ -31,7 +31,7 @@ export enum Deed {
 // What the picture and the sound have to know of, once each.
 export enum What {
     kick = 0, shot = 1, post = 2, won = 3, foul = 4, save = 5, goal = 6, whistle = 7, trick = 8, bounce = 9, start = 10,
-    offside = 11, yellow = 12, red = 13, out = 14,
+    offside = 11, yellow = 12, red = 13, out = 14, chance = 15,
 }
 export enum Card { none = 0, yellow = 1, second = 2, red = 3 } // a second yellow is a red as well
 
@@ -115,6 +115,12 @@ export function turnRound(b: Ball): void {
     b.spin = Vector.xyz(-b.spin.x, b.spin.y, -b.spin.z);
 }
 
+// A moment that is played in a scene of its own, see spot(); and how it ended.
+export enum Chance { none = 0, freeKick = 1, attackOne = 2, attackThree = 3, defendOne = 4, defendThree = 5 }
+export enum Ending { goal, saved, wide, lost }
+const kLull: f32 = 17;   // seconds of play between two duels
+const kDirect: f32 = 34; // metres to the goal from which a free kick is a shot
+
 export class Match {
     men: Array<Man> = [];
     ball: Ball = new Ball();
@@ -160,6 +166,13 @@ export class Match {
     events: Array<Event> = [];
     say: string = "";         // for the strip under the score
     sayAge: f32 = 9;
+
+    // Moments for the scenes. Nothing moves from when one is found until settle().
+    scenes: bool = false;     // look for them at all
+    chance: Chance = Chance.none;
+    hero: i32 = 0;            // your man in it, or the man on the ball
+    foes: Array<i32> = [];    // the others, nearest first; in defence the man on the ball leads
+    lull: f32 = 9;            // seconds until the next duel may come
 
     // Orders from a finger; pilot.as gives them.
     human: bool = false;      // someone is playing side 0
@@ -324,7 +337,7 @@ export class Match {
 
     advance(dt: f32): void {
         this.sayAge += dt;
-        if (this.stage == Stage.ready || this.stage == Stage.half || this.stage == Stage.over || dt <= 0) {
+        if (this.chance != Chance.none || this.stage == Stage.ready || this.stage == Stage.half || this.stage == Stage.over || dt <= 0) {
             return;
         }
         this.age += dt;
@@ -351,6 +364,10 @@ export class Match {
         this.move(dt);
         this.carry(dt);
         this.keep(dt);
+        this.lull = Mathf.max(0, this.lull - dt);
+        if (this.scenes && this.stage == Stage.play && this.lull <= 0) {
+            this.spot();
+        }
         if (this.stage == Stage.dead) {
             if (this.card != Card.none && this.age - dt < this.cardAt && this.age >= this.cardAt) {
                 this.show(this.men[this.booked]);
@@ -1282,6 +1299,9 @@ export class Match {
         // From behind it is more often the man than the ball.
         let behind = Mathf.cos(wrap(m.look - o.look)) > 0.4;
         let foul: f32 = (slide ? <f32>0.20 : <f32>0.075) + (behind ? <f32>0.10 : <f32>0);
+        if (this.scenes && o.side == 0 && this.direct(o.x, o.z) && !this.inBox(m.side, o.x, o.z)) {
+            foul += 0.40; // they would rather bring you down here than let you through
+        }
         let luck = this.random();
         if (luck < foul) {
             this.foul(m, o, slide, behind);
@@ -1445,6 +1465,12 @@ export class Match {
         }
         let ready = t.gap(t.toX, t.toZ) < 0.35 && !t.busy;
         if (this.age > this.hold && (ready || this.age > this.hold + 1.9)) {
+            if (this.scenes && this.restart == Restart.freeKick && this.dueSide == 0 && this.direct(this.dueX, this.dueZ)) {
+                this.hero = this.taker;
+                this.foes = this.wallMen();
+                this.found(Chance.freeKick);
+                return;
+            }
             t.x = t.toX;
             t.z = t.toZ;
             t.vx = 0;
@@ -1459,6 +1485,161 @@ export class Match {
             this.stage = Stage.play;
             this.age = 0;
         }
+    }
+
+    // ---- Moments with a scene of their own ----
+
+    // Near enough to the goal you attack to shoot from there.
+    direct(x: f32, z: f32): bool {
+        return Mathf.sqrt(x * x + z * z) < kDirect;
+    }
+
+    private found(what: Chance): void {
+        this.chance = what;
+        this.goFor = 0;
+        this.huntFor = 0;
+        this.tell(What.chance, this.hero);
+    }
+
+    // Four of the other side, the tall ones from the back first.
+    private wallMen(): Array<i32> {
+        let from: StaticArray<i32> = [2, 3, 9, 6, 5, 7, 1, 4, 8, 10];
+        let four: Array<i32> = [];
+        for (let i = 0; i < from.length && four.length < 4; i++) {
+            if (!this.men[kTeam + from[i]].out) {
+                four.push(kTeam + from[i]);
+            }
+        }
+        return four;
+    }
+
+    // Is the man on the ball alone with one of the others, or does he face three?
+    private spot(): void {
+        let o = this.owner;
+        if (o == null || this.hands || o.keeper || o.busy || this.held < 0.30 || this.restart != Restart.none || Mathf.abs(o.x) > 15) {
+            return;
+        }
+        let far = up(o.side, o.z);
+        if (far < kLong - 40 || far > kLong - 15) {
+            return;
+        }
+        // Who is between him and the goal, nearest first.
+        let other = 1 - o.side;
+        let ahead = this.near(o, other, 0.4, 30, 12);
+        let first = ahead.length > 0 ? this.men[ahead[0]].gap(o.x, o.z) : 99;
+        if (first > 8.5) {
+            return;
+        }
+        if (o.side == 0) {
+            // The rest may be on the other wing.
+            let one = this.near(o, other, 0.4, 30, 8);
+            if (one.length == 1 || ahead.length == 3) {
+                this.hero = o.id;
+                this.foes = one.length == 1 ? one : ahead;
+                this.found(one.length == 1 ? Chance.attackOne : Chance.attackThree);
+            }
+            return;
+        }
+        let mates = this.near(o, 1, -7, 14, 15);
+        if (ahead.length <= 2 && mates.length >= 2) {
+            this.hero = ahead[0];
+            this.foes = [o.id, mates[0], mates[1]];
+            this.found(Chance.defendThree);
+        } else if (ahead.length == 1) {
+            this.hero = ahead[0];
+            this.foes = [o.id];
+            this.found(Chance.defendOne);
+        }
+    }
+
+    // The men of `side` from `from` to `to` metres further on than `o`, and not
+    // more than `wide` beside him.
+    private near(o: Man, side: i32, from: f32, to: f32, wide: f32): Array<i32> {
+        let list: Array<i32> = [];
+        let far = up(o.side, o.z);
+        for (let k = 1; k < kTeam; k++) {
+            let m = this.men[side * kTeam + k];
+            let on = up(o.side, m.z) - far;
+            if (m === o || m.out || on < from || on > to || Mathf.abs(m.x - o.x) > wide) {
+                continue;
+            }
+            let at = list.length;
+            while (at > 0 && this.men[list[at - 1]].gap(o.x, o.z) > m.gap(o.x, o.z)) {
+                at--;
+            }
+            list.push(m.id);
+            for (let i = list.length - 1; i > at; i--) {
+                list[i] = list[i - 1];
+            }
+            list[at] = m.id;
+        }
+        return list;
+    }
+
+    // The scene is over: `man` scored, or won the ball. The match goes on from there.
+    settle(end: Ending, man: i32): void {
+        if (this.chance == Chance.none) {
+            return;
+        }
+        let side = this.chance >= Chance.defendOne ? 1 : 0;
+        this.chance = Chance.none;
+        this.lull = kLull;
+        this.minute = Mathf.min(this.minute + 0.5, this.second ? <f32>90 : 45);
+        this.events = [];
+        this.runFree();
+        if (end != Ending.lost) {
+            this.shots[side]++;
+            this.aimed[side] += end == Ending.wide ? 0 : 1;
+        }
+        if (end == Ending.goal) {
+            this.goals[side]++;
+            this.scored = side;
+            this.scorer = man;
+            this.ownGoal = false;
+            this.lineUp(1 - side);
+            this.enter(Stage.play);
+            this.tell(What.start, -1);
+            return;
+        }
+        if (end == Ending.wide) {
+            this.stop(Restart.goalKick, 1 - side, this.random() < 0.5 ? <f32>3 : -3, up(1 - side, 4.2));
+            this.age = 1; // the ball is there already
+            this.ball.place(this.dueX, this.dueZ);
+            this.last = null;
+            return;
+        }
+        // Somebody of the other side has it: the keeper in his hands, or the man who won it.
+        let m = this.men[end == Ending.saved ? (1 - side) * kTeam : man];
+        if (end == Ending.saved) {
+            m.x = 0;
+            m.z = up(m.side, 2.5);
+            m.look = m.side == 0 ? Mathf.PI : 0;
+        }
+        this.enter(Stage.play);
+        this.ball.place(m.x, m.z + (m.side == 0 ? <f32>-0.5 : 0.5));
+        this.take(m);
+        m.free = 1.2;
+    }
+
+    // Nobody is on the ground or on his way any more.
+    private runFree(): void {
+        for (let i = 0; i < kMen; i++) {
+            let m = this.men[i];
+            m.deed = Deed.none;
+            m.runFor = 0;
+            m.vx = 0;
+            m.vz = 0;
+            m.cool = 1;
+        }
+        this.restart = Restart.none;
+        this.owner = null;
+        this.aim = null;
+        this.hands = false;
+        this.shotOn = false;
+        this.inside = false;
+        this.flags = 0;
+        this.offside = false;
+        this.card = Card.none;
     }
 
     // ---- Bodies ----

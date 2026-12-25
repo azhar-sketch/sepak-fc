@@ -95,7 +95,12 @@ export class MatchHud {
         }
     }
 
-    private drawScore(r: Renderer, h: Hud, g: Game): void {
+    // The score stays up in the scenes the match goes to.
+    strip(r: Renderer, h: Hud, g: Game): void {
+        this.drawScore(r, h, g, false);
+    }
+
+    private drawScore(r: Renderer, h: Hud, g: Game, stop: bool = true): void {
         let m = g.match;
         let k = h.k;
         let cx = h.width * 0.5;
@@ -141,7 +146,7 @@ export class MatchHud {
         this.fill.color = kNavy;
         this.clock.draw(r, 0, 40, this.fill, this.line, 0);
         // What the referee says.
-        if (m.sayAge < 1.8 && m.say.length > 0) {
+        if (stop && m.sayAge < 1.8 && m.say.length > 0) {
             let t = smooth(clampf(m.sayAge / 0.18, 0, 1)) * (1 - smooth(clampf((m.sayAge - 1.5) / 0.3, 0, 1)));
             this.say.set(m.say);
             r.save();
@@ -157,6 +162,9 @@ export class MatchHud {
             r.restore();
         }
         r.restore();
+        if (!stop) {
+            return;
+        }
         // Stop.
         let x = h.width - 30 * k;
         h.slip(r, x, 40 * k, 38 * k, 38 * k);

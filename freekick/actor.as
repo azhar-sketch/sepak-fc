@@ -53,6 +53,18 @@ export class Actor {
     private velocity: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
     blink: f32 = 0;
 
+    // The looks of another man: his colours, his face, his number and height.
+    like(a: Actor): void {
+        for (let i = 0; i < kColors; i++) {
+            this.palette[i] = a.palette[i];
+            this.traits[i] = a.traits[i];
+        }
+        this.face = Mathf.floor(a.face);
+        this.number = a.number;
+        this.size = a.size;
+        this.pattern = a.pattern;
+    }
+
     constructor(slot: i32) {
         this.slot = slot;
         this.loose = new Loose(<f32>slot * 2.3);

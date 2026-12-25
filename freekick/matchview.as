@@ -207,7 +207,10 @@ export class MatchView {
             } else {
                 p[5] = kBoots[(i * 5 + 1) % kBoots.length];
             }
-            a.number = <f32>kNumbers[i % 11];
+            // Your own man keeps his number, and who had it takes his.
+            let ten = this.cast.me.number;
+            let plain = <f32>kNumbers[i % 11];
+            a.number = i == this.mine ? ten : i < 11 && plain == ten ? <f32>kNumbers[this.mine] : plain;
             let real = this.player(i);
             if (real != null) {
                 real.paint(a);

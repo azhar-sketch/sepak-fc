@@ -466,7 +466,8 @@ fn unpack(c: f32) -> vec3<f32> {
 
 // Styles 0 to 3 are for anybody. 4 is a face of his own, from roster.as, in the
 // fourth numbers of the palette: beard, its strength and colour, brows and
-// their slant, eyes, iris, their tilt, mouth, lips, brow colour, eyes apart, smile.
+// their slant, eyes, iris, their tilt, mouth, lips, brow colour, eyes apart,
+// smile, and marks as bits: lids 2, years 2, freckles, slit, mole, hairline 3, fade 2.
 fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     let p = (i.rest - vec3<f32>(0.0, 1.565, 0.0)) / vec3<f32>(0.122, 0.155, 0.132);
     if (p.z < 0.12) { return skin; }
@@ -486,7 +487,9 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     var slant = 0.0;
     var browInk = hair * 0.55;
     var at = 0.40;
+    var marks = 0u;
     if (own) {
+        marks = u32(A.pal[13].w + 0.5);
         wide = A.pal[8].w;
         lips = A.pal[9].w;
         iris = unpack(A.pal[6].w);
@@ -501,16 +504,55 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
         // How far into the beard: along the jaw, on the lip, round the mouth.
         let lipAt = min(0.052 - abs(p.y + 0.475 + ax * ax * 0.9) - ax * 0.05, (0.23 - ax) * 0.5);
         let bare = 1.0 - length(vec2<f32>(ax / (0.21 * wide), (p.y + 0.605) / 0.085));
-        let jaw = select(select(-0.56, -0.54, kind == 1), -0.44, kind == 3) + ax * ax * 0.62 - p.y;
+        let jaw = select(select(-0.56, -0.54, kind == 1), -0.44, kind == 3) + ax * ax * ax * 0.52 - p.y;
+        // The parts of a beard.
+        let chin = 0.30 - 0.30 * length(vec2<f32>(ax / 0.30, (p.y + 0.70) / 0.25));
+        let tuft = min(0.075 - ax - max(-p.y - 0.80, 0.0) * 0.5, min(-0.655 - p.y, p.y + 1.05));
+        let sides = min(0.050 - abs(ax - 0.235 - (p.y + 0.6) * 0.10), min(-0.42 - p.y, p.y + 0.90));
         var in = -1.0;
-        if (kind >= 1 && kind <= 3) { in = max(jaw, lipAt); }
-        if (kind == 4) { in = max(0.30 - 0.30 * length(vec2<f32>(ax / 0.30, (p.y + 0.70) / 0.25)), lipAt); }
-        if (kind == 5) { in = lipAt; }
-        if (kind >= 2 && bare > 0.0) { in = -1.0; }
-        in += grow;
+        if ((kind >= 1 && kind <= 3) || kind == 7 || kind == 11 || kind == 12) { in = max(jaw, lipAt); }
+        if (kind == 4) { in = max(chin, lipAt); }
+        if (kind == 5) { in = lipAt + 0.012; }
+        if (kind == 6) { in = min(jaw, -0.72 + ax * ax * 0.95 - p.y); }
+        if (kind == 8) { in = max(max(tuft, lipAt), min(-0.80 - p.y + ax * 0.12, 0.34 - ax)); }
+        if (kind == 9) { in = max(sides, lipAt + 0.008); }
+        if (kind == 10) { in = tuft; }
+        if (kind == 13) { in = max(max(lipAt, tuft), min(-0.76 - p.y + ax * ax * 0.5, 0.52 - ax)); }
+        if (kind >= 2 && kind != 5 && bare > 0.0) { in = -1.0; }
+        if (kind == 12 && lipAt > 0.0) { in = 0.1; }
+        in += select(grow, grow * 0.25, kind == 7 || kind == 6 || kind == 8);
+        if (kind == 11) { in -= step(0.40, hash(floor(p.xy * 34.0))) * 0.6 * step(0.30, ax); }
         if (in > 0.0) {
-            let full = A.pal[1].w * select(1.0, 0.55, kind == 1);
-            c = mix(skin, unpack(A.pal[2].w), full * select(0.62, 1.0, in > 0.07 || kind >= 4));
+            let full = A.pal[1].w * select(1.0, 0.55, kind == 1 || kind == 11);
+            let sure = kind == 7 || kind == 12 || kind == 6;
+            c = mix(skin, unpack(A.pal[2].w), full * select(0.62, 1.0, in > select(0.07, 0.02, sure) || kind == 4 || kind == 5 || (kind >= 8 && kind != 11)));
+        }
+        // The hairline, cropped close, and down in front of the ears.
+        let line = (marks >> 7u) & 7u;
+        if (line > 0u) {
+            var top = 0.60;
+            var side = 0.74;
+            if (line == 1u) { top = 0.575 + smoothstep(0.50, 0.62, ax) * 0.02; }
+            if (line == 2u) { top = 0.60 - ax * ax * 0.22; }
+            if (line == 3u) { top = 0.62 + smoothstep(0.12, 0.48, ax) * 0.17; side = 0.80; }
+            if (line == 4u) { top = 0.56 + smoothstep(0.0, 0.34, ax) * 0.10; }
+            if (line == 5u) { top = 0.74; side = 0.80; }
+            let over = max(p.y - top, min(ax - side - max(0.10 - p.y, 0.0) * 0.35, p.y + 0.16)) + grow * select(0.6, 0.1, line == 1u);
+            if (over > 0.0) {
+                let thin = 0.10 + 0.82 * smoothstep(0.10 + 0.14 * f32((marks >> 10u) & 3u), 0.45 + 0.14 * f32((marks >> 10u) & 3u), p.y);
+                c = mix(skin, hair, floor(thin * 4.0 + 0.5) / 4.0);
+            }
+        }
+        // Freckles, a mole, and the lines of the years.
+        if ((marks & 16u) != 0u && ax < 0.68 && p.y < -0.12 && p.y > -0.42 && hash(floor(p.xy * 21.0)) > 0.80) { c = skin * vec3<f32>(0.80, 0.62, 0.52); }
+        if ((marks & 64u) != 0u && length(vec2<f32>(p.x + 0.34, p.y + 0.44)) < 0.026) { c = skin * vec3<f32>(0.42, 0.30, 0.28); }
+        let years = f32((marks >> 2u) & 3u);
+        if (years > 0.0) {
+            var worn = 0.0;
+            if (abs(p.y + 0.255 + (ax - at) * (ax - at) * 1.4 - 0.02) < 0.012 && abs(ax - at) < 0.13) { worn = 0.55; }
+            if (years > 1.0 && abs(ax - 0.17 - (-0.32 - p.y) * 0.42) < 0.013 && p.y < -0.34 && p.y > -0.56) { worn = 0.75; }
+            if (years > 2.0 && ax < 0.36 - abs(p.y - 0.42) && (abs(p.y - 0.36) < 0.010 || abs(p.y - 0.46) < 0.010)) { worn = 0.55; }
+            c = mix(c, c * vec3<f32>(0.74, 0.58, 0.60), worn);
         }
     } else if (f == 1 || f == 3) {
         // Stubble or a short beard.
@@ -538,16 +580,26 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     if (A.sway.w > 0.5) {
         if (abs(ey) < 0.030 && abs(ex) < 0.18) { c = ink; }
     } else {
-        if (abs(ex) < 0.175 && abs(ey) < 0.115 - abs(ex) * 0.22 && ey > -0.115 + glad * (0.075 - ex * ex * 1.6)) {
+        // The upper lid and the lower one, for each cut of eyes.
+        let lids = marks & 3u;
+        var up = 0.115 - abs(ex) * 0.20;
+        var low = -0.115 + abs(ex) * 0.22;
+        if (lids == 1u) { up = 0.108 - max(ex, 0.0) * 0.30 - max(-ex, 0.0) * 0.52; low = -0.100 + abs(ex) * abs(ex) * 2.4; }
+        if (lids == 2u) { up = 0.082 - max(ex, 0.0) * 0.26; }
+        if (lids == 3u) { up = 0.132 - ex * ex * 2.6; low = -0.125 + ex * ex * 2.4; }
+        if (own && ey > up && ey < up + select(0.075, 0.105, lids == 2u) && abs(ex) < 0.19) { c = c * vec3<f32>(0.88, 0.76, 0.76); }
+        if (abs(ex) < 0.175 && ey < up && ey > low && ey > -0.115 + glad * (0.075 - ex * ex * 1.6)) {
             c = vec3<f32>(0.98, 0.96, 0.92);
             if (abs(ex + 0.02) < 0.085) { c = iris; }
             if (own && length(vec2<f32>(ex + 0.02, ey + 0.005)) < 0.042) { c = ink; }
             if (length(vec2<f32>(ex + 0.045, ey - 0.045)) < 0.034) { c = vec3<f32>(1.0); }
         }
-        if (abs(ey - 0.115 + abs(ex) * 0.20) < 0.032 && abs(ex) < 0.20) { c = ink; }
+        if (abs(ey - up) < select(0.032, 0.026, lids == 3u) && abs(ex) < 0.20) { c = ink; }
     }
     let brow = 0.17 + ex * (select(0.17, 0.04, own) + slant * 2.0) + glad * 0.05;
-    if (abs(p.y - brow) < (select(0.040, 0.034, own) - ex * 0.05) * thick && ax > at - 0.23 && ax < at + 0.26) { c = browInk; }
+    if (abs(p.y - brow) < (select(0.040, 0.034, own) - ex * 0.05) * thick && ax > at - 0.23 && ax < at + 0.26) {
+        if ((marks & 32u) == 0u || p.x < 0.0 || abs(ax - at - 0.12 - (p.y - brow) * 0.4) > 0.020) { c = browInk; }
+    }
     return c;
 }
 
@@ -634,7 +686,8 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     if (slot == 14 || slot == 15) {
         // Shaved: from skin to hair in soft steps, longer behind the ears.
         let grain = (hash(floor(vec2<f32>(atan2(p.x, p.z) * 60.0, p.y * 420.0))) - 0.5) * 0.10;
-        let low = select(1.500, 1.492, slot == 15) - smoothstep(0.02, -0.10, p.z) * 0.030;
+        var low = select(1.500, 1.492, slot == 15) - smoothstep(0.02, -0.10, p.z) * 0.030;
+        if (i32(A.info.w + 0.005) == 4) { low += (f32((u32(A.pal[13].w + 0.5) >> 10u) & 3u) - 1.0) * 0.030; }
         let k = clamp((p.y - low) / 0.115 + grain, 0.0, 1.0);
         c = mix(A.pal[0].rgb, A.pal[6].rgb, floor(k * 4.0 + 0.5) / 4.0 * 0.92);
         if (slot == 15) {

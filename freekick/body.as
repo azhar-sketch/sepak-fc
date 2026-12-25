@@ -293,6 +293,12 @@ function leg(m: Mesh, s: f32, side: i32, socks: Socks): void {
     m.loft(rings, 14, true, true);
 }
 
+// 1 at `at`, down to nothing `wide` away.
+function bump(v: f32, at: f32, wide: f32): f32 {
+    let t = clampf(1 - Mathf.abs(v - at) / wide, 0, 1);
+    return t * t * (3 - 2 * t);
+}
+
 function head(m: Mesh, hair: Hair, shape: Shape): void {
     let skin = pack(Bone.head, Bone.head, 255, 0);
     let face = pack(sSkin, 0, 0, 0);
@@ -304,8 +310,10 @@ function head(m: Mesh, hair: Hair, shape: Shape): void {
     ], 14, false, false);
     // A round skull that narrows to the chin, with a corner at the jaw.
     let rings: Array<Ring> = [];
-    for (let i = 0; i <= 16; i++) {
-        let y = Mathf.cos(<f32>i / 16 * Mathf.PI);
+    let first = m.vertexCount;
+    let start = m.index.length;
+    for (let i = 0; i <= 20; i++) {
+        let y = Mathf.cos(<f32>i / 20 * Mathf.PI);
         let r: f32;
         if (y >= 0) {
             r = Mathf.sqrt(Mathf.max(1 - y * y, 0.0004));
@@ -315,13 +323,44 @@ function head(m: Mesh, hair: Hair, shape: Shape): void {
         let front: f32 = y < 0 ? y * y * 0.030 : 0;
         // Below the eyes the jaw is his own.
         let low = clampf(-y * 1.6, 0, 1);
-        let tall = y < 0 ? 0.155 * (1 + shape.chin) : 0.155;
-        rings.push(ring(0, 1.565 + y * tall, front, 0.122 * r * (1 + shape.jaw * low), 0.132 * r * (1 + shape.jaw * 0.3 * low), skin, face));
+        let tall = y < 0 ? 0.155 * (1 + shape.chin) : 0.155 * (1 + shape.crown);
+        let wide = 1 + shape.jaw * low + shape.cheek * bump(y, -0.18, 0.24) + shape.temple * clampf(y * 1.5, 0, 1) + shape.square * bump(y, -0.80, 0.24);
+        rings.push(ring(0, 1.565 + y * tall, front, 0.122 * r * wide, 0.132 * r * (1 + shape.jaw * 0.3 * low), skin, face));
     }
-    m.loft(rings, 22, true, true);
-    m.egg(Vector.xyz(0, 1.528, 0.131), 0.013 * shape.nose, 0.024, 0.018, 7, 6, skin, plain);
-    m.egg(Vector.xyz(0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
-    m.egg(Vector.xyz(-0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
+    m.loft(rings, 26, true, true);
+    // What stands out of it: brow, cheekbones, lips, chin and the beard.
+    for (let i = first; i < m.vertexCount; i++) {
+        let p = m.position(i);
+        let x = Mathf.abs(p.x) / 0.122;
+        let y = (p.y - 1.565) / 0.155;
+        let z = p.z / 0.132;
+        if (z < 0) {
+            continue;
+        }
+        let f = clampf(z * 1.6, 0, 1);
+        let out = shape.brow * 0.007 * bump(y, 0.15, 0.13) * bump(x, 0.30, 0.42) * f
+            - shape.brow * 0.004 * bump(y, -0.06, 0.12) * bump(x, 0.42, 0.22) * f
+            + shape.bone * 0.007 * bump(y, -0.27, 0.13) * bump(x, 0.60, 0.22)
+            - shape.bone * 0.006 * bump(y, -0.56, 0.16) * bump(x, 0.55, 0.20)
+            + shape.lips * 0.007 * bump(y, -0.60, 0.11) * bump(x, 0, 0.24) * f
+            + shape.point * 0.009 * bump(y, -0.90, 0.14) * bump(x, 0, 0.30) * f;
+        let hairy = clampf((-0.40 + x * x * x * 0.52 - y) * 6, 0, 1) * (1 - 0.75 * bump(y, -0.60, 0.09) * bump(x, 0, 0.20));
+        out += shape.beard * 0.012 * hairy;
+        let down = shape.beard > 0.6 ? (shape.beard - 0.6) * 0.045 * bump(x, 0, 0.55) * clampf((-0.62 - y) * 3, 0, 1) : 0;
+        let away = Vector.xyz(p.x, (p.y - 1.565) * 0.6, p.z).normalized();
+        m.move(i, p + away * out - Vector.xyz(0, down, 0));
+    }
+    m.again(first, start);
+    // The nose: bridge, tip and wings.
+    let w = shape.nose;
+    let far = 0.0045 * shape.beak;
+    m.egg(Vector.xyz(0, 1.549, 0.1275 + far * 0.6), 0.0075 + 0.0015 * w, 0.028, 0.012 + far * 0.5, 7, 6, skin, plain);
+    m.egg(Vector.xyz(0, 1.526 - 0.003 * shape.beak, 0.134 + far), 0.0105 * (0.5 + 0.5 * w), 0.0115, 0.013, 8, 6, skin, plain);
+    m.egg(Vector.xyz(0.0085 * w, 1.522, 0.128), 0.0068 * w, 0.0085, 0.0095, 6, 5, skin, plain);
+    m.egg(Vector.xyz(-0.0085 * w, 1.522, 0.128), 0.0068 * w, 0.0085, 0.0095, 6, 5, skin, plain);
+    let ear = shape.ears;
+    m.egg(Vector.xyz(0.119 + 0.003 * ear, 1.545, -0.006), 0.009 + 0.004 * ear, 0.031 * (0.6 + 0.4 * ear), 0.022, 7, 6, skin, plain);
+    m.egg(Vector.xyz(-0.119 - 0.003 * ear, 1.545, -0.006), 0.009 + 0.004 * ear, 0.031 * (0.6 + 0.4 * ear), 0.022, 7, 6, skin, plain);
 
     buildHair(m, hair, skin, shape.volume);
 }

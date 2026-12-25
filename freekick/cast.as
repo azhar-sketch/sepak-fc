@@ -172,6 +172,8 @@ export class Cast {
     private stance: Pose = new Pose();
     look: Look = new Look();  // what the kicker wears, on top of his kit
     private own: Look = new Look();
+    private homes: Array<Actor> = [];              // the looks of the six while others stand in
+    private homeMeshes: Array<MeshBuffers?> = [];
     star: i32 = 6;            // which of the club's eleven he is
     kit: i32 = 0;             // of kKits
     hair: Hair = kCuts[0];
@@ -294,6 +296,35 @@ export class Cast {
             gfx.meshes[i + 1] = new MeshBuffers(m);
         }
         this.cut(gfx, kCuts[0]);
+    }
+
+    // Men of a match take the places of the six, by their slots; home() ends it.
+    guests(gfx: Gfx, slots: Array<i32>, men: Array<Actor>): void {
+        if (this.homes.length == 0) {
+            for (let i = 0; i < 6; i++) {
+                let a = new Actor(1 + i);
+                a.like(this.slotted(1 + i));
+                this.homes.push(a);
+                this.homeMeshes.push(gfx.meshes[1 + i]);
+            }
+        }
+        for (let i = 0; i < slots.length; i++) {
+            this.slotted(slots[i]).like(men[i]);
+            gfx.meshes[slots[i]] = gfx.crew[men[i].slot];
+        }
+    }
+
+    home(gfx: Gfx): void {
+        for (let i = 0; i < this.homes.length; i++) {
+            this.slotted(1 + i).like(this.homes[i]);
+            gfx.meshes[1 + i] = this.homeMeshes[i];
+        }
+        this.homes = [];
+        this.homeMeshes = [];
+    }
+
+    private slotted(slot: i32): Actor {
+        return slot == this.me.slot ? this.me : slot == this.keeper.slot ? this.keeper : this.wall[slot - 2];
     }
 
     // Who wears it: one of the club's players, or your own man.

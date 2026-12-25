@@ -20,7 +20,8 @@ import { Hair, kHairNames } from "./hair";
 import { Hud, kCoral, kTeal } from "./hud";
 import { Sleeve, Socks, Wrap } from "./kit";
 import { Rack } from "./locker";
-import { Stage } from "./match";
+import { Chance, Ending, Stage } from "./match";
+import { Actor } from "./actor";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
@@ -38,6 +39,7 @@ const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
 const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3", "Full match"];
 const kMatch: i32 = 5;
+const kHeld: f32 = 1.0;   // seconds the match stands still before it goes to a scene
 const kBurst: f32 = 0.32; // seconds the burst of a strike lasts
 
 export class Main extends Layout {
@@ -63,6 +65,10 @@ export class Main extends Layout {
     sound: Sound? = null;
     onSound: bool = false;
     next: bool = false; // the wipe hides the turn to your own goal
+    visit: Chance = Chance.none; // the match has gone to one of the other scenes
+    held: f32 = 0;      // seconds since it stood still for that
+    hero: i32 = 0;      // your man in the match who is in it
+    foes: Array<i32> = [];
     waves: i32 = 0;    // duels finished, to know when to stop helping
     finger: Vector = Vector.xy(0, 0);
 
@@ -156,7 +162,47 @@ export class Main extends Layout {
         }
     }
 
-    reset(): void {
+    // The match has found a moment: its men come over to the painted pitch.
+    arrive(hud: Hud): void {
+        let g = this.game;
+        let m = g.match;
+        this.scene = <i32>this.visit - 1;
+        let free = this.visit == Chance.freeKick;
+        this.hero = free && !m.men[g.view.mine].out ? g.view.mine : m.hero;
+        this.foes = m.foes;
+        let slots: Array<i32> = [this.cast.me.slot, this.cast.keeper.slot];
+        let men: Array<Actor> = [g.view.actors[this.hero], g.view.actors[this.scene > 2 ? 0 : 11]];
+        for (let i = 0; i < this.foes.length; i++) {
+            slots.push(this.cast.wall[i].slot);
+            men.push(g.view.actors[this.foes[i]]);
+        }
+        this.cast.guests(this.gfx!, slots, men);
+        this.reset();
+        hud.tags = false;
+        hud.hint = true;
+        hud.ten.set((<i32>this.cast.me.number).toString());
+    }
+
+    // What came of it goes into the score, and the play goes on from there.
+    settle(result: string): void {
+        let foe = this.foes.length > 0 ? this.foes[<i32>Mathf.min(<f32>this.duel.n, <f32>this.foes.length - 1)] : 11;
+        let they = this.scene > 2;
+        let end = result == "GOAL" || result == "CONCEDED" ? Ending.goal : result == "TAKEN" || result == "WON IT" ? Ending.lost
+            : result == "MISSED" && this.past ? Ending.wide : Ending.saved;
+        this.game.match.settle(end, end == Ending.lost ? (they ? this.hero : foe) : they ? foe : this.hero);
+    }
+
+    // Back in the match, under the paper.
+    leave(hud: Hud): void {
+        this.cast.home(this.gfx!);
+        this.scene = kMatch;
+        this.reset(true);
+        this.visit = Chance.none;
+        hud.duel.guest = false;
+        this.name(hud);
+    }
+
+    reset(back: bool = false): void {
         let cast = this.cast;
         this.game.view.release();
         this.ball.place(kSpotX, this.spotZ);
@@ -168,7 +214,11 @@ export class Main extends Layout {
         this.phase = Phase.aim;
         if (this.scene == kMatch) {
             this.phase = Phase.match;
-            this.game.enter(this.gfx!, this.hud!.kit);
+            if (back) {
+                this.game.back();
+            } else {
+                this.game.enter(this.gfx!, this.hud!.kit);
+            }
         } else if (this.scene > 0) {
             this.duel.start(this.scene <= 2, cast.men);
             this.phase = Phase.duel;
@@ -193,12 +243,13 @@ export class Main extends Layout {
             hud.result = "";
             hud.move = "";
             hud.aiming = false;
-            hud.tags = true;
+            hud.tags = !back;
             hud.choosing = this.scene == 0;
             hud.locker.open = 0;
             hud.duel.over = -1;
+            hud.duel.guest = this.visit != Chance.none;
             hud.duel.tip = this.waves == 0;
-            hud.hint = this.scene > 0 || this.kicks == 0;
+            hud.hint = !back && (this.scene > 0 || this.kicks == 0);
             hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene == kMatch ? this.game.fresh ? "Tap to kick off" : "Tap to play on" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
         }
     }
@@ -225,7 +276,7 @@ export class Main extends Layout {
             return;
         }
         if (this.phase == Phase.match && this.game.playing) {
-            if (this.dragging) {
+            if (this.dragging || this.visit != Chance.none) {
                 return;
             }
             let g = this.game;
@@ -247,6 +298,11 @@ export class Main extends Layout {
         if (this.phase == Phase.done && this.age > 0.25) {
             if (this.cine.mix > 0.02) {
                 hud.wipe = 1;
+            }
+            if (this.visit != Chance.none) {
+                hud.wipe = 1;
+                this.leave(hud);
+                return;
             }
             this.reset();
         }
@@ -689,7 +745,14 @@ export class Main extends Layout {
             this.trailFade = Mathf.max(0, this.trailFade - dt * 0.9);
             this.enjoy(dt, hud);
             if (this.cast.mood == Mood.goal ? this.cast.partyAge > this.cast.party.long && hud.wipe <= 1 : this.age > 2.4) {
-                this.reset();
+                if (this.visit == Chance.none) {
+                    this.reset();
+                } else if (hud.wipe > 0 && hud.wipe <= 1) {
+                    this.leave(hud);
+                    return true;
+                } else if (hud.wipe <= 0) {
+                    hud.wipe = 2;
+                }
             }
         }
         let k = this.cast.kicker;
@@ -708,6 +771,23 @@ export class Main extends Layout {
     play(real: f32, hud: Hud): void {
         let g = this.game;
         let dt = g.advance(real, hud, this.fx, this.net, this.ghosts);
+        if (g.match.chance != Chance.none) {
+            if (this.visit == Chance.none) {
+                this.visit = g.match.chance;
+                this.held = 0;
+                this.flash = 0.25;
+                this.dragging = false;
+                g.pilot.cancel();
+            }
+            let before = this.held;
+            this.held += real;
+            if (before < kHeld && this.held >= kHeld) {
+                hud.wipe = 2;
+            } else if (this.held > kHeld && hud.wipe <= 1) {
+                this.arrive(hud);
+                return;
+            }
+        }
         this.clock += g.playing ? dt : real;
         this.age += dt;
         this.burst += real;
@@ -868,6 +948,13 @@ export class Main extends Layout {
     }
 
     end(result: string, detail: string, color: u32): void {
+        if (this.visit != Chance.none) {
+            this.settle(result);
+            let by = this.game.view.nameOf(result == "GOAL" ? this.hero : this.game.match.scorer);
+            if ((result == "GOAL" || result == "CONCEDED") && by.length > 0) {
+                detail = by + " " + (<i32>this.game.match.minute).toString() + "'";
+            }
+        }
         this.phase = Phase.done;
         this.waves++;
         this.cast.feel(result == "GOAL" || result == "WON IT" ? Mood.goal : result == "SAVED" ? Mood.saved
@@ -928,6 +1015,9 @@ export class Main extends Layout {
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
         renderer.restore();
+        if (this.visit != Chance.none && this.cine.mix < 0.02 && (this.scene == 0 || this.duel.act != Act.read)) {
+            hud.match.strip(renderer, hud, this.game);
+        }
         hud.draw(renderer);
         if (this.scene > 0 && hud.wipe <= 0 && this.phase != Phase.done && this.phase != Phase.dress) {
             hud.duel.draw(renderer, hud, this.duel, this.eye.project(this.duel.ball));

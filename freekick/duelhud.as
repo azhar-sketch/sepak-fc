@@ -18,6 +18,7 @@ const kRim: StaticArray<Color> = [0xFF46B85C, 0xFFE88A2E, 0xFFE88A2E, 0xFF8A5AD0
 
 export class DuelHud {
     over: i32 = -1;        // the slice under the finger
+    guest: bool = false; // in a match the score stands where the dots would be
     tip: bool = true;      // show the right answer, the first time
     private fill: Paint = new Paint();
     private line: Paint = new Paint();
@@ -85,7 +86,7 @@ export class DuelHud {
 
     // `ball` is where the ball is on the screen.
     draw(r: Renderer, h: Hud, d: Duel, ball: Vector): void {
-        if (d.act != Act.wait && d.men > 1) {
+        if (d.men > 1 && (this.guest ? d.act == Act.read : d.act != Act.wait)) {
             this.drawMen(r, h, d);
         }
         if (this.shown > 0.02) {
@@ -298,7 +299,7 @@ export class DuelHud {
         let k = h.k;
         let w = 210 * k;
         let x = h.width * 0.5 - w * 0.5;
-        let y = 66 * k;
+        let y = 66 * k + (this.guest ? 34 * k : <f32>0);
         let left = clampf(d.left / d.window, 0, 1);
         this.path.reset();
         rect(this.path, x - 4, y - 4, w + 8, 18 * k + 8);

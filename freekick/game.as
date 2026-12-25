@@ -10,7 +10,7 @@ import { Ghosts } from "./ghost";
 import { Gfx, MeshBuffers } from "./gfx";
 import { Hud, kCoral, kTeal } from "./hud";
 import { Look, Sleeve, Socks, Wrap, kKits } from "./kit";
-import { Card, Deed, Match, Stage, What, kLong, turnRound, up } from "./match";
+import { Card, Chance, Deed, Match, Stage, What, kLong, turnRound, up } from "./match";
 import { rival } from "./matchview";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
@@ -131,6 +131,7 @@ export class Game {
     private anew(): void {
         this.games++;
         this.match = new Match(this.games * 77 + <u32>(Math.random() * 100000));
+        this.match.scenes = true;
         this.view.match = this.match;
         this.pilot.match = this.match;
         this.pilot.clear();
@@ -162,6 +163,20 @@ export class Game {
         this.pilot.since = 0;
     }
 
+    // From a scene of its own, straight on with the play.
+    back(): void {
+        this.paused = false;
+        this.next = false;
+        this.papered = false;
+        this.tracing = false;
+        this.shooter = -1;
+        this.pilot.clear();
+        this.pilot.since = 0;
+        this.view.release();
+        this.view.cut();
+        this.view.advance(0);
+    }
+
     pause(): void {
         this.paused = true;
         this.pilot.cancel();
@@ -185,6 +200,10 @@ export class Game {
         let m = this.match;
         if (this.paused || m.stage == Stage.ready || m.stage == Stage.over) {
             this.view.idle(real);
+            return 0;
+        }
+        if (m.chance != Chance.none) {
+            this.hear(hud, fx); // everything holds its breath
             return 0;
         }
         this.pilot.advance(real, this.view.camera);
@@ -303,6 +322,15 @@ export class Game {
             case What.red: if (side == 0) { s.boo(); } else { s.cheer(); s.clap(); } break;
             case What.goal: s.goal(m.scored == 0); s.whistle(1, 0.75); this.shooter = -1; break;
             case What.start: s.whistle(1); break;
+            case What.chance:
+                if (m.chance == Chance.freeKick) {
+                    s.whistle(1);
+                    s.clap();
+                } else {
+                    s.play("rumput", 0.6);
+                    if (m.chance < Chance.defendOne) { s.cheer(); } else { s.groan(); }
+                }
+                break;
             case What.whistle: s.whistle(m.stage == Stage.half ? 2 : m.stage == Stage.over ? 3 : 1); if (m.stage == Stage.over) { s.cheer(); } break;
             default: break;
         }
@@ -330,6 +358,7 @@ export class Game {
                 case What.foul: fx.turf(e.at, along, 14); break;
                 case What.post: fx.knock(e.at); m.announce("Off the post"); break;
                 case What.save: fx.knock(e.at); this.tracing = false; this.call("Saved by ", e.man); break;
+                case What.chance: this.title(hud); break;
                 case What.offside: this.call("Offside: ", e.man); break;
                 case What.yellow: this.call("Yellow: ", e.man); break;
                 case What.red: this.call(m.card == Card.second ? "Second yellow: " : "Red: ", e.man); break;
@@ -353,6 +382,20 @@ export class Game {
             }
         }
         m.events = [];
+    }
+
+    // Over the picture that stands still, before it goes to a scene of its own.
+    private title(hud: Hud): void {
+        let m = this.match;
+        let v = this.view;
+        let free = m.chance == Chance.freeKick;
+        let me = v.nameOf(free && !m.men[v.mine].out ? v.mine : m.hero);
+        let him = v.nameOf(m.foes.length > 0 ? m.foes[0] : 11);
+        let many = m.chance == Chance.attackThree || m.chance == Chance.defendThree;
+        let against = m.chance >= Chance.defendOne;
+        let detail = free ? (me.length > 0 ? me + " takes it" : "Your kick") : many ? (against ? "Three come at " + (me.length > 0 ? me : "you") : (me.length > 0 ? me + " against three" : "Three to beat"))
+            : me.length > 0 && him.length > 0 ? me + " v " + him : against ? "Stop him" : "Go past him";
+        hud.show(free ? "FREE KICK" : many ? "1 V 3" : "1 V 1", detail, against ? kCoral : kTeal);
     }
 
     // What the referee says, with the name of the man if he has one.

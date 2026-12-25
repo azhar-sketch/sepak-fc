@@ -62,6 +62,23 @@ export class Mesh {
         this.verts[<i32>i * 8 + 6] = skin;
     }
 
+    move(i: u32, p: Vector): void {
+        let k = <i32>i * 8;
+        this.verts[k] = reinterpret<u32>(p.x);
+        this.verts[k + 1] = reinterpret<u32>(p.y);
+        this.verts[k + 2] = reinterpret<u32>(p.z);
+    }
+
+    // The normals anew, after vertices since the marks were moved.
+    again(firstVertex: u32, firstIndex: i32): void {
+        for (let i = firstVertex; i < this.vertexCount; i++) {
+            for (let k = 3; k < 6; k++) {
+                this.verts[<i32>i * 8 + k] = 0;
+            }
+        }
+        this.smooth(firstVertex, firstIndex);
+    }
+
     private addNormal(i: u32, n: Vector): void {
         let k = <i32>i * 8 + 3;
         this.verts[k] = reinterpret<u32>(reinterpret<f32>(this.verts[k]) + n.x);
