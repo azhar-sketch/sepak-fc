@@ -24,6 +24,7 @@ import { Sleeve, Socks, Wrap, kKits } from "./kit";
 import { Rack } from "./locker";
 import { playerOf } from "./roster";
 import { Chance, Ending, Stage } from "./match";
+import { Kind, Step } from "./piece";
 import { Actor } from "./actor";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
@@ -40,7 +41,7 @@ const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
 const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
-const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3", "Full match"];
+const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3", "Full match", "Penalty", "Corner", "Shoot-out"];
 const kMatch: i32 = 5;
 const kHeld: f32 = 1.0;   // seconds the match stands still before it goes to a scene
 const kBurst: f32 = 0.32; // seconds the burst of a strike lasts
@@ -79,6 +80,7 @@ export class Main extends Layout {
     foes: Array<i32> = [];
     waves: i32 = 0;    // duels finished, to know when to stop helping
     finger: Vector = Vector.xy(0, 0);
+    last: Vector = Vector.xy(0, 0); // and where it was before, on a corner
 
     phase: Phase = Phase.aim;
     clock: f32 = 0;
@@ -219,12 +221,15 @@ export class Main extends Layout {
         this.game.view.release();
         this.ball.place(kSpotX, this.spotZ);
         cast.open = this.scene > 0;
-        cast.men = this.scene == 0 || this.scene == kMatch ? 4 : this.scene % 2 == 1 ? 1 : 3;
+        cast.men = this.scene == 0 || this.scene >= kMatch ? 4 : this.scene % 2 == 1 ? 1 : 3;
         cast.spot = Vector.xyz(kSpotX, 0, this.spotZ);
         cast.reset(false);
         this.next = false;
         this.phase = Phase.aim;
-        if (this.scene == kMatch) {
+        if (this.scene > kMatch) {
+            this.phase = Phase.match;
+            this.game.practise(this.gfx!, this.hud!.kit, this.scene - kMatch);
+        } else if (this.scene == kMatch) {
             this.phase = Phase.match;
             if (back) {
                 this.game.back();
@@ -235,7 +240,7 @@ export class Main extends Layout {
             this.duel.start(this.scene <= 2, cast.men);
             this.phase = Phase.duel;
         }
-        this.gfx!.match = this.scene == kMatch;
+        this.gfx!.match = this.scene >= kMatch;
         this.setUp();
         this.ghosts.clear(cast.me);
         this.burst = 9;
@@ -262,8 +267,8 @@ export class Main extends Layout {
             hud.duel.over = -1;
             hud.duel.guest = this.visit != Chance.none;
             hud.duel.tip = this.waves == 0;
-            hud.hint = !back && !hud.before && (this.scene > 0 || this.kicks == 0);
-            hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene == kMatch ? this.game.fresh ? "Tap to kick off" : "Tap to play on" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
+            hud.hint = !back && !hud.before && this.scene != 7 && (this.scene > 0 || this.kicks == 0);
+            hud.hintText = this.scene == 0 || this.scene > kMatch ? "Pull back anywhere, let go to shoot" : this.scene == kMatch ? this.game.fresh ? "Tap to kick off" : "Tap to play on" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
         }
     }
 
@@ -367,7 +372,7 @@ export class Main extends Layout {
 
     // The camera that is on now, but for a celebration.
     get eye(): Camera {
-        return this.scene == 0 || this.scene == kMatch ? this.camera : this.duel.camera;
+        return this.game.piece.on ? this.game.piece.camera : this.scene == 0 || this.scene >= kMatch ? this.camera : this.duel.camera;
     }
 
     // ---- Input: touch and mouse arrive the same way ----
@@ -399,6 +404,10 @@ export class Main extends Layout {
         }
         if (this.phase == Phase.match && this.game.playing) {
             if (this.dragging || this.visit != Chance.none) {
+                return;
+            }
+            if (this.game.piece.on && this.game.match.stage != Stage.goal) {
+                this.pieceDown(hud, event);
                 return;
             }
             let g = this.game;
@@ -481,7 +490,9 @@ export class Main extends Layout {
             return;
         }
         if (this.phase == Phase.match) {
-            if (this.game.playing) {
+            if (this.game.piece.on) {
+                this.pieceMove(event.position, event.position.x - moved);
+            } else if (this.game.playing) {
                 this.game.pilot.move(event.position);
             }
             return;
@@ -515,7 +526,11 @@ export class Main extends Layout {
             return;
         }
         if (this.phase == Phase.match) {
-            if (this.game.playing) {
+            if (this.game.piece.on) {
+                if (this.pieceUp(hud, event.position)) {
+                    return;
+                }
+            } else if (this.game.playing) {
                 if (this.game.pilot.down) {
                     this.game.pilot.lift(event.position, this.game.view.camera);
                 }
@@ -558,7 +573,7 @@ export class Main extends Layout {
                     sound.tick();
                     this.choice(hud, this.tapped);
                 }
-            } else if (this.phase == Phase.match && this.tag == 0) {
+            } else if (this.phase == Phase.match && this.tag == 0 && !this.game.piece.on) {
                 hud.hint = false;
                 hud.tags = false;
                 this.game.start(this.gfx!, hud.kit);
@@ -574,6 +589,9 @@ export class Main extends Layout {
                 this.other(hud, this.tag);
                 if (this.phase == Phase.match) {
                     this.game.wear(this.gfx!, hud.kit);
+                    if (this.game.piece.on) {
+                        this.reset();
+                    }
                 }
             } else if (this.tag == 3 || this.tag == -3) {
                 // One more than there are: the surprise comes before the first.
@@ -602,6 +620,99 @@ export class Main extends Layout {
             hud.duel.over = -1;
             this.game.pilot.cancel();
         }
+    }
+
+    // ---- The finger on a set piece ----
+
+    pieceDown(hud: Hud, event: PointerEvent): void {
+        let g = this.game;
+        let q = g.piece;
+        let at = event.position;
+        if (q.step == Step.over) {
+            g.skip(hud);
+            return;
+        }
+        if (q.kind == Kind.save && q.step > Step.aim) {
+            q.dive(at);
+            return;
+        }
+        this.dragging = true;
+        this.pointer = event.id;
+        this.grab = at;
+        this.finger = at;
+        this.last = at;
+        let aim = q.step == Step.aim;
+        this.slice = hud.choosing && aim ? hud.wheelAt(at) : -1;
+        this.onFoot = hud.choosing && aim && hud.footAt(at);
+        this.tag = hud.tags && aim ? hud.tagAt(at) : 0;
+        this.door = hud.tags && aim && q.kind == Kind.penalty && hud.locker.doorAt(hud, at);
+        this.onSound = hud.tags && aim && hud.soundAt(at);
+        this.tapped = Tap.none;
+        if (q.kind == Kind.corner && aim) {
+            let i = hud.piece.at(hud, at);
+            if (i >= 0) {
+                q.cross = i;
+                this.sound!.tick();
+                this.dragging = false;
+            }
+        } else if (q.step == Step.fly) {
+            q.head(at, false);
+        }
+    }
+
+    pieceMove(at: Vector, wasX: f32): void {
+        let q = this.game.piece;
+        if (q.kind == Kind.penalty && q.step == Step.aim) {
+            this.pull(at);
+        } else if (q.kind == Kind.corner && q.step == Step.aim) {
+            // The ring goes with the finger, from where it was.
+            q.drag(Vector.xy(wasX, this.last.y), at);
+        } else if (q.step == Step.fly) {
+            q.head(at, false);
+        }
+        this.last = at;
+    }
+
+    // False when it was a press on a control.
+    pieceUp(hud: Hud, at: Vector): bool {
+        let q = this.game.piece;
+        let far = (at - this.grab).length() > 14 * hud.k;
+        if (q.step == Step.fly) {
+            q.head(at, true);
+            return true;
+        }
+        if (q.step != Step.aim) {
+            hud.aiming = false;
+            return true;
+        }
+        if (q.kind == Kind.penalty) {
+            this.pull(at);
+            if (hud.aiming) {
+                hud.aiming = false;
+                this.ready(hud);
+                q.shoot(this.aimX, this.aimZ, this.power, hud.shot, hud.rightFoot);
+                this.sound!.whistle(1);
+                return true;
+            }
+            return false;
+        }
+        if (q.kind == Kind.corner && far && this.tag == 0) {
+            this.ready(hud);
+            q.drive();
+            return true;
+        }
+        if (q.kind == Kind.save && this.tag == 0 && !this.onSound) {
+            this.ready(hud);
+            q.come();
+            this.sound!.whistle(1);
+            return true;
+        }
+        return false;
+    }
+
+    private ready(hud: Hud): void {
+        hud.hint = false;
+        hud.tags = false;
     }
 
     // The tags are back, and a tap goes on with the match.
@@ -946,6 +1057,13 @@ export class Main extends Layout {
             if (before < kHeld && this.held >= kHeld) {
                 hud.wipe = 2;
             } else if (this.held > kHeld && hud.wipe <= 1) {
+                if (this.visit >= Chance.penalty) {
+                    let kind = this.visit == Chance.penalty ? Kind.penalty : this.visit == Chance.corner ? Kind.corner : Kind.save;
+                    this.visit = Chance.none;
+                    hud.result = "";
+                    g.stage(kind, g.view.mine);
+                    return;
+                }
                 this.arrive(hud);
                 return;
             }
@@ -969,6 +1087,14 @@ export class Main extends Layout {
         } else {
             this.trailFade = Mathf.max(0, this.trailFade - dt * 2.5);
         }
+        let q = g.piece;
+        let aims = q.on && q.step == Step.aim;
+        if (q.on) {
+            hud.choosing = q.kind == Kind.penalty;
+            hud.tags = g.drill > 0 && aims;
+        } else if (g.playing) {
+            hud.choosing = false;
+        }
         let party = g.view.filming;
         this.joyWant = g.match.stage == Stage.goal ? <f32>1 : g.playing && g.high > 52 ? <f32>0.35 : 0;
         this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 4);
@@ -989,8 +1115,9 @@ export class Main extends Layout {
         }
         this.fx.advance(dt);
         hud.cinema = g.view.cine.mix;
-        hud.advance(real, !g.playing);
+        hud.advance(real, !g.playing || (aims && (g.drill > 0 || q.kind == Kind.penalty)));
         hud.match.advance(real, g);
+        hud.piece.advance(real, g);
     }
 
     // Paper, torn grass, the name of the move and the wipe that ends it.
@@ -1013,7 +1140,7 @@ export class Main extends Layout {
             }
         }
         hud.move = cast.partyAge > 0.9 ? cast.party.name : "";
-        if (this.scene != kMatch && cast.partyAge > cast.party.long - 0.24 && hud.wipe <= 0) {
+        if (this.scene < kMatch && cast.partyAge > cast.party.long - 0.24 && hud.wipe <= 0) {
             hud.wipe = 2;
         }
     }
@@ -1161,7 +1288,7 @@ export class Main extends Layout {
         // At home on the painted field; every club has a ground of its own.
         gfx.ground = gfx.match || hud.kit > 0;
         if (gfx.ground) {
-            gfx.raise(this.phase == Phase.match ? this.game.view.kits[0] : hud.kit);
+            gfx.raise(this.phase == Phase.match ? this.game.ourKit : hud.kit);
         }
         if (gfx.match) {
             this.drawMatch(renderer, gfx, hud);
@@ -1261,6 +1388,7 @@ export class Main extends Layout {
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
         renderer.restore();
         hud.match.draw(renderer, hud, g);
+        hud.piece.draw(renderer, hud, g);
         hud.draw(renderer);
     }
 

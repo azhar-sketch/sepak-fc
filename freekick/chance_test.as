@@ -1,7 +1,7 @@
 // The moments of a match that are played in a scene of their own: when they
 // come, how often, and what is left of them in the match.
 import { Expect, Tests } from "rive/test";
-import { Chance, Ending, Man, Match, Restart, Stage, kLong, up } from "./match";
+import { theirs, Chance, Ending, Man, Match, Restart, Stage, kLong, up } from "./match";
 
 const kFrame: f32 = 1.0 / 60.0;
 
@@ -186,7 +186,7 @@ export class ChanceTests extends Tests {
                     let m = new Match(g);
                     m.scenes = true;
                     m.begin();
-                    let seen: StaticArray<i32> = [0, 0, 0, 0, 0, 0];
+                    let seen: StaticArray<i32> = [0, 0, 0, 0, 0, 0, 0, 0, 0];
                     let still: f32 = 0;
                     let long: f32 = 0;
                     for (let t: f32 = 0; t < 420 && m.stage != Stage.over; t += 1.0 / 30.0) {
@@ -196,7 +196,7 @@ export class ChanceTests extends Tests {
                             if (m.chance == Chance.freeKick && end == Ending.lost) {
                                 end = Ending.wide;
                             }
-                            let them = m.chance >= Chance.defendOne;
+                            let them = theirs(m.chance);
                             m.settle(end, end == Ending.lost ? (them ? m.hero : m.foes[0]) : them ? m.foes[0] : m.hero);
                         }
                         if ((m.stage == Stage.goal && m.age > 2) || m.stage == Stage.half) {
@@ -209,7 +209,7 @@ export class ChanceTests extends Tests {
                         long = Mathf.max(long, still);
                     }
                     console.log("GAME scenes " + g.toString() + ": free kicks " + seen[1].toString() + " attack " + seen[2].toString() + "/" + seen[3].toString()
-                        + " defend " + seen[4].toString() + "/" + seen[5].toString() + " score " + m.goals[0].toString() + "-" + m.goals[1].toString() + " still " + long.toString());
+                        + " defend " + seen[4].toString() + "/" + seen[5].toString() + " penalties " + seen[6].toString() + "/" + seen[8].toString() + " corners " + seen[7].toString() + " score " + m.goals[0].toString() + "-" + m.goals[1].toString() + " still " + long.toString());
                     expect.that(<i32>m.stage).is(<i32>Stage.over);
                     expect.that(long).lessThan(8);
                     expect.that(seen[2] + seen[3] + seen[4] + seen[5]).greaterThan(0);

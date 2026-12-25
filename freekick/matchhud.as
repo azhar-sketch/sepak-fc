@@ -74,13 +74,13 @@ export class MatchHud {
     draw(r: Renderer, h: Hud, g: Game): void {
         let m = g.match;
         let film = h.cinema > 0.02;
-        if (this.seen > 0.01 && !film) {
+        if (this.seen > 0.01 && !film && g.drill == 0 && !g.view.swapped) {
             r.save();
             r.transform(Mat2D.withTranslation(0, (this.seen - 1) * 120 * h.k));
             this.drawScore(r, h, g);
             r.restore();
         }
-        if (g.playing && !film && m.stage != Stage.half && m.stage != Stage.over) {
+        if (g.playing && !film && !g.piece.on && m.stage != Stage.half && m.stage != Stage.over) {
             if (m.stage == Stage.play || m.stage == Stage.dead) {
                 if (g.view.close < 0.1) {
                     this.drawMen(r, h, g);

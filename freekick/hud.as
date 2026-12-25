@@ -10,6 +10,7 @@ import { Vector } from "rive/vector";
 import { DuelHud } from "./duelhud";
 import { FilmHud } from "./filmhud";
 import { MatchHud } from "./matchhud";
+import { PieceHud } from "./piecehud";
 import { Look } from "./kit";
 import { Locker } from "./locker";
 import { Shot, clampf, shotBend } from "./physics";
@@ -106,6 +107,7 @@ export class Hud {
     choosing: bool = true; // wheel and foot are of use
     duel: DuelHud;
     match: MatchHud;
+    piece: PieceHud;
     locker: Locker;
     film: FilmHud;
     before: bool = false; // the screen before a match: of the tags only the scene
@@ -144,6 +146,7 @@ export class Hud {
         this.playTitle.set("Scene");
         this.duel = new DuelHud(font);
         this.match = new MatchHud(font, bold);
+        this.piece = new PieceHud(font, bold);
         this.locker = new Locker(font);
         this.film = new FilmHud(font, bold);
         this.moveName = new Label(font, 34);

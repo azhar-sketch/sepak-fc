@@ -92,7 +92,22 @@ function flat(): Pose { // the keeper in the air, his left side underneath
         .armL(2.9, 0.12, 0.05).armR(2.8, 0.05, 0.15).legL(0.30, 0.10, 0.85, -0.5).legR(-0.12, 0.28, 0.20, -0.5);
 }
 
+function leaping(): Flow { // up for a header, met at 0.34
+    return done(new Flow()
+        .key(0, new Pose().hips(0, 0.16, -0.05).chest(0.16).head(-0.30).armL(-0.55, 0.40, 0.7).armR(-0.55, 0.40, 0.7).legL(0.42, 0.10, 0.80).legR(0.30, 0.10, 0.72))
+        .key(0.12, new Pose().hips(0, 0.00).chest(-0.10).head(-0.34).armL(0.75, 0.70, 0.9).armR(0.75, 0.70, 0.9).legL(0.05, 0.08, 0.25, -0.5).legR(0.40, 0.10, 0.85, -0.4))
+        .key(0.27, new Pose().hips(0, -0.18).chest(-0.40).head(-0.30).armL(0.45, 1.05, 1.0).armR(0.45, 1.05, 1.0).legL(-0.25, 0.10, 0.85, -0.5).legR(-0.35, 0.12, 1.05, -0.5))
+        .key(0.36, new Pose().hips(0, 0.22).chest(0.40).head(0.34).armL(-0.55, 0.85, 1.0).armR(-0.55, 0.85, 1.0).legL(0.30, 0.10, 0.50, -0.5).legR(0.16, 0.12, 0.60, -0.5))
+        .key(0.52, new Pose().hips(0, 0.20).chest(0.28).head(0.05).armL(-0.10, 0.75, 0.7).armR(-0.10, 0.75, 0.7).legL(0.25, 0.10, 0.40, -0.2).legR(0.18, 0.12, 0.45, -0.2))
+        .key(0.70, low(0.20).armL(0.10, 0.50, 0.7).armR(0.10, 0.50, 0.7).legL(0.52, 0.12, 0.95).legR(0.46, 0.12, 0.88))
+        .key(1.0, low(0.10).armL(0.05, 0.30, 0.6).armR(0.05, 0.30, 0.6).legL(0.16, 0.10, 0.30).legR(0.10, 0.10, 0.26)));
+}
+
 export class MatchView {
+    swapped: bool = false;     // the sides have changed places: yours is side 1
+    fixed: Camera? = null;     // a set piece has a camera of its own
+    stareX: f32 = 0;           // and looks there
+    stareZ: f32 = 0;
     match: Match;
     cast: Cast;
     actors: Array<Actor> = [];
@@ -113,6 +128,7 @@ export class MatchView {
     private pass: Array<Flow>;
     private shot: Array<Flow>;
     private nod: Flow = heading();
+    private leap: Flow = leaping();
     private toss: Flow = tossing();
     private slide: Array<Flow>;
     private poke: Array<Flow>;
@@ -159,7 +175,7 @@ export class MatchView {
     }
 
     // The one you dressed in the locker.
-    get mine(): i32 { return this.cast.star; }
+    get mine(): i32 { return this.cast.star + (this.swapped ? 11 : 0); }
 
     // Which body a man has, for a team without real players. Your number ten
     // looks like the kicker you dressed.
@@ -170,6 +186,9 @@ export class MatchView {
         }
         if (i == this.mine) {
             return 0;
+        }
+        if (this.swapped) {
+            i = (i + 11) % 22;
         }
         let k = (i * 3 + i / 11) % 8;
         return k < 4 ? k + 1 : k + 2;
@@ -199,7 +218,7 @@ export class MatchView {
                 p[10] = kHairLights[hair];
                 a.face = <f32>((i * 3 + 1) % 4);
             }
-            let k = i % 11 == 0 ? (i == 0 ? kKeeperKit : kOtherKeeper) : kKits[this.kits[i / 11]];
+            let k = i % 11 == 0 ? ((i == 0) != this.swapped ? kKeeperKit : kOtherKeeper) : kKits[this.kits[i / 11]];
             k.dress(p);
             a.pattern = <f32>k.pattern;
             if (i % 11 == 0) {
@@ -210,7 +229,7 @@ export class MatchView {
             // Your own man keeps his number, and who had it takes his.
             let ten = this.cast.me.number;
             let plain = <f32>kNumbers[i % 11];
-            a.number = i == this.mine ? ten : i < 11 && plain == ten ? <f32>kNumbers[this.mine] : plain;
+            a.number = i == this.mine ? ten : (i < 11) != this.swapped && plain == ten ? <f32>kNumbers[this.mine % 11] : plain;
             let real = this.player(i);
             if (real != null) {
                 real.paint(a);
@@ -285,8 +304,14 @@ export class MatchView {
         if (man.deed == Deed.skill) {
             v.seek(Mathf.min(man.age / man.long, 1));
         } else if (man.deed == Deed.head) {
-            let u = clampf(man.age / 0.42, 0, 1);
-            a.lift = 0.34 * Mathf.sin((0.35 + 0.65 * u) * Mathf.PI);
+            if (man.air > 0) {
+                // Off the ground before the ball is there, highest when it is.
+                let u = clampf((man.age - 0.08) / 0.56, 0, 1);
+                a.lift = 0.56 * 4 * u * (1 - u);
+            } else {
+                let u = clampf(man.age / 0.42, 0, 1);
+                a.lift = 0.34 * Mathf.sin((0.35 + 0.65 * u) * Mathf.PI);
+            }
         }
         let m = this.match;
         // Hands on the ball: at the chest, or over the head for a throw-in.
@@ -327,7 +352,7 @@ export class MatchView {
             case Deed.pass: v.play(this.pass[f]); break;
             case Deed.loft:
             case Deed.shoot: v.play(this.shot[f]); break;
-            case Deed.head: v.play(this.nod); break;
+            case Deed.head: v.play(man.air > 0 ? this.leap : this.nod); break;
             case Deed.toss: v.play(this.toss); break;
             case Deed.slide: v.play(this.slide[f]); break;
             case Deed.tackle: v.play(this.poke[f]); break;
@@ -403,6 +428,16 @@ export class MatchView {
 
     // High over your own side, looking up the pitch.
     private follow(dt: f32): void {
+        let own = this.fixed;
+        if (own != null) {
+            this.camera.view(own.eye, own.forward, 1 / own.lens);
+            this.aimX = this.stareX;
+            this.aimZ = this.stareZ;
+            this.close = 0;
+            this.zoom = 0;
+            this.fresh = true;
+            return;
+        }
         let m = this.match;
         let b = m.ball.pos;
         let o = m.owner;
@@ -476,7 +511,7 @@ export class MatchView {
     private film(dt: f32): void {
         let m = this.match;
         let cast = this.cast;
-        if (m.stage == Stage.goal && m.age > 0.55 && !this.filming && m.scorer >= 0 && m.scored == 0 && !m.ownGoal) {
+        if (m.stage == Stage.goal && m.age > 0.55 && !this.filming && m.scorer >= 0 && m.scored == 0 && !m.ownGoal && !this.swapped) {
             this.filming = true;
             let a = this.actors[m.scorer];
             a.reach = 0;
@@ -548,7 +583,7 @@ export class MatchView {
         for (let i = 0; i < 3; i++) {
             let a = this.refs.actors[i];
             let d = Vector.xyz(a.x, 1.2, a.z) - c.eye;
-            if (this.refs.seen[i] && d.length() > 3 && inView(c, Vector.xyz(a.x, 0.9, a.z), 1.8) && (!this.filming || d.dot(c.forward) > hero + 7)) {
+            if (this.refs.seen[i] && d.length() > (this.fixed != null ? <f32>16 : 3) && inView(c, Vector.xyz(a.x, 0.9, a.z), 1.8) && (!this.filming || d.dot(c.forward) > hero + 7)) {
                 bits |= <u32>1 << <u32>(kFirstRef + i);
             }
         }

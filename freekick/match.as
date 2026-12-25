@@ -76,6 +76,7 @@ export class Man {
     out: bool = false;    // sent off
     gone: bool = false;   // and out of sight
     fouls: i32 = 0;
+    air: f32 = 0;       // seconds a header began before the ball comes, 0 for one on the spot
 
     constructor(public id: i32) {
         this.quick = 0.95 + 0.10 * <f32>((id * 7) % 11) / 10;
@@ -116,7 +117,15 @@ export function turnRound(b: Ball): void {
 }
 
 // A moment that is played in a scene of its own, see spot(); and how it ended.
-export enum Chance { none = 0, freeKick = 1, attackOne = 2, attackThree = 3, defendOne = 4, defendThree = 5 }
+export enum Chance {
+    none = 0, freeKick = 1, attackOne = 2, attackThree = 3, defendOne = 4, defendThree = 5,
+    penalty = 6, corner = 7, save = 8, // these three on the same pitch, see piece.as
+}
+// Is it their chance, and not yours?
+export function theirs(c: Chance): bool {
+    return c == Chance.defendOne || c == Chance.defendThree || c == Chance.save;
+}
+
 export enum Ending { goal, saved, wide, lost }
 const kLull: f32 = 17;   // seconds of play between two duels
 const kDirect: f32 = 34; // metres to the goal from which a free kick is a shot
@@ -173,6 +182,9 @@ export class Match {
     hero: i32 = 0;            // your man in it, or the man on the ball
     foes: Array<i32> = [];    // the others, nearest first; in defence the man on the ball leads
     lull: f32 = 9;            // seconds until the next duel may come
+    // piece.as tells everybody where to go; the clock stands still.
+    staged: bool = false;
+    loose: bool = true;       // while it does: a ball without an owner can be taken
 
     // Orders from a finger; pilot.as gives them.
     human: bool = false;      // someone is playing side 0
@@ -189,12 +201,12 @@ export class Match {
     private think: f32 = 0;
     private runs: f32 = 1;
     private rest: f32 = 0;
-    private flown: f32 = 0;     // seconds since the last touch
-    private shotOn: bool = false;
-    private planned: bool = false;
-    private saves: bool = false;
-    private react: f32 = 0.2;
-    private meet: f32 = 0;      // when the shot reaches the keeper
+    flown: f32 = 0;     // seconds since the last touch
+    shotOn: bool = false;
+    planned: bool = false;
+    saves: bool = false;
+    react: f32 = 0.2;
+    meet: f32 = 0;      // when the shot reaches the keeper
     private stale: f32 = 9;
     private seenX: StaticArray<f32> = new StaticArray<f32>(kSeen);
     private seenY: StaticArray<f32> = new StaticArray<f32>(kSeen);
@@ -203,8 +215,8 @@ export class Match {
     private chaseX: StaticArray<f32> = [0, 0];
     private chaseZ: StaticArray<f32> = [0, 0];
     private chaseT: StaticArray<f32> = [9, 9];
-    private shot: Shot = Shot.power;
-    private shotPower: f32 = 0.3;
+    shot: Shot = Shot.power;
+    shotPower: f32 = 0.3;
     private press: f32 = 0;     // how long a man has been at the owner's feet
     private trickX: f32 = 0;
     private trickZ: f32 = 0;
@@ -212,6 +224,9 @@ export class Match {
     private trickDir: f32 = 1;
     private trickOk: bool = true;
     private trickFoe: i32 = -1;
+    passX: f32 = 0;
+    passY: f32 = 0;
+    guess: bool = false;       // a penalty: he goes where piece.as sends him
     private way: Way = new Way();
     private probe: Ball = new Ball();
     private steps: f32 = 0;
@@ -232,11 +247,11 @@ export class Match {
         return <f32>((this.dice >> 8) & 0xFFFF) / 65536;
     }
 
-    private spread(): f32 { // most often near 0, never past 1 either way
+    spread(): f32 { // most often near 0, never past 1 either way
         return this.random() + this.random() - 1;
     }
 
-    private tell(what: What, man: i32): void {
+    tell(what: What, man: i32): void {
         this.events.push(new Event(what, man, this.ball.pos));
     }
 
@@ -299,7 +314,7 @@ export class Match {
     }
 
     // Shirt place `n` of a side, or who takes over when he was sent off.
-    private fit(side: i32, n: i32): Man {
+    fit(side: i32, n: i32): Man {
         for (let k = 0; k < kTeam; k++) {
             let m = this.men[side * kTeam + 1 + (n - 1 + k) % (kTeam - 1)];
             if (!m.out) {
@@ -342,7 +357,7 @@ export class Match {
         }
         this.age += dt;
         if (this.stage == Stage.play) {
-            this.minute += dt * kPerSecond;
+            this.minute += this.staged ? 0 : dt * kPerSecond;
             let o = this.owner;
             if (o != null) {
                 this.kept[o.side] += dt;
@@ -357,6 +372,13 @@ export class Match {
                 this.tell(What.whistle, -1);
                 return;
             }
+        }
+        if (this.staged) {
+            this.steps += dt;
+            this.move(dt);
+            this.carry(dt);
+            this.keep(dt);
+            return;
         }
         this.look(dt);
         this.place(dt);
@@ -1412,7 +1434,7 @@ export class Match {
 
     // ---- Out of play and back ----
 
-    private stop(kind: Restart, side: i32, x: f32, z: f32): void {
+    stop(kind: Restart, side: i32, x: f32, z: f32): void {
         this.enter(Stage.dead);
         this.restart = kind;
         this.dueSide = side;
@@ -1469,6 +1491,14 @@ export class Match {
                 this.hero = this.taker;
                 this.foes = this.wallMen();
                 this.found(Chance.freeKick);
+                return;
+            }
+            let set = this.restart == Restart.penalty ? (this.dueSide == 0 ? Chance.penalty : Chance.save)
+                : this.restart == Restart.corner && this.dueSide == 0 ? Chance.corner : Chance.none;
+            if (this.scenes && set != Chance.none) {
+                this.hero = this.dueSide == 0 ? this.taker : 0;
+                this.foes = [this.dueSide == 0 ? 11 : this.taker];
+                this.found(set);
                 return;
             }
             t.x = t.toX;
@@ -1581,7 +1611,7 @@ export class Match {
         if (this.chance == Chance.none) {
             return;
         }
-        let side = this.chance >= Chance.defendOne ? 1 : 0;
+        let side = theirs(this.chance) ? 1 : 0;
         this.chance = Chance.none;
         this.lull = kLull;
         this.minute = Mathf.min(this.minute + 0.5, this.second ? <f32>90 : 45);
@@ -1826,7 +1856,7 @@ export class Match {
                 this.step();
             }
             b.turn(dt);
-            if (this.stage == Stage.play) {
+            if (this.stage == Stage.play && (!this.staged || this.loose)) {
                 this.collect(from);
             }
             return;
@@ -2032,23 +2062,7 @@ export class Match {
             // Down and into a corner, he hopes.
             let x = (this.random() < 0.5 ? <f32>-1 : 1) * (0.8 + this.random() * 2.4) + this.spread() * dist * 0.16;
             let y = 0.2 + this.random() * 1.9 + this.spread() * 0.6;
-            let v: f32 = 14.5;
-            let dx = x - from.x;
-            let dz = goalZ - from.z;
-            let d = Mathf.max(Mathf.sqrt(dx * dx + dz * dz), 0.5);
-            let t = d / v;
-            b.pos = from;
-            b.vel = Vector.xyz(dx / t, (y - from.y) / t + 0.5 * kGravity * t, dz / t);
-            b.spin = Vector.xyz(0, 0, 0);
-            m.look = Mathf.atan2(dx, dz);
-            this.shotOn = true;
-            this.saves = false;
-            this.react = 0.12 + this.random() * 0.08;
-            this.shots[s]++;
-            if (Mathf.abs(x) < kGoalHalf && y < kGoalHeight) {
-                this.aimed[s]++;
-            }
-            this.tell(What.shot, m.id);
+            this.nod(m, x, y, 14.5);
             return;
         }
         let f: f32 = s == 0 ? -1 : 1;
@@ -2063,6 +2077,33 @@ export class Match {
         m.look = Mathf.atan2(x - m.x, z - m.z);
         this.lob(from, clampf(x, -kWide + 1, kWide - 1), clampf(z, 1, kLong - 1), true);
         this.tell(What.kick, m.id);
+    }
+
+    // With the head at the goal, to cross its line at (x, y) at `v` metres a second.
+    nod(m: Man, x: f32, y: f32, v: f32): void {
+        let b = this.ball;
+        let from = Vector.xyz(b.pos.x, Mathf.max(b.pos.y, 1.6), b.pos.z);
+        let dx = x - from.x;
+        let dz = up(m.side, kLong) - from.z;
+        let t = Mathf.max(Mathf.sqrt(dx * dx + dz * dz), 0.5) / v;
+        b.pos = from;
+        b.vel = Vector.xyz(dx / t, (y - from.y) / t + 0.5 * kGravity * t, dz / t);
+        b.spin = Vector.xyz(0, 0, 0);
+        m.look = Mathf.atan2(dx, dz);
+        this.owner = null;
+        this.last = m;
+        this.flown = 0;
+        this.stale = 9;
+        this.aim = null;
+        this.planned = false;
+        this.saves = false;
+        this.shotOn = true;
+        this.react = 0.12 + this.random() * 0.08;
+        this.shots[m.side]++;
+        if (Mathf.abs(x) < kGoalHalf && y < kGoalHeight) {
+            this.aimed[m.side]++;
+        }
+        this.tell(What.shot, m.id);
     }
 
     // ---- Keepers ----
@@ -2096,14 +2137,14 @@ export class Match {
                     off = Mathf.min(far * 0.42, 5);
                 }
             }
-            if (this.restart == Restart.penalty) {
+            if (this.restart == Restart.penalty || this.guess) {
                 off = 0.3;
             }
             m.toX = clampf(dx / far * off * 1.25, -kGoalHalf + 0.4, kGoalHalf - 0.4);
             m.toZ = line + out * Mathf.max(bu / far * off, 0.35);
             m.pace = this.stage == Stage.goal ? 0 : clampf(m.gap(m.toX, m.toZ) * 3, 0, 5.2);
             if (this.shotOn && this.stage == Stage.play && this.last != null && this.last!.side != s) {
-                if (!this.planned && this.flown > this.react) {
+                if (!this.planned && this.flown > this.react && !this.guess) {
                     this.read(m);
                 }
                 if (this.planned) {
@@ -2117,23 +2158,11 @@ export class Match {
     private read(m: Man): void {
         this.planned = true;
         let away = m.side == 0;
+        let t = this.foresee(m);
         let p = this.probe;
-        p.pos = this.ball.pos;
-        p.vel = this.ball.vel;
-        p.spin = this.ball.spin;
-        p.wobble = 0;
         let plane = Mathf.max(up(m.side, m.z), 0.15);
-        if (away) {
-            turnRound(p);
-        }
-        let t: f32 = 0;
-        while (p.pos.z > plane && t < 2.4 && p.vel.z < -0.5) {
-            p.fly(kStep * 2);
-            p.ground();
-            t += kStep * 2;
-        }
-        let x = away ? -p.pos.x : p.pos.x;
-        let y = p.pos.y;
+        let x = this.passX;
+        let y = this.passY;
         let speed = p.vel.length();
         this.meet = this.flown + t;
         m.aimX = x;
@@ -2158,6 +2187,47 @@ export class Match {
             m.vx = 0;
             m.vz = 0;
             m.look = away ? Mathf.PI : 0;
+        }
+    }
+
+    // Where the ball will pass a keeper, as he stands now: passX, passY, and
+    // how long it takes.
+    foresee(m: Man): f32 {
+        let away = m.side == 0;
+        let p = this.probe;
+        p.pos = this.ball.pos;
+        p.vel = this.ball.vel;
+        p.spin = this.ball.spin;
+        p.wobble = 0;
+        let plane = Mathf.max(up(m.side, m.z), 0.15);
+        if (away) {
+            turnRound(p);
+        }
+        let t: f32 = 0;
+        while (p.pos.z > plane && t < 2.4 && p.vel.z < -0.5) {
+            p.fly(kStep * 2);
+            p.ground();
+            t += kStep * 2;
+        }
+        this.passX = away ? -p.pos.x : p.pos.x;
+        this.passY = p.pos.y;
+        return t;
+    }
+
+    // Sends a keeper to (x, y) in his goal, to be there in `time` seconds;
+    // whether he holds the ball is settled already. He may be in the air.
+    plan(m: Man, x: f32, y: f32, time: f32, saves: bool): void {
+        this.planned = true;
+        this.meet = this.flown + time;
+        this.saves = saves;
+        m.aimX = x;
+        m.aimY = clampf(y, 0.12, 2.5);
+        if (m.deed != Deed.dive && Mathf.abs(x - m.x) > 0.62) {
+            m.start(Deed.dive, 1.75);
+            m.right = m.side == 0 ? x > m.x : x < m.x;
+            m.vx = 0;
+            m.vz = 0;
+            m.look = m.side == 0 ? Mathf.PI : 0;
         }
     }
 
