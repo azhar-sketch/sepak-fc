@@ -337,7 +337,7 @@ export class MatchHud {
             } else {
                 text = "Tap: pass. Hold: run. Tap him: skill";
             }
-        } else if (o != null) {
+        } else if (o != null && !m.hands && m.restart == Restart.none) {
             text = "Tap him: tackle. Swipe: slide";
         }
         if (text.length == 0) {

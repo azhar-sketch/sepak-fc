@@ -1,7 +1,7 @@
-# Free kick and duels
+# Full match, free kick and duels
 
-A free kick 22 m out, and duels one against one or three, on the ball or
-against it, made with the Rive CLI. All code is
+A whole 3D match, eleven against eleven, plus a free kick 22 m out and duels
+one against one or three, made with the Rive CLI. All code is
 AnimaScript and WGSL; there is no `.riv` file to open in the editor.
 
 ## Run it on Windows
@@ -17,12 +17,38 @@ The window shows the FPS in its stats strip. Make it phone shaped with
 
 ## Play
 
+### Full match
+
+The game opens here. Two halves, about two and a half minutes of play. The
+controls are those of Sepak FC:
+
+| With the ball | |
+| --- | --- |
+| Tap a team mate | Pass; green arrows have a clear way, orange ones do not |
+| Tap or hold the grass | Run there, or follow the finger |
+| Tap your own man | A skill when someone is close, else a sprint |
+| Swipe at goal | Shoot; a longer swipe is a higher shot, a bowed one curls |
+| Swipe elsewhere | Through ball |
+
+| Without it | |
+| --- | --- |
+| Tap the man on the ball | Tackle with the nearest man |
+| Swipe at him | Slide tackle, with more risk of a foul |
+| Tap or hold the grass | Send the nearest man there |
+
+A touch while your pass is on its way waits for the man who gets it. Time runs
+a little slower while you have to choose. After nine seconds without a touch
+the team plays by itself. The button at the top right stops the match and
+brings back the tags and the locker. There is no offside rule.
+
+### Free kick
+
 - Pull back anywhere and let go. The arrow points away from the finger, and a
   longer pull is a harder shot.
 - The ball ends up where the arrow points. Curve and trivela swing out wide
   first and bend back onto that line.
-- The gold tag changes the scene: free kick, attack 1 v 1 or 1 v 3, defend
-  1 v 1 or 1 v 3.
+- The gold tag changes the scene: full match, free kick, attack 1 v 1 or
+  1 v 3, defend 1 v 1 or 1 v 3.
 - The wheel picks curve, knuckle, power, chip or trivela. Each has its own
   colour for the shapes the kicker leaves behind and the flash of the strike.
 - Left / Right switches the kicking foot, which also flips the bend.
@@ -63,6 +89,11 @@ After a mistake the result says what would have been right.
 | File | What it does |
 | --- | --- |
 | `main.as` | Turns of play, input, results |
+| `match.as` | The match itself, without a picture: positions, passes, shots, tackles, keepers, restarts, clock (`match_test.as` plays eight of them) |
+| `pilot.as` | What a finger does in a match (`pilot_test.as` tries every touch) |
+| `matchview.as` | The twenty-two bodies, the camera over the play, the film of a goal |
+| `game.as`, `matchhud.as` | A match from kick-off to the last card; score, arrows, map, statistics |
+| `arena.as`, `tools/turf.py` | Stadium and crowd of the match, and its painted grass |
 | `physics.as` | Ball flight, spin, bounces (`physics_test.as` tests it) |
 | `cast.as`, `actor.as`, `pose.as`, `body.as` | Players and their moves (`motion_test.as` checks the kick for jerks) |
 | `runup.as` | The run-ups: pace, steps, bends, hops, habits |
