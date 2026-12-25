@@ -10,7 +10,6 @@ import { Font } from "rive/text";
 import { Vector } from "rive/vector";
 import { Game } from "./game";
 import { Hud, Label, dot, kCoral, kGold, kInk, kNavy, kPaper, kPaperLow, kTeal } from "./hud";
-import { kKits } from "./kit";
 import { Stage } from "./match";
 import { clampf, shotHeight } from "./physics";
 import { Kind, Shootout, Step, kCrosses } from "./piece";
@@ -251,7 +250,7 @@ export class PieceHud {
         for (let i = 0; i < 2; i++) {
             let list = i == 0 ? s.ours : s.theirs;
             let y: f32 = i == 0 ? -17 : 17;
-            let kit = kKits[i == 0 ? g.ourKit : g.theirKit];
+            let kit = g.view.kit((i == 0) != g.view.swapped ? 0 : 1);
             let name = i == 0 ? this.our : this.their;
             name.set(kit.name);
             this.fill.color = 0xFF000000 | kit.shirt;

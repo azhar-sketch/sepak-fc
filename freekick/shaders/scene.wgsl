@@ -876,15 +876,18 @@ fn coach(p: vec3<f32>, n: vec3<f32>, away: f32) -> vec4<f32> { // the last says 
 
 fn police(p: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
     let dark = vec3<f32>(0.12, 0.13, 0.20);
+    let own = A.pal[1].rgb;     // painted in one colour, when it is not the police
+    let civil = max(own.r, max(own.g, own.b)) > 0.01;
     let up = p.y > 0.985 && p.z > -2.05 && p.z < 1.2;
     if (up && n.y < 0.86 && p.y < 1.42) {
-        if (abs(n.x) > 0.6 && (abs(p.z + 0.45) < 0.045 || p.z > 0.80 || p.z < -1.62)) { return vec4<f32>(0.96, 0.96, 0.95, 0.0); }
+        if (abs(n.x) > 0.6 && (abs(p.z + 0.45) < 0.045 || p.z > 0.80 || p.z < -1.62)) { return vec4<f32>(select(vec3<f32>(0.96, 0.96, 0.95), own, civil), 0.0); }
         return vec4<f32>(pane(p.x + p.z, p.y * 2.0), 1.0);
     }
     if (n.z > 0.45 && abs(p.y - 0.60) < 0.075 && abs(p.x) > 0.44) { return vec4<f32>(1.0, 0.97, 0.84, 1.0); }
     if (n.z > 0.45 && p.y < 0.58 && p.y > 0.42 && abs(p.x) < 0.36) { return vec4<f32>(dark, 0.0); }
     if (n.z < -0.45 && abs(p.y - 0.76) < 0.07 && abs(p.x) > 0.46) { return vec4<f32>(0.92, 0.12, 0.12, 1.0); }
     if (min(length(vec2<f32>(p.z - 1.42, p.y - 0.33)), length(vec2<f32>(p.z + 1.38, p.y - 0.33))) < 0.42) { return vec4<f32>(dark, 0.0); }
+    if (civil) { return vec4<f32>(own, 0.0); }
     if (abs(n.x) > 0.5 && p.y > 0.50 && p.y < 0.86) { // the checks
         let k = floor(p.z / 0.36) + floor((p.y - 0.50) / 0.18);
         return vec4<f32>(select(vec3<f32>(0.93, 0.95, 0.20), vec3<f32>(0.12, 0.30, 0.78), abs(k % 2.0) > 0.5), 0.0);

@@ -29,6 +29,9 @@ export class Cine {
         this.focus = (aim - c.eye).dot(c.forward);
     }
 
+    // Straight back to the fixed camera.
+    stop(): void { this.mix = 0; }
+
     // `t` is the age of the celebration, below 0 when there is none.
     advance(dt: f32, t: f32, p: Party, at: Vector, home: Camera): void {
         let c = this.camera;

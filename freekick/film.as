@@ -19,14 +19,16 @@ import { Mesh } from "./mesh";
 import { Ball, clampf } from "./physics";
 import { P, Pose } from "./pose";
 import {
-    Prop, buildCabin, buildCabinet, buildCoach, buildCupStand, buildPolice, buildShirt, buildTrolley, kCarAxles, kCoachAxles,
+    Prop, buildCabin, buildCabinet, buildCar, buildCoach, buildCupStand, buildPolice, buildShirt, buildTrolley, kCarAxles, kCoachAxles,
 } from "./props";
 import { Player, kBosses } from "./roster";
-import { airport, board, kBoardX, kBoardZ, kStreetTo, lockerRoom, pressRoom, street } from "./sets";
+import { airport, board, homeRoom, kBoardX, kBoardZ, kStreetTo, lockerRoom, pressRoom, street } from "./sets";
 import { Sign } from "./signs";
 import { Sound } from "./sound";
 
-export enum Reel { none = 0, hub = 1, day = 2, deal = 3 }
+export enum Reel { none = 0, hub = 1, day = 2, deal = 3, life = 4 }
+export enum Room { locker = 0, street = 1, flat = 2, press = 3, cups = 4, pitch = 5 }
+const kRides: StaticArray<u32> = [0, 0x2FA89F, 0xF2B632, 0x4A5A78, 0xD8402C, 0xF0593A];
 export enum Day { behind = 0, inside = 1, front = 2, low = 3, title = 4, ours = 5, theirs = 6, both = 7, tunnel = 8 }
 export enum Deal {
     locker = 0, arrive = 1, walk = 2, sign = 3, again = 4, press = 5, contract = 6, tunnel = 7, wave = 8, above = 9, cups = 10, tifo = 11,
@@ -92,6 +94,11 @@ function writing(t: f32, high: f32): Pose {
         .handR(-0.02 - 0.05 * Mathf.sin(t * 5.1), high + 0.035 * Mathf.sin(t * 8.3), 0.47));
 }
 
+function resting(t: f32): Pose {
+    let p = legs(new Pose().hips(0, 0.02, 0.10).chest(0.03 + 0.016 * Mathf.sin(t * 2), -0.05).head(0, 0.14 * Mathf.sin(t * 0.6)).armL(0.06, 0.24, 0.34, -0.05).armR(0.10, 0.26 + 0.02 * Mathf.sin(t * 2), 0.38, -0.05));
+    return p;
+}
+
 function holding(t: f32): Pose {
     return legs(new Pose().hips(0, 0.02).chest(0.02).head(-0.04 + 0.04 * Mathf.sin(t * 3)).handL(0.24, 0.24, 0.36).handR(-0.24, 0.24, 0.36));
 }
@@ -123,6 +130,13 @@ export class Film {
     shadow: Vector = Vector.xyz(0, 0, 36);
     boardAt: StaticArray<f32> = [36 + kBoardZ + 0.4, 36 - kBoardZ - 0.4];
 
+    house: i32 = 0;         // of a career: where he lives, what is on his shelf, his car
+    shelf: i32 = 0;
+    ride: i32 = 0;
+    glad: bool = false;
+    near: bool = false;     // to his face
+    spin: f32 = 0;          // round him, while he is being drawn up
+    private lifeAt: Vector = Vector.xyz(0, 0, 0);
     private last: i32 = 0;
     private shown: i32 = 0;
     private bare: bool = false;
@@ -150,7 +164,8 @@ export class Film {
 
     get on(): bool { return this.reel == Reel.day || this.reel == Reel.deal; }
     get ground(): Ground { return kGrounds[this.home]; }
-    get home(): i32 { return this.reel == Reel.deal ? this.club : this.game.view.kits[0]; }
+    get home(): i32 { return this.reel == Reel.deal || this.reel == Reel.life ? this.club : this.game.away ? this.game.other : this.game.view.kits[0]; }
+    private get riding(): i32 { return this.reel == Reel.day ? this.game.view.kits[0] : this.home; } // whose bus it is
     get tifo(): Prop { return this.props[0]; }
     // It stays until a button is touched.
     get waits(): bool { return this.length == 0; }
@@ -171,7 +186,7 @@ export class Film {
     }
 
     private body(p: Player, gloves: bool = false): MeshBuffers {
-        let key = "body " + p.name;
+        let key = "body " + p.name + (<i32>p.cut).toString() + "/" + p.shape.cheek.toString() + "/" + p.shape.beard.toString();
         if (!this.meshes.has(key)) {
             let m = new Mesh();
             buildBody(m, p.cut, gloves, dayClothes(), p.shape);
@@ -296,7 +311,7 @@ export class Film {
     }
 
     private coachProp(gfx: Gfx, at: Vector, inside: bool): Prop {
-        let club = this.home;
+        let club = this.riding;
         let kit = kKits[club];
         let p: Prop;
         if (inside) {
@@ -416,6 +431,8 @@ export class Film {
         if (this.reel == Reel.hub) {
             gfx.stand(null);
             this.lineUp(gfx);
+        } else if (this.reel == Reel.life) {
+            this.beginLife(gfx, <Room>shot, fresh);
         } else if (this.reel == Reel.day) {
             this.beginDay(gfx, <Day>shot, fresh);
         } else {
@@ -499,7 +516,7 @@ export class Film {
             this.joy = 0.7;
         } else if (shot <= Day.both) {
             if (fresh) {
-                let a = board(club, v3(0, 0, this.boardAt[0]));
+                let a = board(this.game.view.kits[0], v3(0, 0, this.boardAt[0]));
                 let b = board(this.game.view.kits[1], v3(0, 0, 0));
                 a.mesh.join(b.mesh, v3(0, 0, this.boardAt[1]));
                 gfx.stand(a);
@@ -568,6 +585,65 @@ export class Film {
     }
 
     // ---- The day somebody signs ----
+
+    // ---- Behind the papers of a career ----
+
+    private beginLife(gfx: Gfx, room: Room, fresh: bool): void {
+        let club = this.club;
+        for (let i = 0; i < this.people.length; i++) {
+            this.people[i].a.slot = i + 1;
+        }
+        let indoors = room == Room.locker || room == Room.press || room == Room.flat;
+        this.bare = indoors;
+        if (indoors) {
+            this.camera.reach(0.3, 90);
+        }
+        if (fresh) {
+            gfx.stand(room == Room.locker ? lockerRoom(club) : room == Room.press ? pressRoom(club) : room == Room.flat ? homeRoom(this.house, this.shelf) : room == Room.street ? street(club) : null);
+        }
+        this.lifeAt = room == Room.street ? v3(0.2, 0, 150) : room == Room.pitch || room == Room.cups ? v3(0, 0, 36) : room == Room.locker ? v3(-0.25, 0, 1.0) : room == Room.press ? v3(0, 0, -0.28) : v3(-0.1, 0, -0.2);
+        let at = this.lifeAt;
+        this.hero(gfx, room == Room.press || room == Room.flat ? 1 : 2, at.x, at.z, room == Room.street ? 0.25 : 0);
+        this.shadow = at;
+        if (room == Room.cups) {
+            this.stand(gfx, 0, true, at);
+        } else if (room == Room.street && this.ride > 0) {
+            let p = this.put(gfx, 1, this.mesh("car", (m: Mesh, k: i32): void => { buildCar(m, k); }, this.ride), at + (this.ride == 1 ? v3(-1.05, 0, -0.3) : v3(-1.75, 0, -1.7)), 0.55);
+            p.palette = [0, kRides[this.ride], 0, 0x22242E, 0xB9C2CC, 0, 0, 0xFFF1C4, 0, 0, 0, 0, 0, 0];
+        }
+        this.joy = this.glad ? 1 : 0.3;
+    }
+
+    private frameLife(dt: f32): void {
+        let me = this.people[0];
+        let room = <Room>this.shot;
+        let t = this.time;
+        if (room == Room.press) {
+            me.m.stand(atDesk(t));
+        } else if (this.glad) {
+            me.m.stand(<i32>(this.age / 3) % 2 == 0 ? waving(t) : clapping(t));
+        } else {
+            me.m.stand(resting(t));
+        }
+        this.stay(me.m, dt);
+        let c = this.camera;
+        let wide = c.width > c.height;
+        let far: f32 = room == Room.street ? (this.ride > 1 ? 9.6 : 6.4) : room == Room.cups ? 7.4 : room == Room.pitch && this.near ? 3.5 : 4.6;
+        let a = 0.10 * Mathf.sin(t * 0.32) + (room == Room.pitch ? this.spin : 0);
+        let at = this.lifeAt;
+        let mid: f32 = room == Room.press ? 1.18 : room == Room.street ? 1.20 : room == Room.cups ? 1.10 : 1.36;
+        let eye = at + v3(Mathf.sin(a) * far, mid + 0.18, Mathf.cos(a) * far);
+        // He stands above the paper, or beside it.
+        let side = v3(Mathf.cos(a), 0, -Mathf.sin(a));
+        let to = wide ? at + v3(0, mid - 0.25, 0) - side * (far * 0.36 * 0.36 * c.width / c.height) : at + v3(0, mid - far * 0.19, 0);
+        if (room == Room.street) {
+            to += side * (this.ride > 1 ? -0.55 : 0);
+        }
+        this.aim(eye, to, 0.36);
+        if (this.glad && this.fx != null && this.age - dt < 0.4 && this.age >= 0.4) {
+            this.fx!.shower(at);
+        }
+    }
 
     private beginDeal(gfx: Gfx, shot: Deal, fresh: bool): void {
         let club = this.club;
@@ -669,6 +745,8 @@ export class Film {
             this.frameHub(dt);
         } else if (this.reel == Reel.day) {
             this.frameDay(dt);
+        } else if (this.reel == Reel.life) {
+            this.frameLife(dt);
         } else if (this.reel == Reel.deal) {
             this.frameDeal(dt);
         }
@@ -913,7 +991,7 @@ export class Film {
         if (this.reel != Reel.day || this.shot > Day.low) {
             return;
         }
-        let kit = kKits[this.home];
+        let kit = kKits[this.riding];
         let c = kit.shirt;
         let tint = (c & 255) << 16 | (c & 0xFF00) | (c >> 16 & 255);
         for (let i = 0; i < 9; i++) {

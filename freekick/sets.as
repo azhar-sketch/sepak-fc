@@ -319,6 +319,93 @@ export function lockerRoom(club: i32): Place {
     return p;
 }
 
+// ---- Where he lives: from a rented room to a villa ----
+
+export function homeRoom(level: i32, cups: i32): Place {
+    let p = new Place();
+    let m = p.mesh;
+    let walls: Array<u32> = [0xB8A88A, 0xD8CDB8, 0x2A3044, 0xE8DCC8, 0xF0E4D0, 0xF6F0E4];
+    let floors: Array<u32> = [0x7A6048, 0x9A7A5A, 0x3E4152, 0xC09A6C, 0xD8CDB8, 0xE4DACA];
+    let skies: Array<u32> = [0x9AD0FF, 0x9AD0FF, 0x16224A, 0xAEDCFF, 0x8FD0F0, 0xFFB98A];
+    let sofas: Array<u32> = [0x3A5A8A, 0x5A6A8A, 0xD8D2C4, 0x8A3A3A, 0x2F6B5E, 0xF4EFE0];
+    let wall = walls[level];
+    let wide: f32 = 3.0 + <f32>level * 0.5;
+    let tall: f32 = 2.8 + <f32>level * 0.22;
+    let back: f32 = -2.2;
+    m.quad(v3(-wide, 0, back), v3(wide, 0, back), v3(wide, 0, 6), v3(-wide, 0, 6), rgb(floors[level]), pack(Stuff.floor, 1, 1, 0));
+    m.quad(v3(-wide, 0, back), v3(wide, 0, back), v3(wide, tall, back), v3(-wide, tall, back), rgb(wall), plain(13));
+    for (let s: f32 = -1; s < 2; s += 2) {
+        m.quad(v3(s * wide, 0, back), v3(s * wide, 0, 6), v3(s * wide, tall, 6), v3(s * wide, tall, back), rgb(shaded(wall, 0.86)), plain(12));
+    }
+    box(m, v3(-wide, 0, back), v3(wide, 0.12, back + 0.04), shaded(wall, 0.7), plain(11));
+    // The window grows with the rent, and so does what is seen from it.
+    let w: f32 = level == 0 ? 0.55 : level == 1 ? 0.85 : wide * 0.80;
+    let low: f32 = level < 2 ? 1.25 : 0.35;
+    let high: f32 = level < 2 ? 2.25 : tall - 0.3;
+    let mid: f32 = level < 2 ? -0.95 : 0;
+    m.quad(v3(mid - w, low, back + 0.02), v3(mid + w, low, back + 0.02), v3(mid + w, high, back + 0.02), v3(mid - w, high, back + 0.02), rgb(skies[level]), pack(Stuff.lamp, 9, 2, 0));
+    let z = back + 0.03;
+    if (level == 1 || level == 2) { // towers
+        for (let i = 0; i < 9; i++) {
+            let x = mid - w + (<f32>i + 0.15) * w * 2 / 9;
+            let h = low + (high - low) * (0.25 + 0.55 * <f32>((i * 37) % 10) / 10);
+            box(m, v3(x, low, z), v3(x + w * 2 / 11, h, z + 0.01), level == 2 ? 0x2C3A66 : 0x7E9CC0, plain(14));
+            if (level == 2) {
+                for (let j = 0; j < 6; j++) {
+                    let y = low + 0.15 + <f32>j * 0.22;
+                    if (y < h - 0.1 && (i * 5 + j * 3) % 4 != 0) {
+                        box(m, v3(x + 0.08, y, z + 0.012), v3(x + w * 0.1, y + 0.08, z + 0.016), 0xFFE8A0, pack(Stuff.lamp, 9, 2, 0));
+                    }
+                }
+            }
+        }
+    } else if (level >= 3) { // grass, a pool, or the sea
+        let sea = level == 5;
+        box(m, v3(-w, low, z), v3(w, low + (sea ? <f32>0.95 : 0.55), z + 0.01), sea ? 0x2E7FA8 : 0x5FA84E, plain(14));
+        if (level == 4) {
+            box(m, v3(-w * 0.6, low + 0.10, z + 0.01), v3(w * 0.7, low + 0.38, z + 0.02), 0x46B8E0, plain(14));
+        }
+        if (sea) {
+            m.egg(v3(w * 0.35, low + 1.05, z), 0.34, 0.34, 0.01, 18, 10, rgb(0xFFF0B8), pack(Stuff.lamp, 9, 2, 0));
+            box(m, v3(-w, low + 0.55, z + 0.012), v3(w, low + 0.60, z + 0.018), 0x8FD0E0, plain(14));
+        }
+    }
+    for (let i = 0; i <= (level < 2 ? 2 : 4); i++) {
+        let x = mid - w + <f32>i * w * 2 / <f32>(level < 2 ? 2 : 4);
+        box(m, v3(x - 0.03, low, back + 0.02), v3(x + 0.03, high, back + 0.09), level == 2 ? 0x3A4058 : 0xF6F0E4, plain(10));
+    }
+    box(m, v3(mid - w - 0.05, high, back + 0.02), v3(mid + w + 0.05, high + 0.07, back + 0.10), level == 2 ? 0x3A4058 : 0xF6F0E4, plain(10));
+    // A bed at first, a sofa later.
+    let c = sofas[level];
+    if (level == 0) {
+        box(m, v3(0.35, 0.10, -2.0), v3(2.5, 0.40, -1.0), 0x8A5A34, plain(6));
+        box(m, v3(0.38, 0.40, -1.98), v3(2.48, 0.58, -1.02), 0xF4F0E4, plain(7));
+        box(m, v3(1.0, 0.42, -2.0), v3(2.5, 0.62, -0.98), c, plain(8));
+    } else {
+        let to = Mathf.min(wide - 0.2, 2.7);
+        box(m, v3(0.45, 0.16, -1.9), v3(to, 0.48, -0.95), c, plain(7));
+        box(m, v3(0.45, 0.48, -2.0), v3(to, 0.98, -1.68), shaded(c, 0.88), plain(8));
+        box(m, v3(0.32, 0.12, -1.95), v3(0.52, 0.68, -0.95), shaded(c, 0.78), plain(9));
+        box(m, v3(to, 0.12, -1.95), v3(to + 0.2, 0.68, -0.95), shaded(c, 0.78), plain(9));
+    }
+    // What he has won, on a shelf to the left.
+    box(m, v3(-wide + 0.05, 0.95, -1.5), v3(-wide + 0.42, 1.0, 1.0), 0x8A5A34, plain(6));
+    for (let i = 0; i < Mathf.min(<f32>cups, 6); i++) {
+        let at = v3(-wide + 0.24, 1.0, -1.3 + <f32>i * 0.40);
+        m.egg(at + v3(0, 0.22, 0), 0.10, 0.12, 0.10, 12, 8, rgb(0xF7C23C), plain(12));
+        m.bar(at, at + v3(0, 0.14, 0), 0.03, 8, rgb(0xC9922A), plain(11));
+        m.bar(at, at + v3(0, 0.03, 0), 0.08, 10, rgb(0x23202B), plain(10));
+    }
+    // A plant, and a ball that is never far.
+    m.bar(v3(-1.95, 0, -1.6), v3(-1.95, 0.30, -1.6), 0.16, 10, rgb(0xB5623C), plain(9));
+    for (let i = 0; i < 6; i++) {
+        let a = <f32>i * 1.05;
+        m.egg(v3(-1.95 + Mathf.cos(a) * 0.17, 0.62 + 0.16 * <f32>(i % 3), -1.6 + Mathf.sin(a) * 0.17), 0.09, 0.26, 0.09, 8, 6, rgb(i % 2 == 0 ? 0x3E8F4A : 0x56A95A), plain(8));
+    }
+    m.egg(v3(-0.75, 0.12, -0.75), 0.12, 0.12, 0.12, 14, 9, rgb(0xF6F3EA), plain(12));
+    return p;
+}
+
 // ---- The board: half a pitch, twelve metres wide, in a club's colour ----
 
 export const kBoardX: f32 = 6.4;

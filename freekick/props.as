@@ -237,6 +237,48 @@ export function buildPolice(m: Mesh): void {
     lettering(m, Vector.xyz(0, 0.90, 1.62), Vector.xyz(1, 0, 0), 0.16, Sign.police);
 }
 
+// A car to buy: 2 a small one, 3 a tall one, 4 a coupe, 5 one for show; 1 is a scooter.
+export function buildCar(m: Mesh, kind: i32): void {
+    let d = pack(Paint.police, 1, 0, 0);
+    if (kind == 1) {
+        let v = (x: f32, y: f32, z: f32): Vector => Vector.xyz(x, y, z);
+        wheel(m, 1, 0, 0.24, 0.62, 0.24, 0.10);
+        wheel(m, 2, 0, 0.24, -0.58, 0.24, 0.10);
+        slab(m, v(-0.16, 0.30, -0.80), v(0.16, 0.72, -0.18), paint(1, 5));
+        slab(m, v(-0.17, 0.24, -0.20), v(0.17, 0.32, 0.42), paint(1, 6));
+        slab(m, v(-0.17, 0.72, -0.84), v(0.17, 0.82, -0.16), paint(3, 7));
+        slab(m, v(-0.18, 0.30, 0.38), v(0.18, 0.86, 0.48), paint(1, 8));
+        m.bar(v(0, 0.24, 0.62), v(0, 1.02, 0.40), 0.035, 8, kFixed, paint(4, 9));
+        m.bar(v(-0.32, 1.04, 0.36), v(0.32, 1.04, 0.36), 0.025, 8, kFixed, paint(3, 9));
+        slab(m, v(-0.09, 0.86, 0.42), v(0.09, 0.98, 0.52), pack(Paint.glow, 6, 0, 0));
+        return;
+    }
+    let long: f32 = kind == 2 ? <f32>0.86 : kind == 3 ? 1.02 : 1.04;
+    let flat: f32 = kind == 4 ? <f32>0.92 : kind == 5 ? <f32>0.80 : kind == 3 ? <f32>1.10 : 1;
+    let nose: f32 = kind == 3 ? <f32>1.04 : kind == 2 ? 0.94 : kind == 4 ? 0.80 : 0.66;
+    let roof: f32 = kind == 3 ? <f32>1.74 : kind == 2 ? 1.52 : kind == 4 ? 1.36 : 1.20;
+    let sill: f32 = 0.985 * flat;
+    hull(m, [
+        [-2.28 * long, 0.72, 0.42, 0.90 * flat, 0.12, -1.2], [-2.20 * long, 0.84, 0.32, 1.00 * flat, 0.14, -0.5], [-1.9 * long, 0.90, 0.24, 1.04 * flat, 0.14, 0],
+        [1.0 * long, 0.90, 0.24, 0.98 * flat, 0.14, 0], [1.9 * long, 0.87, 0.24, nose, 0.16, 0.3], [2.18 * long, 0.80, 0.28, nose - 0.10, 0.14, 0.9], [2.27 * long, 0.68, 0.34, nose - 0.18, 0.10, 1.4],
+    ], d);
+    let back: f32 = kind == 2 || kind == 3 ? -1.95 : -1.75;
+    hull(m, [
+        [back * long, 0.68, 0.80, sill + 0.06, 0.05, -1.2], [(back + (kind < 4 ? <f32>0.20 : 0.95)) * long, 0.70, 0.80, roof - 0.06, 0.14, -0.7], [-0.6 * long, 0.71, 0.80, roof, 0.14, 0],
+        [0.20 * long, 0.70, 0.80, roof - 0.02, 0.14, 0.2], [1.15 * long, 0.66, 0.80, sill, 0.04, 1.2],
+    ], d);
+    for (let s: f32 = -1; s < 2; s += 2) {
+        wheel(m, 1, s * 0.90, 0.33, 1.42 * long, 0.33, 0.22);
+        wheel(m, 2, s * 0.90, 0.33, -1.38 * long, 0.33, 0.22);
+        slab(m, Vector.xyz(s * 1.02 - 0.09, sill, 0.72 * long), Vector.xyz(s * 1.02 + 0.09, sill + 0.13, 0.86 * long), paint(1, 7)); // mirrors
+    }
+    if (kind == 5) { // a wing
+        slab(m, Vector.xyz(-0.80, 1.10, -2.26), Vector.xyz(0.80, 1.14, -1.96), paint(3, 7));
+        slab(m, Vector.xyz(-0.60, 0.80, -2.14), Vector.xyz(-0.54, 1.10, -2.06), paint(3, 7));
+        slab(m, Vector.xyz(0.54, 0.80, -2.14), Vector.xyz(0.60, 1.10, -2.06), paint(3, 7));
+    }
+}
+
 // ---- Silver and gold ----
 
 function lathe(m: Mesh, at: Vector, profile: Array<f32>, sides: i32, data: u32): void { // height and radius, from the top

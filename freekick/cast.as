@@ -174,6 +174,7 @@ export class Cast {
     private own: Look = new Look();
     private homes: Array<Actor> = [];              // the looks of the six while others stand in
     private homeMeshes: Array<MeshBuffers?> = [];
+    self: Player? = null;     // the man of a career, who takes the place of one of them
     star: i32 = 6;            // which of the club's eleven he is
     kit: i32 = 0;             // of kKits
     hair: Hair = kCuts[0];
@@ -328,7 +329,17 @@ export class Cast {
     }
 
     // Who wears it: one of the club's players, or your own man.
-    get player(): Player? { return playerOf(this.kit, this.star); }
+    get player(): Player? { return this.self ?? playerOf(this.kit, this.star); }
+
+    // Puts a man of your own, or nobody, among a club's eleven.
+    turn(gfx: Gfx, self: Player?, kit: i32, star: i32): void {
+        this.self = self;
+        this.wear(kit);
+        if (self != null) {
+            this.star = star;
+        }
+        this.shape(gfx);
+    }
 
     // The next of the club's ten outfield players, or the one before.
     swap(by: i32): void {

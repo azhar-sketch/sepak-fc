@@ -11,6 +11,7 @@ exclude:
   - fonts/OFL.txt
   - sounds/KREDIT.txt
   - tools
+  - web
 logs:
   file: build/rive.log
   problems: build/problems.log

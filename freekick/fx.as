@@ -96,6 +96,12 @@ export class Fx {
         }
     }
 
+    clear(): void {
+        for (let i = 0; i < kMax; i++) {
+            this.bits[i].life = 0;
+        }
+    }
+
     advance(dt: f32): void {
         this.time += dt;
         for (let i = 0; i < kMax; i++) {

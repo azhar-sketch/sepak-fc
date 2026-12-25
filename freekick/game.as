@@ -11,12 +11,12 @@ import { Gfx, MeshBuffers } from "./gfx";
 import { Hud, kCoral, kTeal } from "./hud";
 import { Look, Sleeve, Socks, Wrap, kKits } from "./kit";
 import { Card, Chance, Deed, Ending, Match, Stage, What, kLong, theirs, turnRound, up } from "./match";
-import { rival } from "./matchview";
+import { alike, rival } from "./matchview";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { Kind, Piece, Shootout, Step } from "./piece";
 import { Pilot } from "./pilot";
-import { kRosters } from "./roster";
+import { kRatings, kRosters } from "./roster";
 import { Sound } from "./sound";
 import { Ball, Shot, clampf } from "./physics";
 
@@ -43,7 +43,10 @@ export class Game {
     private shooter: i32 = -1; // the side whose shot is still in the air
     papered: bool = false;
     private next: bool = false; // the wipe hides what comes next
-    private other: i32 = 4;
+    other: i32 = 4;            // the club you play against
+    away: bool = false;        // at their ground
+    limit: i32 = 0;            // kicks of a drill, 0 for no end
+    ended: bool = false;       // the drill has come to it, or the shoot-out has a winner
     private built: bool = false;
     private shared: Array<MeshBuffers?> = [null]; // for a team without real players
     private real: Array<MeshBuffers?> = [];       // eleven for each of kKits
@@ -61,6 +64,8 @@ export class Game {
     }
 
     get camera(): Camera { return this.view.cine.camera; }
+    // The club whose ground it is.
+    get yard(): i32 { return this.away ? this.other : this.ourKit; }
     get playing(): bool { return !this.paused && this.match.stage != Stage.ready; }
 
     resize(width: f32, height: f32): void {
@@ -135,9 +140,36 @@ export class Game {
 
     // Shirts, and your own number ten as he left the locker.
     wear(gfx: Gfx, kit: i32): void {
-        gfx.raise(kit);
-        gfx.guests = kKits[this.other].shirt;
+        this.view.away = alike(kit, this.other) ? (this.away ? kit : this.other) : -1;
+        this.around();
         this.clothe(kit, this.other);
+    }
+
+    // Whose ground it is, and what the visitors on the stands wear.
+    around(): void {
+        let gfx = this.gfx!;
+        let ours = this.cast.kit;
+        gfx.raise(this.away ? this.other : ours);
+        gfx.guests = kKits[this.away ? ours : this.other].shirt;
+    }
+
+    // A match of a career, not begun yet. `pace` is how fast your man is; the
+    // others are a little faster in a better club.
+    fixture(gfx: Gfx, kit: i32, other: i32, away: bool, pace: f32): void {
+        this.build(gfx);
+        gfx.crew[0] = gfx.meshes[0];
+        this.drill = 0;
+        this.other = other;
+        this.away = away;
+        this.view.release();
+        this.anew();
+        let men = this.match.men;
+        for (let i = 0; i < men.length; i++) {
+            men[i].quick *= 1 + 0.0025 * <f32>(kRatings[i < 11 ? kit : other] - 82);
+        }
+        men[this.view.mine].quick = pace;
+        this.wear(gfx, kit);
+        this.view.advance(0);
     }
 
     private clothe(one: i32, two: i32): void {
@@ -203,9 +235,11 @@ export class Game {
     // Only this, again and again: 1 penalties, 2 corners, 3 a shoot-out.
     practise(gfx: Gfx, kit: i32, drill: i32): void {
         this.build(gfx);
-        gfx.raise(kit);
         gfx.crew[0] = gfx.meshes[0];
-        this.other = rival(kit, this.other - 1);
+        this.ended = false;
+        if (this.limit == 0) {
+            this.other = rival(kit, this.other - 1);
+        }
         this.drill = drill;
         this.shootout = new Shootout();
         this.tally = [0, 0];
@@ -264,7 +298,7 @@ export class Game {
         if (m.chance != Chance.none) {
             m.chance = Chance.none;
         }
-        this.gfx!.guests = kKits[this.theirKit].shirt;
+        this.around();
         this.pilot.clear();
         this.piece.begin(kind, star);
         this.view.release();
@@ -299,6 +333,10 @@ export class Game {
                 this.swap(false);
                 this.match.settle(end, this.match.foes[0]);
             }
+            return;
+        }
+        if (this.limit > 0 && (this.drill == 3 ? this.decided != 0 : this.tally[1] >= this.limit)) {
+            this.ended = true;
             return;
         }
         if (this.decided != 0) {
@@ -384,6 +422,9 @@ export class Game {
             if (p.on) {
                 this.go();
                 m = this.match;
+            }
+            if (this.ended) {
+                return 0;
             }
             if (this.drill == 0) {
                 m.resume();
@@ -538,7 +579,7 @@ export class Game {
                     let by = kKits[this.view.kits[m.scored]].name;
                     let real = m.scorer >= 0 ? this.view.player(m.scorer) : null;
                     if (real != null) {
-                        by = real.name + " " + (<i32>m.minute).toString() + "'";
+                        by = this.drill > 0 ? real.name : real.name + " " + (<i32>m.minute).toString() + "'";
                         if (mine) {
                             hud.ten.set(real.number.toString());
                         }

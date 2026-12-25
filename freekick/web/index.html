@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sepak FC</title>
+<meta name="claude:search" content="A 3D football game in a painted anime style, made for a phone held upright. Play matches, free kicks, penalties and corners by dragging and tapping, or live a whole career: sign for a club, train, win the league and the cup. Like a pocket football career game. The career is saved between visits.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1c2752; overflow: hidden; overscroll-behavior: none; }
+body { font: 17px/1.4 "Trebuchet MS", system-ui, sans-serif; color: #fff6df; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#wait { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; justify-items: center; padding: 24px; text-align: center; background: linear-gradient(#1c2752 0 62%, #2f9a34 62% 74%, #38a83a 74%); transition: opacity .35s; }
+#wait.gone { opacity: 0; pointer-events: none; }
+h1 { margin: 0; font: italic 900 52px/1 "Arial Narrow", Impact, sans-serif; letter-spacing: -1px; transform: rotate(-4deg); text-shadow: 3px 4px 0 #f25a3c; }
+#bar { width: min(260px, 70vw); height: 14px; background: #0f1738; border-radius: 3px; overflow: hidden; }
+#bar i { display: block; height: 100%; width: 0; background: #ffc93c; }
+p { margin: 0; max-width: 34ch; }
+@media (prefers-reduced-motion: reduce) { #wait { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Sepak FC, a football game"></canvas>
+<div id="wait"><h1>Sepak FC</h1><div id="bar"><i></i></div><p id="say">Warming up</p></div>
+<script src="rive.js"></script>
+<script>
+{
+    const KEY = "sepakfc.career";
+    const $ = (id) => document.getElementById(id);
+    const say = (text) => { $("say").textContent = text; };
+
+    // ---- What is kept: { text, at }. In this browser at once, and in the
+    // player's own private document, so that another phone has it too.
+    let mine = null;        // the newest save known here
+    let doc = null;         // the document, once it has been read
+    let played = false;     // the game has written during this visit
+    let sending = false, again = false;
+
+    const local = () => {
+        try {
+            const o = JSON.parse(localStorage.getItem(KEY));
+            return o && typeof o.text === "string" ? o : null;
+        } catch { return null; }
+    };
+    const keep = (text) => {
+        played = true;
+        mine = { text, at: Date.now() };
+        try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch {}
+        send();
+    };
+    const send = async () => {
+        if (!doc) return;
+        if (sending) { again = true; return; }
+        sending = true;
+        do {
+            again = false;
+            try { await doc.set({ ...mine }); } catch (e) { console.warn("not saved online", e); }
+        } while (again);
+        sending = false;
+    };
+    // Reads the player's document. What is there is never written over before
+    // it has been read, and an older career that loses is put aside, not lost.
+    const cloud = async () => {
+        if (!window.claude?.use) return;
+        const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+        const id = db && user ? await user.id() : null;
+        if (!id) return;
+        const d = db.doc("data/users/" + id + "/save/career");
+        const snap = await d.get();
+        if (snap.metadata?.fromCache) return;
+        const there = snap.exists ? snap.data() : null;
+        const good = there && typeof there.text === "string" && typeof there.at === "number";
+        if (good && !(mine && mine.at >= there.at)) {
+            mine = { text: there.text, at: there.at };
+            if (!played) give();
+        } else if (mine && !(good && there.at === mine.at)) {
+            if (good && played && there.text.length > 0) {
+                await db.doc("data/users/" + id + "/save/older").set({ text: there.text, at: there.at });
+            }
+            doc = d;
+            return send();
+        }
+        doc = d;
+    };
+
+    // ---- The game.
+    let store = null;
+    const give = () => { if (store && mine) store.string("saved").value = mine.text; };
+
+    const fetchGame = async () => {
+        const res = await fetch("freekick.riv");
+        if (!res.ok) throw new Error("freekick.riv " + res.status);
+        const size = 4700000, parts = [], from = res.body.getReader();
+        let got = 0;
+        for (;;) {
+            const { done, value } = await from.read();
+            if (done) break;
+            parts.push(value);
+            got += value.length;
+            $("bar").firstElementChild.style.width = Math.min(96, got / size * 96) + "%";
+        }
+        return new Blob(parts).arrayBuffer();
+    };
+
+    const start = async () => {
+        mine = local();
+        // The save may be on another phone: wait for it a moment, not for ever.
+        const asked = cloud().catch((e) => console.warn("no online save", e));
+        const [buffer] = await Promise.all([fetchGame(), Promise.race([asked, new Promise((r) => setTimeout(r, 6000))])]);
+        rive.RuntimeLoader.setWasmUrl("rive.wasm");
+        const canvas = $("game");
+        const fit = () => r.resizeDrawingSurfaceToCanvas(Math.min(window.devicePixelRatio || 1, 2));
+        const r = new rive.Rive({
+            buffer, canvas, autoplay: true, autoBind: true, enableGPUCanvas: true,
+            layout: new rive.Layout({ fit: rive.Fit.Layout }),
+            onLoad: () => {
+                store = r.globalViewModelInstance("Store");
+                if (store) {
+                    const kept = store.string("kept");
+                    kept.on(() => { if (!mine || kept.value !== mine.text) keep(kept.value); });
+                    give();
+                }
+                fit();
+                addEventListener("resize", fit);
+                requestAnimationFrame(() => requestAnimationFrame(() => $("wait").classList.add("gone")));
+            },
+            onLoadError: () => say("The game could not start in this browser. Try Chrome or Safari."),
+        });
+        window.game = r;
+    };
+    start().catch((e) => { console.error(e); say("The game did not load. Check the line and open the page again."); });
+}
+</script>
+</body>
+</html>

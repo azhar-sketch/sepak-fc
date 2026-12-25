@@ -1,0 +1,60 @@
+<Rive version="1" kind="fragment">
+    <Artboard defaultStateMachineId="0:7" clip="true" width="390" height="844" styleId="0:5" name="main" id="0:2">
+        <Fill name="Background">
+            <SolidColor colorValue="FF0B0F1A" name="Color"/>
+        </Fill>
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+        <LayoutComponent width="390" height="844" styleId="0:11" name="Root" id="0:10">
+            <LayoutComponentStyle layoutWidthScaleType="1" layoutHeightScaleType="1" widthUnitsValue="3" heightUnitsValue="3" name="Root Style" id="0:11"/>
+            <ScriptedLayout scriptAssetId="0:80" name="Game" id="0:12"/>
+        </LayoutComponent>
+        <StateMachine name="State Machine 1" id="0:7">
+            <StateMachineLayer name="Layer 1" id="0:8">
+                <AnyState/>
+                <ExitState/>
+                <EntryState/>
+            </StateMachineLayer>
+        </StateMachine>
+    </Artboard>
+    <ViewModel viewModelType="global" defaultInstanceId="0:61" name="Store" id="0:60">
+        <ViewModelPropertyString name="saved" id="0:62"/>
+        <ViewModelPropertyString name="kept" id="0:63"/>
+        <ViewModelInstance exports="true" name="Default" id="0:61">
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:62"/>
+            <ViewModelInstanceString propertyValue="" viewModelPropertyId="0:63"/>
+        </ViewModelInstance>
+    </ViewModel>
+    <ScriptAsset file="main.as" name="Main" id="0:80"/>
+    <ImageAsset file="art/badges.webp" exportFlags="1" name="badges" id="0:100"/>
+    <ImageAsset file="art/field.webp" exportFlags="1" name="field" id="0:101"/>
+    <ImageAsset file="art/signs.webp" exportFlags="1" name="signs" id="0:102"/>
+    <ImageAsset file="art/sky.webp" exportFlags="1" name="sky" id="0:103"/>
+    <ImageAsset file="art/turf.webp" exportFlags="1" name="turf" id="0:104"/>
+    <FontAsset file="fonts/BarlowCondensedBlackItalic.ttf" exportFlags="1" name="BarlowCondensedBlackItalic" id="0:105"/>
+    <FontAsset file="fonts/CaveatBrush.ttf" exportFlags="1" name="CaveatBrush" id="0:106"/>
+    <AudioAsset file="sounds/amb.mp3" exportFlags="1" name="amb" id="0:107"/>
+    <AudioAsset file="sounds/badan.mp3" exportFlags="1" name="badan" id="0:108"/>
+    <AudioAsset file="sounds/badan2.mp3" exportFlags="1" name="badan2" id="0:109"/>
+    <AudioAsset file="sounds/boo.mp3" exportFlags="1" name="boo" id="0:110"/>
+    <AudioAsset file="sounds/gemuruh.mp3" exportFlags="1" name="gemuruh" id="0:111"/>
+    <AudioAsset file="sounds/gendang1.mp3" exportFlags="1" name="gendang1" id="0:112"/>
+    <AudioAsset file="sounds/gendang2.mp3" exportFlags="1" name="gendang2" id="0:113"/>
+    <AudioAsset file="sounds/gendang3.mp3" exportFlags="1" name="gendang3" id="0:114"/>
+    <AudioAsset file="sounds/gol.mp3" exportFlags="1" name="gol" id="0:115"/>
+    <AudioAsset file="sounds/jaring.mp3" exportFlags="1" name="jaring" id="0:116"/>
+    <AudioAsset file="sounds/keluh.mp3" exportFlags="1" name="keluh" id="0:117"/>
+    <AudioAsset file="sounds/ketik.mp3" exportFlags="1" name="ketik" id="0:118"/>
+    <AudioAsset file="sounds/lega.mp3" exportFlags="1" name="lega" id="0:119"/>
+    <AudioAsset file="sounds/rumput.mp3" exportFlags="1" name="rumput" id="0:120"/>
+    <AudioAsset file="sounds/sepak1.mp3" exportFlags="1" name="sepak1" id="0:121"/>
+    <AudioAsset file="sounds/sepak2.mp3" exportFlags="1" name="sepak2" id="0:122"/>
+    <AudioAsset file="sounds/sepak3.mp3" exportFlags="1" name="sepak3" id="0:123"/>
+    <AudioAsset file="sounds/sorak.mp3" exportFlags="1" name="sorak" id="0:124"/>
+    <AudioAsset file="sounds/sorak2.mp3" exportFlags="1" name="sorak2" id="0:125"/>
+    <AudioAsset file="sounds/tangkap.mp3" exportFlags="1" name="tangkap" id="0:126"/>
+    <AudioAsset file="sounds/tepuk.mp3" exportFlags="1" name="tepuk" id="0:127"/>
+    <AudioAsset file="sounds/tiang.mp3" exportFlags="1" name="tiang" id="0:128"/>
+    <AudioAsset file="sounds/wisel1.mp3" exportFlags="1" name="wisel1" id="0:129"/>
+    <AudioAsset file="sounds/wisel2.mp3" exportFlags="1" name="wisel2" id="0:130"/>
+    <AudioAsset file="sounds/wisel3.mp3" exportFlags="1" name="wisel3" id="0:131"/>
+</Rive>

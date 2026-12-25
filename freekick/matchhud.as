@@ -110,7 +110,7 @@ export class MatchHud {
         let half: f32 = 124;
         h.slip(r, 0, 0, half * 2, 42);
         for (let s = 0; s < 2; s++) {
-            let kit = kKits[g.view.kits[s]];
+            let kit = g.view.kit(s);
             let at: f32 = s == 0 ? -half + 12 : half - 12;
             let p = this.path;
             p.reset();
@@ -365,7 +365,7 @@ export class MatchHud {
                 }
                 dot(p, x + a.x * k, y + a.z * k, 2.7 * h.k);
             }
-            let kit = kKits[g.view.kits[s]];
+            let kit = g.view.kit(s);
             this.line.color = kInk;
             this.line.thickness = 1.6;
             r.drawPath(p, this.line);
@@ -471,7 +471,7 @@ export class MatchHud {
         this.row(r, 3, "Fouls", m.fouls[0].toString(), m.fouls[1].toString());
         this.row(r, 4, "Offsides", m.offsides[0].toString(), m.offsides[1].toString());
         this.row(r, 5, "Cards", (m.yellows[0] + m.reds[0]).toString(), (m.yellows[1] + m.reds[1]).toString());
-        this.hint.set(over ? "Tap for another match" : "Tap for the second half");
+        this.hint.set(over ? "Tap to go on" : "Tap for the second half");
         h.slip(r, 0, 150, this.hint.width + 34, 34, kGold);
         this.fill.color = kNavy;
         this.hint.draw(r, 0, 156.5, this.fill, this.line, 0);

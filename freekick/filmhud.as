@@ -16,7 +16,7 @@ import { clampf } from "./physics";
 import { kBosses, kRatings } from "./roster";
 
 // Buttons.
-export enum Tap { none = 0, skip = 1, go = 2, wipe = 3, paper = 4, kit = 10, rival = 11, sheets = 12, start = 13 }
+export enum Tap { none = 0, skip = 1, go = 2, wipe = 3, paper = 4, kit = 10, rival = 11, sheets = 12, start = 13, career = 14 }
 
 export const kCup: string = "SEPAK FC CUP";
 const kGrey: Color = 0xFF8A86A0;
@@ -39,6 +39,8 @@ export function odds(ours: i32, theirs: i32): StaticArray<i32> {
 }
 
 export class FilmHud {
+    event: string = kCup;      // what is played for
+    career: string = "MY CAREER";
     records: Array<Record> = [];
     private font: Font;
     private bold: Font;
@@ -179,10 +181,13 @@ export class FilmHud {
         // The cup, and where it is played for.
         h.slip(r, mid, 45, Mathf.min(w - 24, 366), 42, kNavy);
         this.cup(r, mid - Mathf.min(w - 24, 366) * 0.5 + 24, 45);
-        this.say(r, kCup, mid + 10, 55, 27, kGold, true);
+        this.say(r, this.event, mid + 10, 55, 27, kGold, true);
         h.slip(r, mid - 92, 113, 172, 36);
         this.say(r, ground.name, mid - 92, 112, 19, kNavy, false, 156);
         this.say(r, ground.town, mid - 92, 126, 13, 0xFF5C5678, false, 156);
+        h.slip(r, mid - 92, 158, 172, 42, kTeal);
+        this.say(r, this.career, mid - 92, 167, 25, kPaper, true, 156);
+        this.spot(Tap.career, mid - 92, 158, 178, 48);
         let wide = w > tall * 1.1;
         let out: f32 = wide ? Mathf.min(mid * 0.62, 330) : 118;
         let high: f32 = wide ? tall * 0.42 : 238;
@@ -246,7 +251,7 @@ export class FilmHud {
         h.slip(r, x, y + 8, w, 74, kNavy);
         for (let s = 0; s < 2; s++) {
             let to: f32 = s == 0 ? -1 : 1;
-            let kit = kKits[g.view.kits[s]];
+            let kit = g.view.kit(s);
             this.box(r, x + to * w * 0.25, y - 4, w * 0.5 - 7, 40, 0xFF000000 | kit.shirt);
             let n = s == 0 ? g.view.mine : 11 + 7;
             let p = g.view.player(n);
@@ -373,9 +378,9 @@ export class FilmHud {
         let theirs = g.view.kits[1];
         let mid = w * 0.5;
         if (f.shot <= Day.low) {
-            this.plate(r, h, ours, "FINAL", kKits[ours].name.toUpperCase());
+            this.plate(r, h, ours, this.event == kCup ? "FINAL" : this.event, kKits[ours].name.toUpperCase());
         } else if (f.shot == Day.tunnel) {
-            this.plate(r, h, ours, kGrounds[ours].name, kKits[ours].name.toUpperCase());
+            this.plate(r, h, ours, f.ground.name, kKits[ours].name.toUpperCase());
         } else if (f.shot == Day.title) {
             // A dark band comes in from the left.
             let t = smooth(clampf((f.age - 0.3) / 0.5, 0, 1));
@@ -393,8 +398,8 @@ export class FilmHud {
             this.line.color = kCoral;
             this.line.thickness = 5;
             r.drawPath(this.path, this.line);
-            this.say(r, kCup, mid, y - 68, 38, kGold, true);
-            this.say(r, kGrounds[ours].name + ", " + kGrounds[ours].town, mid, y - 44, 20, kPaper, false, w - 40);
+            this.say(r, this.event, mid, y - 68, 38, kGold, true);
+            this.say(r, f.ground.name + ", " + f.ground.town, mid, y - 44, 20, kPaper, false, w - 40);
             h.locker.badge(r, ours, mid - 104, y + 18, 96);
             h.locker.badge(r, theirs, mid + 104, y + 18, 96);
             this.say(r, "VS", mid, y + 36, 52, kCoral, true);
@@ -413,7 +418,7 @@ export class FilmHud {
         let both = f.shot == Day.both;
         let wide = Mathf.min(w - 24, 420);
         this.box(r, mid - 38, 38, wide - 84, 34, kCoral);
-        this.say(r, kCup, mid - 38, 48, 26, kPaper, true);
+        this.say(r, this.event, mid - 38, 48, 26, kPaper, true);
         for (let s = 0; s < 2; s++) {
             if (!both && s != (f.shot == Day.ours ? 0 : 1)) {
                 continue;

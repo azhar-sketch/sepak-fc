@@ -7,6 +7,7 @@ import { Path } from "rive/path";
 import { Renderer } from "rive/renderer";
 import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
+import { Desk } from "./careerhud";
 import { DuelHud } from "./duelhud";
 import { FilmHud } from "./filmhud";
 import { MatchHud } from "./matchhud";
@@ -110,6 +111,9 @@ export class Hud {
     piece: PieceHud;
     locker: Locker;
     film: FilmHud;
+    desk: Desk;
+    count: string = "";  // of a drill
+    private counted: Label;
     before: bool = false; // the screen before a match: of the tags only the scene
     kit: i32 = 0;
     look: Look = new Look();
@@ -149,6 +153,8 @@ export class Hud {
         this.piece = new PieceHud(font, bold);
         this.locker = new Locker(font);
         this.film = new FilmHud(font, bold);
+        this.desk = new Desk(font, bold);
+        this.counted = new Label(bold, 26);
         this.moveName = new Label(font, 34);
         this.ten = new Label(bold, 40);
         this.ten.set("10");
@@ -359,6 +365,15 @@ export class Hud {
             r.restore();
         }
         this.locker.draw(r, this, this.ink, this.kit, this.look);
+        if (this.count.length > 0 && this.cinema < 0.02) {
+            this.counted.set(this.count);
+            r.save();
+            r.transform(Mat2D.withScale(this.k, this.k));
+            this.slip(r, 62, 40, 96, 40, kNavy);
+            this.fill.color = kGold;
+            this.counted.draw(r, 62, 49.5, this.fill, this.ink, 0);
+            r.restore();
+        }
         if (this.hint && this.locker.open <= 0 && !this.aiming && this.result.length == 0) {
             this.small.set(this.hintText);
             let w = this.small.width + 34;

@@ -10,10 +10,12 @@ import { Renderer } from "rive/renderer";
 import { Vector } from "rive/vector";
 import { Bone } from "./body";
 import { Camera } from "./camera";
+import { Career, kFinal, kSemi } from "./career";
+import { Order, Page } from "./careerhud";
 import { Cast, Mood } from "./cast";
 import { Cine } from "./cine";
-import { Film, Reel, Day, Deal } from "./film";
-import { Tap } from "./filmhud";
+import { Film, Reel, Room, Day, Deal } from "./film";
+import { Tap, kCup } from "./filmhud";
 import { Fx } from "./fx";
 import { Game } from "./game";
 import { Ghosts, kShotColors } from "./ghost";
@@ -33,9 +35,10 @@ import {
 } from "./physics";
 import { Act, Duel, News } from "./duel";
 import { Sound } from "./sound";
+import { Store } from "./store";
 import { kRunNames } from "./runup";
 
-enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6, film = 7 }
+enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6, film = 7, life = 8 }
 
 const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
@@ -82,6 +85,19 @@ export class Main extends Layout {
     finger: Vector = Vector.xy(0, 0);
     last: Vector = Vector.xy(0, 0); // and where it was before, on a corner
 
+    // A career.
+    living: bool = false;
+    store: Store = new Store();
+    kept: string = "";       // the life as it was last kept
+    drilling: bool = false;  // a training on the painted pitch
+    shots: i32 = 0;
+    good: i32 = 0;
+    blown: f32 = 0;          // since the last whistle
+    deciding: bool = false;  // a cup match on penalties
+    ours: i32 = 0;
+    them: i32 = 0;
+    own: i32 = 0;
+
     phase: Phase = Phase.aim;
     clock: f32 = 0;
     age: f32 = 0;      // since the phase began
@@ -127,6 +143,10 @@ export class Main extends Layout {
     }
 
     override init(context: Context): bool {
+        this.store.open(context);
+        if (this.gfx != null) {
+            return true; // only the page has come later
+        }
         this.spotZ = Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX);
         let gfx = Gfx.create(context, this.net);
         let hud = Hud.create(context);
@@ -261,7 +281,7 @@ export class Main extends Layout {
             hud.result = "";
             hud.move = "";
             hud.aiming = false;
-            hud.tags = !back;
+            hud.tags = !back && !this.living;
             hud.choosing = this.scene == 0;
             hud.locker.open = 0;
             hud.duel.over = -1;
@@ -288,7 +308,9 @@ export class Main extends Layout {
     // One of its buttons.
     choice(hud: Hud, tap: Tap): void {
         let gfx = this.gfx!;
-        if (tap == Tap.kit) {
+        if (tap == Tap.career) {
+            this.enterLife(hud);
+        } else if (tap == Tap.kit) {
             this.open();
         } else if (tap == Tap.rival) {
             this.game.against(gfx, hud.kit);
@@ -298,6 +320,238 @@ export class Main extends Layout {
             hud.before = false;
             this.phase = Phase.film;
             this.film.show(gfx, Reel.day, tap == Tap.sheets ? Day.ours : 0, tap == Tap.sheets ? <i32>Day.both : -1);
+        }
+    }
+
+    // ---- A career ----
+
+    // Into it: where he left it, or a new man.
+    enterLife(hud: Hud): void {
+        if (this.kept.length == 0) {
+            this.kept = this.store.old;
+        }
+        let old = this.kept.length > 0 ? Career.load(this.kept) : null;
+        let desk = hud.desk;
+        this.living = true;
+        desk.editing = false;
+        if (old != null) {
+            desk.life = old;
+        } else {
+            desk.life = new Career();
+            desk.seed = <u32>(Math.random() * 1000000) + 1;
+        }
+        this.showLife(hud, old != null ? Page.home : Page.create);
+    }
+
+    // The papers are on the desk again.
+    showLife(hud: Hud, page: Page): void {
+        this.game.limit = 0;
+        this.game.ended = false;
+        this.game.view.release();
+        this.scene = kMatch;
+        this.visit = Chance.none;
+        this.drilling = false;
+        this.deciding = false;
+        this.dragging = false;
+        this.phase = Phase.life;
+        this.joyWant = 0;
+        this.trailCount = 0;
+        this.fx.clear();
+        hud.before = false;
+        hud.tags = false;
+        hud.hint = false;
+        hud.choosing = false;
+        hud.aiming = false;
+        hud.count = "";
+        hud.result = "";
+        hud.move = "";
+        hud.locker.open = 0;
+        hud.desk.go(page);
+        this.shape(hud);
+        this.backdrop(hud, true);
+    }
+
+    // He as he looks now, among his club's men.
+    private shape(hud: Hud): void {
+        let c = hud.desk.life;
+        let man = c.player;
+        hud.kit = c.club;
+        this.cast.turn(this.gfx!, man, c.club, c.slot);
+        this.film.star = man;
+        this.film.club = c.club;
+        this.name(hud);
+    }
+
+    // The room behind a page.
+    private backdrop(hud: Hud, now: bool): void {
+        let c = hud.desk.life;
+        let f = this.film;
+        let p = hud.desk.page;
+        let room = p == Page.create || p == Page.keys || p == Page.report ? Room.pitch : p == Page.league || p == Page.end ? Room.cups : p == Page.news || p == Page.press ? Room.press
+            : p == Page.city || (p == Page.shop && hud.desk.goods > 0) ? Room.street : p == Page.phone || p == Page.shop ? Room.flat : Room.locker;
+        let glad = p == Page.report ? c.lastUs > c.lastThem || c.lastWon == 1 : p == Page.end && c.end != null && c.end!.prizes.length > 0;
+        let shelf = c.leagues + c.cups + c.awards;
+        if (!now && f.shot == <i32>room && f.glad == glad && f.house == c.house && f.ride == c.car && f.shelf == shelf) {
+            return;
+        }
+        f.glad = glad;
+        f.near = p != Page.report;
+        f.house = c.house;
+        f.ride = c.car;
+        f.shelf = shelf;
+        f.show(this.gfx!, Reel.life, <i32>room);
+    }
+
+    // Back to the screen of single matches.
+    leaveLife(hud: Hud): void {
+        this.living = false;
+        this.game.limit = 0;
+        this.game.away = false;
+        this.game.fresh = true;
+        hud.film.event = kCup;
+        this.cast.turn(this.gfx!, null, hud.kit, 0);
+        this.film.stop(this.gfx!);
+        this.scene = kMatch;
+        hud.play.set(kScenes[kMatch]);
+        this.name(hud);
+        this.reset();
+    }
+
+    // One of the buttons on the papers.
+    work(hud: Hud, id: i32): void {
+        let desk = hud.desk;
+        this.sound!.tick();
+        let from = desk.life.club;
+        desk.tap(id);
+        let order = desk.order;
+        desk.order = Order.none;
+        if (desk.dirty && desk.page != Page.create && desk.page != Page.keys) {
+            this.keep(desk.life);
+        }
+        desk.dirty = false;
+        if (order == Order.leave) {
+            this.leaveLife(hud);
+            return;
+        } else if (order == Order.play) {
+            this.fixture(hud);
+            return;
+        } else if (order == Order.train) {
+            this.train(hud, desk.drill);
+            return;
+        } else if (order == Order.sign) {
+            let moved = id == 120 || desk.life.sign(desk.pick);
+            this.keep(desk.life);
+            this.shape(hud);
+            if (moved) {
+                this.film.from = id == 120 ? 0 : from;
+                hud.film.clear();
+                this.phase = Phase.film;
+                this.film.show(this.gfx!, Reel.deal);
+                return;
+            }
+            desk.go(Page.home);
+        } else if (order == Order.look) {
+            this.shape(hud);
+            this.backdrop(hud, true);
+        } else if (order == Order.sound) {
+            let sound = this.sound!;
+            sound.on = !sound.on;
+            hud.sound = sound.on;
+        }
+        if (from != desk.life.club) { // let go by his club
+            this.shape(hud);
+            this.backdrop(hud, true);
+        }
+        this.backdrop(hud, false);
+    }
+
+    keep(c: Career): void {
+        this.kept = c.on ? c.save() : "";
+        this.store.write(this.kept);
+    }
+
+    // His match, with the ride to the ground first.
+    private fixture(hud: Hud): void {
+        let c = hud.desk.life;
+        let f = c.next;
+        if (f == null) {
+            return;
+        }
+        let g = this.game;
+        this.film.stop(this.gfx!);
+        g.limit = 0;
+        g.fixture(this.gfx!, c.club, f.other(c.club), f.away == c.club, 0.90 + 0.0025 * <f32>(c.power - 50) - (c.energy < 40 ? 0.0015 * <f32>(40 - c.energy) : 0));
+        hud.film.event = f.round == kFinal ? "THE CUP FINAL" : f.round == kSemi ? "CUP SEMI-FINAL" : "LEAGUE ROUND " + (f.round + 1).toString();
+        this.counted = false;
+        this.phase = Phase.film;
+        this.film.show(this.gfx!, Reel.day);
+    }
+
+    // The last whistle has gone, and a finger wants to go on.
+    private whistle(hud: Hud): void {
+        let g = this.game;
+        let c = hud.desk.life;
+        this.ours = g.match.goals[0];
+        this.them = g.match.goals[1];
+        this.own = g.match.by[c.slot];
+        hud.result = "";
+        if (this.ours == this.them && c.next != null && c.next!.round >= kSemi) {
+            this.deciding = true;
+            g.limit = 1;
+            g.practise(this.gfx!, c.club, 3);
+            hud.wipe = 1;
+            hud.hint = true;
+            hud.hintText = "Level! It goes to penalties";
+            return;
+        }
+        this.settled(hud, false);
+    }
+
+    private settled(hud: Hud, won: bool): void {
+        let c = hud.desk.life;
+        c.played(this.ours, this.them, this.own, won);
+        this.keep(c);
+        hud.wipe = 1;
+        this.showLife(hud, Page.report);
+    }
+
+    // Five tries: 0 penalties, 1 corners, 2 free kicks, 3 one against one.
+    private train(hud: Hud, what: i32): void {
+        let g = this.game;
+        this.film.stop(this.gfx!);
+        g.away = false;
+        hud.wipe = 1;
+        if (what < 2) {
+            g.limit = 5;
+            this.scene = kMatch + 1 + what;
+        } else {
+            this.scene = what - 2;
+            this.drilling = true;
+            this.shots = 0;
+            this.good = 0;
+            hud.count = "0 / 0";
+        }
+        this.waves = 0;
+        this.kicks = 0;
+        this.reset();
+    }
+
+    private trained(hud: Hud, good: i32): void {
+        let c = hud.desk.life;
+        c.train(good);
+        this.keep(c);
+        hud.wipe = 1;
+        this.showLife(hud, Page.city);
+    }
+
+    // The next try, if there is one.
+    again(): void {
+        if (this.drilling && this.shots >= 5) {
+            this.cast.reset(true);
+            this.cine.stop();
+            this.trained(this.hud!, this.good);
+        } else {
+            this.reset();
         }
     }
 
@@ -358,11 +612,16 @@ export class Main extends Layout {
         let brief = f.brief;
         f.stop(this.gfx!);
         hud.wipe = 1;
+        if (this.living && !day) {
+            this.showLife(hud, Page.home);
+            return;
+        }
         if (!day || brief) {
             this.reset();
             return;
         }
         this.phase = Phase.match;
+        hud.choosing = false;
         this.game.wear(this.gfx!, hud.kit);
         this.game.view.cut();
         hud.hint = false;
@@ -391,6 +650,16 @@ export class Main extends Layout {
             this.choose(hud, hud.locker.at(hud, event.position));
             return;
         }
+        if (this.phase == Phase.life) {
+            if (!this.dragging) {
+                this.dragging = true;
+                this.pointer = event.id;
+                this.grab = event.position;
+                this.finger = event.position;
+                hud.desk.held = hud.desk.at(event.position);
+            }
+            return;
+        }
         if (this.phase == Phase.film) {
             if (!this.dragging) {
                 this.dragging = true;
@@ -411,7 +680,11 @@ export class Main extends Layout {
                 return;
             }
             let g = this.game;
-            if (g.match.stage == Stage.over) {
+            if (g.match.stage == Stage.over && this.living) {
+                if (this.blown > 0.7) {
+                    this.whistle(hud);
+                }
+            } else if (g.match.stage == Stage.over) {
                 g.start(this.gfx!, hud.kit);
                 this.idleMatch(hud);
                 this.setUp();
@@ -437,7 +710,10 @@ export class Main extends Layout {
                 this.leave(hud);
                 return;
             }
-            this.reset();
+            this.again();
+            if (this.living && !this.drilling) {
+                return;
+            }
         }
         if (this.phase == Phase.duel && this.duel.act != Act.wait) {
             if (this.duel.act == Act.read) {
@@ -475,7 +751,19 @@ export class Main extends Layout {
         }
         event.hit();
         let moved = event.position.x - this.finger.x;
+        let slid = event.position.y - this.finger.y;
         this.finger = event.position;
+        if (this.phase == Phase.life) {
+            let desk = hud.desk;
+            if ((event.position - this.grab).length() > 9 * hud.k) {
+                desk.held = -1;
+            }
+            if (desk.held < 0) {
+                desk.drag(slid);
+                this.film.spin += desk.page == Page.create ? moved * -0.010 : 0;
+            }
+            return;
+        }
         if (this.phase == Phase.dress) {
             if (hud.locker.at(hud, event.position) == Rack.none) {
                 this.turn += moved * 0.012;
@@ -515,6 +803,14 @@ export class Main extends Layout {
         this.finger = event.position;
         this.dragging = false;
         if (this.phase == Phase.dress) {
+            return;
+        }
+        if (this.phase == Phase.life) {
+            let id = hud.desk.held;
+            hud.desk.held = -1;
+            if (id >= 0 && hud.desk.at(event.position) == id && hud.wipe <= 0) {
+                this.work(hud, id);
+            }
             return;
         }
         if (this.phase == Phase.film) {
@@ -618,6 +914,7 @@ export class Main extends Layout {
             this.dragging = false;
             hud.aiming = false;
             hud.duel.over = -1;
+            hud.desk.held = -1;
             this.game.pilot.cancel();
         }
     }
@@ -717,7 +1014,7 @@ export class Main extends Layout {
 
     // The tags are back, and a tap goes on with the match.
     idleMatch(hud: Hud): void {
-        hud.tags = true;
+        hud.tags = !this.living;
         hud.hint = true;
         hud.hintText = this.game.fresh ? "Tap to kick off" : "Tap to play on";
     }
@@ -936,7 +1233,7 @@ export class Main extends Layout {
             this.dress(dt, hud);
             return true;
         }
-        if (this.phase == Phase.film || hud.before) {
+        if (this.phase == Phase.film || this.phase == Phase.life || hud.before) {
             this.roll(dt, hud, gfx);
             return true;
         }
@@ -1002,7 +1299,10 @@ export class Main extends Layout {
             this.enjoy(dt, hud);
             if (this.cast.mood == Mood.goal ? this.cast.partyAge > this.cast.party.long && hud.wipe <= 1 : this.age > 2.4) {
                 if (this.visit == Chance.none) {
-                    this.reset();
+                    this.again();
+                    if (this.phase == Phase.life) {
+                        return true;
+                    }
                 } else if (hud.wipe > 0 && hud.wipe <= 1) {
                     this.leave(hud);
                     return true;
@@ -1035,6 +1335,9 @@ export class Main extends Layout {
         hud.cinema = 0;
         hud.advance(dt, true);
         hud.match.advance(dt, this.game);
+        if (this.phase == Phase.life) {
+            hud.desk.advance(dt);
+        }
         if (f.done && this.phase == Phase.film) {
             this.after(hud);
         }
@@ -1044,6 +1347,15 @@ export class Main extends Layout {
     play(real: f32, hud: Hud): void {
         let g = this.game;
         let dt = g.advance(real, hud, this.fx, this.net, this.ghosts);
+        if (g.ended) {
+            g.ended = false;
+            if (this.deciding) {
+                this.settled(hud, g.shootout.winner > 0);
+            } else {
+                this.trained(hud, g.tally[0]);
+            }
+            return;
+        }
         if (g.match.chance != Chance.none) {
             if (this.visit == Chance.none) {
                 this.visit = g.match.chance;
@@ -1091,7 +1403,7 @@ export class Main extends Layout {
         let aims = q.on && q.step == Step.aim;
         if (q.on) {
             hud.choosing = q.kind == Kind.penalty;
-            hud.tags = g.drill > 0 && aims;
+            hud.tags = g.drill > 0 && aims && !this.living;
         } else if (g.playing) {
             hud.choosing = false;
         }
@@ -1107,7 +1419,8 @@ export class Main extends Layout {
         if (g.match.stage != Stage.goal && hud.resultAge > 1.6) {
             hud.result = "";
         }
-        if (g.match.stage == Stage.over && !this.counted) {
+        this.blown = g.match.stage == Stage.over ? this.blown + real : 0;
+        if (g.match.stage == Stage.over && !this.counted && !this.living) {
             this.counted = true;
             let goals = g.match.goals;
             hud.film.records[g.view.kits[0]].add(goals[0], goals[1]);
@@ -1251,6 +1564,11 @@ export class Main extends Layout {
             }
         }
         this.phase = Phase.done;
+        if (this.drilling) {
+            this.shots++;
+            this.good += result == "GOAL" ? 1 : 0;
+            this.hud!.count = this.good.toString() + " / " + this.shots.toString();
+        }
         this.waves++;
         this.cast.feel(result == "GOAL" || result == "WON IT" ? Mood.goal : result == "SAVED" ? Mood.saved
             : result == "CONCEDED" ? Mood.none : Mood.missed);
@@ -1281,14 +1599,14 @@ export class Main extends Layout {
         gfx.fxCount = 0;
         gfx.match = this.phase == Phase.match;
         gfx.whole = false;
-        if (this.phase == Phase.film || hud.before) {
+        if (this.phase == Phase.film || this.phase == Phase.life || hud.before) {
             this.drawFilm(renderer, gfx, hud);
             return;
         }
         // At home on the painted field; every club has a ground of its own.
         gfx.ground = gfx.match || hud.kit > 0;
         if (gfx.ground) {
-            gfx.raise(this.phase == Phase.match ? this.game.ourKit : hud.kit);
+            gfx.raise(this.phase == Phase.match || this.visit != Chance.none ? this.game.yard : hud.kit);
         }
         if (gfx.match) {
             this.drawMatch(renderer, gfx, hud);
@@ -1337,7 +1655,7 @@ export class Main extends Layout {
         let f = this.film;
         gfx.ground = true;
         gfx.raise(f.home);
-        gfx.guests = f.reel == Reel.deal ? kKits[f.club].shirt : kKits[this.game.view.kits[1]].shirt;
+        gfx.guests = kKits[f.reel == Reel.deal || f.reel == Reel.life ? f.club : this.game.away ? this.game.view.kits[0] : this.game.view.kits[1]].shirt;
         this.placeBall(gfx, f.ball);
         f.write(gfx);
         gfx.ghostCount = 0;
@@ -1349,7 +1667,9 @@ export class Main extends Layout {
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
         renderer.restore();
-        if (hud.before) {
+        if (this.phase == Phase.life) {
+            hud.desk.draw(renderer, hud);
+        } else if (hud.before) {
             hud.film.drawHub(renderer, hud, this.game);
         } else {
             hud.film.draw(renderer, hud, f);

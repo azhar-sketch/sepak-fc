@@ -10,7 +10,7 @@ import { Cine } from "./cine";
 import { Flow, ease } from "./clip";
 import { Mover, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
-import { Kit, kKeeperKit, kKits } from "./kit";
+import { Kit, kAway, kKeeperKit, kKits } from "./kit";
 import { RefView, kFirstRef } from "./refview";
 import { Player, playerOf } from "./roster";
 import { Card, Deed, Man, Match, Restart, Stage, kLong, kMen, kNumbers, kWide, up } from "./match";
@@ -33,6 +33,8 @@ function apart(a: u32, b: u32): i32 {
     }
     return far;
 }
+
+export function alike(a: i32, b: i32): bool { return apart(kKits[a].shirt, kKits[b].shirt) <= 270; }
 
 // The next club that cannot be mistaken for `kit`.
 export function rival(kit: i32, after: i32): i32 {
@@ -115,6 +117,7 @@ export class MatchView {
     camera: Camera = new Camera();
     cine: Cine = new Cine();
     kits: StaticArray<i32> = [0, 5];
+    away: i32 = -1;            // the club in its other shirt, if one is
     seen: StaticArray<bool> = new StaticArray<bool>(kMen);
     party: i32 = -1;           // seconds into the film of a goal, below 0 for none
     filming: bool = false;
@@ -166,7 +169,14 @@ export class MatchView {
 
     // The real player he is, if his team has any.
     player(i: i32): Player? {
-        return playerOf(this.kits[i / 11], i % 11);
+        let self = this.cast.self;
+        return self != null && i == this.mine ? self : playerOf(this.kits[i / 11], i % 11);
+    }
+
+    // What a side has on.
+    kit(side: i32): Kit {
+        let k = this.kits[side];
+        return k == this.away ? kAway[k] : kKits[k];
     }
 
     nameOf(i: i32): string {
@@ -218,7 +228,7 @@ export class MatchView {
                 p[10] = kHairLights[hair];
                 a.face = <f32>((i * 3 + 1) % 4);
             }
-            let k = i % 11 == 0 ? ((i == 0) != this.swapped ? kKeeperKit : kOtherKeeper) : kKits[this.kits[i / 11]];
+            let k = i % 11 == 0 ? ((i == 0) != this.swapped ? kKeeperKit : kOtherKeeper) : this.kit(i / 11);
             k.dress(p);
             a.pattern = <f32>k.pattern;
             if (i % 11 == 0) {

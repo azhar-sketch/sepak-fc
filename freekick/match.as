@@ -169,6 +169,7 @@ export class Match {
     meetZ: f32 = 0;
     meetSide: f32 = 1;        // which side of the man the referee is, in x
     scorer: i32 = -1;
+    by: StaticArray<i32> = new StaticArray<i32>(22); // goals of each man, but own goals
     ownGoal: bool = false;
     scored: i32 = 0;          // which side
     inside: bool = false;     // the ball is in a net
@@ -1626,6 +1627,7 @@ export class Match {
             this.scored = side;
             this.scorer = man;
             this.ownGoal = false;
+            this.by[man]++;
             this.lineUp(1 - side);
             this.enter(Stage.play);
             this.tell(What.start, -1);
@@ -1948,6 +1950,7 @@ export class Match {
         let l = this.last;
         this.ownGoal = l == null || l.side != side;
         this.scorer = l == null ? side * kTeam + 9 : this.ownGoal ? this.nearest(side, this.ball.pos.x, this.ball.pos.z)!.id : l.id;
+        this.by[this.scorer] += this.ownGoal ? 0 : 1;
         this.enter(Stage.goal);
         this.owner = null;
         this.aim = null;
