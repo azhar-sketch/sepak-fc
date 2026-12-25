@@ -223,6 +223,7 @@ export class Duel {
         this.acted = false;
         this.hit = false;
         this.foe.stand(null);
+        this.owner.groove = 0;
         // Which foot: the flows leave to a man's own right.
         let right = this.dir * -this.forward > 0;
         this.owner.play((right ? this.skills : this.others)[<i32>this.skill]);
@@ -355,6 +356,8 @@ export class Duel {
         let own = this.owner;
         let f = this.forward;
         let man = this.attack ? this.foe : this.me;
+        // Shoulders rolling, he waits for his moment; less when they are a sign.
+        own.groove = this.attack ? 1 : 0.35;
         own.advance(dt, own.a.x, own.a.z + f * this.speed * dt, f < 0 ? Mathf.PI : 0);
         let gap = Mathf.abs(own.a.z - man.a.z);
         this.shadow(dt, man, f * (this.speed + (kGap - gap) * 3), 2);

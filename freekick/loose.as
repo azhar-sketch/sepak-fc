@@ -42,6 +42,7 @@ export class Loose {
     // The wrists: bent back, and turned in towards the body.
     wristL: f32 = 0;
     wristR: f32 = 0;
+    drawn: f32 = 0; // 1 when the pose itself says where the weight is
     private limbs: Array<Swing> = [];   // chest, head and arms, from P.chestPitch to P.elbowR
     private hands: Array<Swing> = [new Swing(), new Swing()];
     private load: Swing = new Swing();  // 1 when the right leg has the weight, -1 the left
@@ -68,11 +69,11 @@ export class Loose {
 
         // Weight on one leg. The bent one carries less; when he waits he
         // changes over now and then.
-        let calm = (1 - ease(speed / 0.7)) * (1 - free) * (1 - ease((Mathf.max(v[P.kneeL], v[P.kneeR]) - 0.7) / 0.6));
+        let calm = (1 - this.drawn) * (1 - ease(speed / 0.7)) * (1 - free) * (1 - ease((Mathf.max(v[P.kneeL], v[P.kneeR]) - 0.7) / 0.6));
         calm = run ? this.still.step(calm, 6, 1, dt) : this.keep(this.still, calm, fresh);
         let turn = Mathf.sin(this.time * 0.62);
         turn = turn / Mathf.sqrt(turn * turn + 0.02) * calm;
-        let want = clampf((v[P.kneeL] - v[P.kneeR]) * 1.5 + turn, -1, 1) * (1 - free);
+        let want = clampf((v[P.kneeL] - v[P.kneeR]) * 1.5 + turn, -1, 1) * (1 - free) * (1 - this.drawn);
         let load = run ? this.load.step(want, 13, 0.85, dt) : this.keep(this.load, want, fresh);
         let rest = turn * 0.5; // the free leg is let go
         v[P.legL] += Mathf.max(rest, 0) * 0.34;

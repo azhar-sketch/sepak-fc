@@ -45,7 +45,7 @@ export class Actor {
     private lastHips: Vector = Vector.xyz(0, 0, 0);
     private lastMove: Vector = Vector.xyz(0, 0, 0);
     private fresh: bool = true;
-    private loose: Loose;
+    loose: Loose;
     private push: Vector = Vector.xyz(0, 0, 0); // what the hips are pushed with, m/s2, evened out
     private prior: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
     private velocity: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
@@ -71,6 +71,7 @@ export class Actor {
 
     settle(): void {
         this.fresh = true;
+        this.loose.drawn = 0;
     }
 
     // Bones from the pose.

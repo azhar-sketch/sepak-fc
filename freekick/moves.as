@@ -102,61 +102,123 @@ export function intents(): Array<Read> {
     ];
 }
 
-function ready(): Pose {
-    return new Pose().hips(0, 0.18).chest(0.12).head(-0.06)
-        .armL(0.10, 0.50, 0.85, 0.2).armR(-0.05, 0.50, 0.85, 0.2).legL(0.42, 0.12, 0.62).legR(0.02, 0.12, 0.55);
+function ready(): Pose { // low, on his toes, one foot ahead
+    return new Pose().hips(0, 0.20, -0.06).chest(0.14, 0.12).head(-0.08, -0.04)
+        .armL(-0.22, 0.42, 0.80, -0.10).armR(0.28, 0.36, 0.95, -0.15).legL(0.44, 0.12, 0.66).legR(0.00, 0.12, 0.55);
 }
 
-function away(): Pose { // the first long stride after the trick
-    return new Pose().hips(0, 0.36).chest(0.16, 0.20).head(-0.14)
-        .armL(-0.75, 0.30, 1.2).armR(0.85, 0.26, 1.3).legL(1.00, 0.04, 1.10).legR(-0.62, 0.06, 0.35, -0.5);
+// The first long strides after the trick, low and leaning in. An arm always
+// goes with the opposite leg.
+function away(): Pose {
+    return new Pose().hips(0, 0.40, -0.16).chest(0.18, 0.40, 0.06).head(-0.24, -0.20)
+        .armL(-0.90, 0.32, 1.35, -0.1).armR(1.00, 0.16, 1.45, -0.3).legL(1.05, 0.04, 1.15).legR(-0.66, 0.06, 0.35, -0.5);
+}
+
+function striding(): Pose { // the one after that
+    return new Pose().hips(0, 0.30, 0.14).chest(0.16, -0.32, -0.04).head(-0.16, 0.14)
+        .armL(0.80, 0.18, 1.35, -0.3).armR(-0.75, 0.30, 1.20, -0.1).legL(-0.52, 0.06, 0.40, -0.4).legR(0.88, 0.04, 1.00);
+}
+
+// The push off the left leg, out to the right: hips first, shoulders after.
+function burstRight(low: f32): Pose {
+    return new Pose().hips(0, 0.30 + low, -0.42).set(P.roll, -0.28).chest(0.20, 0.10, -0.36).head(-0.16, -0.34).set(P.headRoll, 0.22)
+        .armL(0.95, 0.22, 1.20, -0.35).armR(-0.80, 0.62, 0.95).legL(-0.42, 0.06, 0.24, -0.50).legR(0.80, 0.34, 0.95);
 }
 
 // The body in each trick, over its time from 0 to 1. All leave to his right.
+// A trick is sold from the waist up: head and shoulders go the wrong way, far
+// and early, while the hips stay by the ball and the foot stays low.
 export function skillFlows(): Array<Flow> {
     let step = new Flow().key(0, ready())
-        .key(0.15, new Pose().hips(0, 0.14, -0.10).set(P.roll, 0.22).chest(0.10, 0.14, 0.12).head(0.20).armL(0.20, 1.00, 0.6).armR(-0.20, 0.70, 0.8).legL(0.92, 0.34, 0.62).legR(0.10, 0.14, 0.66))
-        .key(0.36, new Pose().hips(0, 0.22, 0.14).set(P.roll, 0.48).chest(0.12, 0.10, 0.24).head(0.02).armL(0.05, 1.15, 0.5).armR(0.30, 0.55, 1.0).legL(0.52, 0.58, 0.98).legR(0.05, 0.30, 0.38))
-        .key(0.56, new Pose().hips(0, 0.26, -0.30).set(P.roll, -0.36).chest(0.16, -0.10, -0.16).head(-0.10).armL(-0.45, 0.80, 0.8).armR(0.50, 0.75, 0.8).legL(-0.30, 0.52, 0.22, -0.4).legR(0.66, 0.30, 0.80))
-        .key(0.80, away()).key(1, ready());
+        // A little the other way first, the foot comes up and in.
+        .key(0.09, new Pose().hips(0, 0.18, 0.12).set(P.roll, -0.12).chest(0.12, -0.16, -0.14).head(0.16, 0.0)
+            .armL(0.35, 0.40, 1.00, -0.2).armR(-0.25, 0.42, 0.75).legL(0.62, -0.10, 0.80).legR(0.06, 0.12, 0.66))
+        // Round the front of the ball, low, the leg almost straight.
+        .key(0.21, new Pose().hips(0, 0.22, 0.02).set(P.roll, 0.20).chest(0.16, 0.30, 0.26).head(0.02, 0.34).set(P.headRoll, -0.16)
+            .armL(-0.30, 0.85, 0.60).armR(0.70, 0.30, 1.05, -0.35).legL(0.92, 0.20, 0.30, 0.1).legR(0.36, 0.14, 1.02))
+        // Down on it: the left shoulder drops, the right one swings over.
+        .key(0.36, new Pose().hips(0, 0.32, 0.16).set(P.roll, 0.42).chest(0.24, 0.42, 0.46).head(-0.10, 0.36).set(P.headRoll, -0.38)
+            .armL(-0.62, 0.72, 0.85).armR(0.95, 0.52, 0.85, -0.3).legL(0.58, 0.60, 1.18).legR(0.02, 0.42, 0.34))
+        .key(0.55, burstRight(0.06))
+        .key(0.70, away()).key(0.86, striding()).key(1, ready());
     step.finish();
     return [
+        // Nutmeg: a shrug to the left opens the legs, then a poke with the right.
         done(new Flow().key(0, ready())
-            .key(0.22, new Pose().hips(0, 0.20, 0.10).set(P.roll, 0.14).chest(0.16, -0.12).head(0.30).armL(0.30, 0.95, 0.6).armR(-0.45, 0.50, 0.9).legL(0.30, 0.10, 0.62).legR(-0.62, 0.08, 0.95, -0.3))
-            .key(0.48, new Pose().hips(0, 0.16, 0.16).set(P.roll, 0.10).chest(0.16, 0.16).head(0.26).armL(-0.35, 0.80, 0.7).armR(0.40, 0.70, 0.7).legL(0.06, 0.10, 0.44).legR(0.72, 0.04, 0.16, 0.2))
-            .key(0.72, away()).key(1, ready())),
+            .key(0.14, new Pose().hips(0, 0.22, 0.08).set(P.roll, 0.28).chest(0.16, 0.34, 0.34).head(-0.04, 0.34).set(P.headRoll, -0.26)
+                .armL(-0.45, 0.80, 0.70).armR(0.75, 0.42, 0.95, -0.3).legL(0.46, 0.44, 0.92).legR(0.00, 0.26, 0.42))
+            .key(0.30, new Pose().hips(0, 0.24, -0.26).set(P.roll, 0.10).chest(0.20, 0.36, 0.05).head(0.34, 0.0)
+                .armL(-0.55, 0.62, 0.80).armR(0.62, 0.40, 0.95, -0.2).legL(0.34, 0.14, 0.78).legR(-0.66, 0.10, 1.10, -0.3))
+            .key(0.48, new Pose().hips(0, 0.10, 0.30).set(P.roll, 0.14).chest(0.22, -0.44, 0.08).head(0.24, 0.10)
+                .armL(0.80, 0.42, 0.90, -0.3).armR(-0.72, 0.66, 0.65).legL(0.04, 0.10, 0.52).legR(0.80, 0.04, 0.16, 0.2))
+            .key(0.61, burstRight(0))
+            .key(0.76, away()).key(0.90, striding()).key(1, ready())),
         step,
+        // Cruyff: the whole body says shot, and then the foot closes over the ball.
         done(new Flow().key(0, ready())
-            .key(0.22, new Pose().hips(0, -0.04, -0.36).set(P.roll, 0.22).chest(-0.04, -0.26).head(0.24).armL(0.40, 1.30, 0.4).armR(-0.60, 0.65, 0.7).legL(0.34, 0.06, 0.40).legR(-0.88, 0.10, 1.45, -0.6))
-            .key(0.42, new Pose().hips(0, 0.26, 0.42).set(P.roll, 0.20).chest(0.22, 0.20).head(0.40).armL(-0.20, 1.10, 0.6).armR(0.30, 0.90, 0.7).legL(0.20, 0.12, 0.72).legR(0.72, -0.24, 0.66, 0.35))
-            .key(0.60, new Pose().hips(0, 0.24, -0.50).set(P.roll, -0.28).chest(0.16, -0.24).head(0.04).armL(0.10, 0.95, 0.7).armR(-0.10, 0.85, 0.8).legL(-0.10, 0.34, 0.45, -0.3).legR(0.62, 0.24, 0.86))
-            .key(0.82, away()).key(1, ready())),
+            .key(0.21, new Pose().hips(0, -0.06, -0.46).set(P.roll, 0.26).chest(-0.08, 0.52, 0.06).head(0.22, -0.02)
+                .armL(-0.35, 1.35, 0.40).armR(0.55, 0.60, 0.90, -0.2).legL(0.36, 0.08, 0.50).legR(-1.05, 0.12, 1.55, -0.6))
+            .key(0.34, new Pose().hips(0, 0.22, 0.20).set(P.roll, 0.24).chest(0.26, -0.20, 0.10).head(0.40, 0.0)
+                .armL(0.62, 0.95, 0.65, -0.2).armR(-0.55, 0.72, 0.70).legL(0.26, 0.12, 0.86).legR(0.76, -0.14, 0.52, 0.3))
+            .key(0.45, new Pose().hips(0, 0.36, 0.44).set(P.roll, 0.30).chest(0.30, 0.24, 0.24).head(0.30, -0.36)
+                .armL(-0.30, 0.95, 0.75).armR(0.62, 0.55, 1.05, -0.3).legL(0.38, 0.22, 1.12).legR(0.50, -0.30, 0.80, 0.35))
+            .key(0.60, burstRight(0.10))
+            .key(0.75, away()).key(0.90, striding()).key(1, ready())),
+        // Roulette: the head goes round first, then the shoulders; the arms are
+        // wide to start the turn, close to the body in it, and wide to stop it.
         done(new Flow().key(0, ready())
-            .key(0.18, new Pose().hips(0, 0.02).chest(0.06).head(0.30).armL(0.10, 1.05, 0.45).armR(0.10, 1.05, 0.45).legL(0.06, 0.10, 0.36).legR(0.92, 0.02, 0.86, 0.30))
-            .key(0.44, new Pose().hips(0, 0.10).set(P.roll, -0.14).chest(0.08).head(0.16).armL(0.10, 1.25, 0.35).armR(0.05, 1.20, 0.35).legL(0.70, 0.10, 0.80, 0.1).legR(-0.06, 0.12, 0.46))
-            .key(0.66, new Pose().hips(0, 0.12).set(P.roll, -0.10).chest(0.10).head(0.02).armL(0.05, 0.90, 0.6).armR(0.05, 0.90, 0.6).legL(0.02, 0.12, 0.42).legR(0.60, 0.10, 0.84))
+            .key(0.16, new Pose().hips(0, 0.12, 0.10).set(P.roll, 0.08).chest(0.16, 0.36, 0.04).head(0.24, 0.0)
+                .armL(-0.40, 1.00, 0.55).armR(0.75, 0.80, 0.60, -0.2).legL(0.14, 0.10, 0.62).legR(0.94, 0.02, 0.90, 0.30))
+            .key(0.32, new Pose().hips(0, 0.24, -0.10).set(P.roll, -0.16).chest(0.20, -0.42, -0.10).head(0.0, -0.62)
+                .armL(0.62, 0.50, 1.10, -0.4).armR(-0.55, 0.70, 0.90).legL(0.42, 0.16, 0.95).legR(0.10, 0.16, 0.90))
+            .key(0.48, new Pose().hips(0, 0.26, 0.0).set(P.roll, -0.20).chest(0.18, -0.34, -0.14).head(0.02, -0.66)
+                .armL(0.50, 0.34, 1.35, -0.5).armR(-0.20, 0.42, 1.25).legL(0.86, 0.10, 0.90, 0.2).legR(0.02, 0.14, 0.82))
+            .key(0.66, new Pose().hips(0, 0.28, 0.0).set(P.roll, -0.24).chest(0.18, 0.16, -0.16).head(-0.06, -0.30)
+                .armL(-0.20, 0.85, 0.70).armR(0.30, 0.90, 0.65).legL(0.0, 0.24, 0.66).legR(0.66, 0.16, 0.96))
+            .key(0.82, away()).key(0.93, striding()).key(1, ready())),
+        // Burst: he slows and stands up, shoulders loose, then coils and is gone.
+        done(new Flow().key(0, ready())
+            .key(0.16, new Pose().hips(0, -0.08, 0.10).set(P.roll, -0.10).chest(0.0, -0.24, -0.16).head(-0.02, 0.10).set(P.headRoll, 0.12)
+                .armL(0.28, 0.48, 0.55).armR(-0.22, 0.56, 0.45).legL(0.12, 0.14, 0.62).legR(0.62, 0.10, 0.34, 0.3))
+            .key(0.29, new Pose().hips(0, 0.06, -0.06).set(P.roll, 0.20).chest(0.10, 0.28, 0.28).head(0.06, 0.24).set(P.headRoll, -0.20)
+                .armL(-0.30, 0.62, 0.60).armR(0.42, 0.42, 0.80, -0.2).legL(0.40, 0.32, 0.72).legR(0.24, 0.20, 0.50))
+            .key(0.44, new Pose().hips(0, 0.52, 0.20).set(P.roll, -0.06).chest(0.30, -0.34, 0.0).head(-0.36, 0.10)
+                .armL(0.85, 0.24, 1.30, -0.2).armR(-0.95, 0.40, 1.10).legL(0.50, 0.12, 1.25).legR(0.95, 0.12, 1.35))
+            .key(0.58, new Pose().hips(0, 0.62, -0.20).set(P.roll, -0.14).chest(0.20, 0.46, -0.04).head(-0.42, -0.20)
+                .armL(-1.05, 0.34, 1.20).armR(1.20, 0.14, 1.50, -0.3).legL(1.22, 0.02, 1.30).legR(-0.78, 0.05, 0.14, -0.6))
+            .key(0.70, new Pose().hips(0, 0.52, 0.18).chest(0.18, -0.44).head(-0.34, 0.20)
+                .armL(1.10, 0.14, 1.45, -0.3).armR(-1.00, 0.34, 1.20).legL(-0.72, 0.05, 0.18, -0.6).legR(1.15, 0.02, 1.25))
             .key(0.84, away()).key(1, ready())),
+        // Rainbow: bent over the ball, a kick of the heel, both arms thrown up.
         done(new Flow().key(0, ready())
-            .key(0.20, new Pose().hips(0, -0.24).chest(0.02).head(0.10).armL(0.30, 0.95, 0.5).armR(0.30, 0.95, 0.5).legL(0.10, 0.14, 0.74).legR(0.78, 0.08, 0.30, 0.35))
-            .key(0.44, new Pose().hips(0, 0.42).chest(0.24).head(-0.30).armL(0.75, 0.30, 1.2).armR(-0.70, 0.35, 1.1).legL(0.92, 0.10, 1.30).legR(0.20, 0.12, 1.05))
-            .key(0.60, new Pose().hips(0, 0.58).chest(0.16, 0.24).head(-0.34).armL(-0.95, 0.30, 1.1).armR(1.10, 0.24, 1.3).legL(-0.70, 0.05, 0.12, -0.6).legR(1.20, 0.02, 1.25))
-            .key(0.80, away()).key(1, ready())),
-        done(new Flow().key(0, ready())
-            .key(0.20, new Pose().hips(0, 0.22).chest(0.22).head(0.40).armL(0.10, 0.70, 0.7).armR(0.10, 0.70, 0.7).legL(0.40, 0.02, 0.66).legR(0.14, 0.02, 0.62))
-            .key(0.46, new Pose().hips(0, 0.34).chest(0.16).head(0.10).armL(0.55, 1.05, 0.5).armR(0.45, 1.05, 0.5).legL(0.34, 0.06, 0.50).legR(-0.72, 0.06, 1.75, -0.4))
-            .key(0.62, new Pose().hips(0, -0.04).chest(-0.10).head(-0.55).armL(0.30, 1.30, 0.4).armR(0.30, 1.30, 0.4).legL(0.42, 0.10, 0.52).legR(-0.20, 0.10, 0.80, -0.3))
-            .key(0.82, away()).key(1, ready())),
+            .key(0.16, new Pose().hips(0, 0.26, -0.08).set(P.roll, 0.08).chest(0.26, 0.26, 0.08).head(0.42, 0.0)
+                .armL(-0.35, 0.60, 0.80).armR(0.50, 0.45, 0.90, -0.2).legL(0.62, 0.02, 0.62).legR(0.04, 0.02, 0.60))
+            .key(0.32, new Pose().hips(0, 0.44, 0.06).chest(0.34, -0.10).head(0.30, -0.22)
+                .armL(-0.70, 0.70, 0.45).armR(-0.75, 0.75, 0.45).legL(0.62, 0.04, 1.02).legR(0.10, 0.04, 1.05))
+            .key(0.46, new Pose().hips(0.05, 0.40, -0.10).set(P.roll, 0.12).chest(0.12, 0.20, 0.08).head(-0.02, -0.20)
+                .armL(0.70, 1.15, 0.50).armR(0.35, 1.30, 0.45).legL(0.36, 0.06, 0.44).legR(-0.82, 0.08, 1.95, -0.5))
+            .key(0.60, new Pose().hips(0.02, -0.02, 0.08).set(P.roll, -0.10).chest(-0.16, -0.16, -0.08).head(-0.50, 0.0)
+                .armL(0.45, 1.30, 0.45).armR(-0.20, 1.15, 0.55).legL(0.10, 0.10, 0.50).legR(0.42, 0.10, 0.86))
+            .key(0.76, away()).key(0.90, striding()).key(1, ready())),
         step,
+        // Elastico with the left foot: the outside takes the ball away with the
+        // whole body behind it, the inside snaps it back under him.
         done(new Flow().key(0, ready())
-            .key(0.20, new Pose().hips(0, 0.12, 0.20).set(P.roll, 0.30).chest(0.14, 0.06, 0.12).head(0.26).armL(0.10, 1.10, 0.5).armR(0.20, 0.75, 0.8).legL(0.18, 0.12, 0.62).legR(0.66, -0.30, 0.56, -0.2))
-            .key(0.38, new Pose().hips(0, 0.18, 0.26).set(P.roll, 0.42).chest(0.14, 0.10, 0.16).head(0.20).armL(0.0, 1.20, 0.5).armR(0.35, 0.70, 0.8).legL(0.26, 0.20, 0.80).legR(0.72, -0.36, 0.46, -0.2))
-            .key(0.52, new Pose().hips(0, 0.24, -0.34).set(P.roll, -0.32).chest(0.16, -0.12, -0.14).head(0.06).armL(-0.30, 0.90, 0.7).armR(0.40, 0.95, 0.6).legL(-0.16, 0.40, 0.32, -0.3).legR(0.66, 0.42, 0.50, 0.1))
-            .key(0.80, away()).key(1, ready())),
+            .key(0.10, new Pose().hips(0, 0.18, 0.08).set(P.roll, -0.10).chest(0.12, -0.18, -0.12).head(0.20, 0.0)
+                .armL(0.32, 0.42, 0.95, -0.2).armR(-0.25, 0.46, 0.75).legL(0.52, 0.0, 0.86, -0.2).legR(0.10, 0.12, 0.66))
+            .key(0.25, new Pose().hips(0.02, 0.22, 0.12).set(P.roll, 0.20).chest(0.18, 0.32, 0.42).head(0.14, 0.34).set(P.headRoll, -0.28)
+                .armL(-0.40, 0.95, 0.60).armR(0.72, 0.62, 0.80, -0.3).legL(0.90, 0.40, 1.12, -0.30).legR(0.28, 0.12, 0.55))
+            .key(0.38, new Pose().hips(0.02, 0.26, 0.20).set(P.roll, 0.26).chest(0.22, 0.38, 0.54).head(0.06, 0.38).set(P.headRoll, -0.36)
+                .armL(-0.55, 0.85, 0.75).armR(0.85, 0.70, 0.75, -0.3).legL(0.92, 0.64, 1.18, -0.20).legR(0.28, 0.14, 0.60))
+            .key(0.49, new Pose().hips(0, 0.28, -0.26).set(P.roll, -0.14).chest(0.20, 0.14, 0.12).head(0.02, -0.20)
+                .armL(0.25, 0.75, 0.95, -0.2).armR(0.10, 0.85, 0.75).legL(0.84, -0.08, 0.96, 0.20).legR(0.28, 0.18, 0.62))
+            .key(0.60, burstRight(0.04))
+            .key(0.75, away()).key(0.90, striding()).key(1, ready())),
         // A shot, as long as someone stands in its way.
-        done(new Flow().key(0, new Pose().hips(0, -0.06, -0.40).set(P.roll, 0.16).chest(-0.06, -0.24).head(-0.10, 0.30).armL(0.45, 1.25, 0.40).armR(-0.55, 0.60, 0.7).legL(0.30, 0.05, 0.42).legR(-0.95, 0.10, 1.35, -0.7))
-            .key(0.30, new Pose().hips(0, -0.08, -0.55).set(P.roll, 0.24).chest(-0.06, -0.34).head(0.30, 0.2).armL(0.50, 1.40, 0.35).armR(-0.72, 0.75, 0.6).legL(0.36, 0.05, 0.40).legR(-1.20, 0.10, 1.70, -0.8))
-            .key(0.46, new Pose().hips(0, 0.06, -0.10).set(P.roll, 0.24).chest(0.22, 0.04).head(0.36).armL(-0.10, 1.30, 0.4).armR(-0.10, 0.95, 0.5).legL(0.06, 0.05, 0.34).legR(0.52, 0.06, 0.24, -0.5))
-            .key(0.64, new Pose().hips(0, 0.04, 0.30).set(P.roll, 0.12).chest(0.24, 0.26).head(0.05).armL(-0.55, 0.90, 0.7).armR(0.45, 0.85, 0.6).legL(-0.16, 0.05, 0.18, -0.3).legR(1.25, -0.05, 0.22, -0.3))
+        done(new Flow().key(0, new Pose().hips(0, -0.06, -0.40).set(P.roll, 0.16).chest(-0.06, 0.30).head(-0.10, 0.10).armL(-0.20, 1.25, 0.40).armR(0.40, 0.60, 0.8).legL(0.30, 0.05, 0.42).legR(-0.95, 0.10, 1.35, -0.7))
+            .key(0.30, new Pose().hips(0, -0.08, -0.55).set(P.roll, 0.24).chest(-0.10, 0.55).head(0.30, 0.0).armL(-0.45, 1.40, 0.35).armR(0.60, 0.62, 0.8).legL(0.36, 0.05, 0.40).legR(-1.20, 0.10, 1.70, -0.8))
+            .key(0.46, new Pose().hips(0, 0.06, -0.10).set(P.roll, 0.24).chest(0.22, 0.04).head(0.36).armL(0.20, 1.20, 0.5).armR(-0.15, 0.85, 0.5).legL(0.06, 0.05, 0.34).legR(0.52, 0.06, 0.24, -0.5))
+            .key(0.64, new Pose().hips(0, 0.04, 0.40).set(P.roll, 0.12).chest(0.26, -0.40).head(0.05).armL(0.85, 0.55, 0.8, -0.3).armR(-0.70, 0.85, 0.5).legL(-0.16, 0.05, 0.18, -0.3).legR(1.25, -0.05, 0.22, -0.3))
             .key(1, ready())),
     ];
 }
@@ -189,8 +251,8 @@ export function tackleFlows(): Array<Flow> {
             .key(0.18, new Pose().hips(0, -0.04).chest(-0.04).head(0.10, 0.4).armL(-0.45, 0.22, 0.7).armR(-0.45, 0.22, 0.7).legL(0.50, 0.44, 0.72).legR(0.50, 0.44, 0.72))
             .key(0.75, new Pose().hips(0, -0.02).chest(-0.04).head(0.12, 0.4).armL(-0.45, 0.22, 0.7).armR(-0.45, 0.22, 0.7).legL(0.46, 0.44, 0.66).legR(0.46, 0.44, 0.66)).key(1.2, g)),
         done(new Flow().key(0, g)
-            .key(0.18, low(0.40, 0.14).armL(-0.40, 0.85, 0.6).armR(0.55, 0.85, 0.5).legL(0.36, 0.14, 0.92).legR(1.18, 0.02, 0.16, -0.35))
-            .key(0.36, low(0.36, 0.10).armL(-0.30, 0.80, 0.6).armR(0.45, 0.80, 0.5).legL(0.36, 0.14, 0.86).legR(0.98, -0.10, 0.22, -0.2)).key(0.75, g)),
+            .key(0.18, low(0.40, 0.14).set(P.yaw, 0.25).set(P.chestYaw, -0.40).armL(0.60, 0.70, 0.7).armR(-0.65, 0.95, 0.5).legL(0.36, 0.14, 0.92).legR(1.18, 0.02, 0.16, -0.35))
+            .key(0.36, low(0.36, 0.10).set(P.yaw, 0.18).set(P.chestYaw, -0.28).armL(0.45, 0.70, 0.7).armR(-0.45, 0.90, 0.5).legL(0.36, 0.14, 0.86).legR(0.98, -0.10, 0.22, -0.2)).key(0.75, g)),
         done(new Flow().key(0, g).key(0.20, side).key(0.55, side).key(0.95, g)),
         done(new Flow().key(0, g)
             .key(0.18, low(0.22, 0.30).set(P.yaw, 0.30).armL(0.10, 1.00, 0.5).armR(0.25, 0.60, 0.8).legL(0.42, 0.24, 1.02).legR(0.86, 0.34, 0.30, 0.35))

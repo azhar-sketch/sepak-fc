@@ -59,6 +59,9 @@ export class Mover {
     vx: f32 = 0;           // how he moves over the grass
     vz: f32 = 0;
     spin: f32 = 0;         // turned on top of where he looks
+    groove: f32 = 0;       // how much he sways and rolls his shoulders over the ball
+    private grooveNow: f32 = 0;
+    private ahead: Pose = new Pose();
     private act: Flow? = null;
     private actAge: f32 = 0;
     private actMix: f32 = 0;
@@ -100,6 +103,8 @@ export class Mover {
         this.spin = 0;
         this.act = null;
         this.actMix = 0;
+        this.groove = 0;
+        this.grooveNow = 0;
         this.hold = null;
         this.holdMix = 0;
         this.look = facing;
@@ -174,14 +179,16 @@ export class Mover {
         this.steps += this.speed * dt / (0.78 * reach) * Mathf.PI * back;
         this.time += dt;
         this.guardNow += (this.guard - this.guardNow) * Mathf.min(1, dt * 7);
+        this.grooveNow += (this.groove - this.grooveNow) * Mathf.min(1, dt * 6);
         this.actMix += ((this.act != null && this.actAge >= 0 ? <f32>1 : 0) - this.actMix) * Mathf.min(1, dt * 14);
         this.holdMix += ((this.hold != null ? <f32>1 : 0) - this.holdMix) * Mathf.min(1, dt * 9);
         if (this.actAge >= 0) {
             this.actAge += dt;
         }
         this.shape(this.speed);
-        this.soft.step(this.want, dt, a.pose);
+        this.soft.step(this.want, dt, a.pose, 1 + 0.45 * this.actMix);
         let blink = (this.time + 0.6) / 3.1;
+        a.loose.drawn = this.actMix;
         a.blink = blink - Mathf.floor(blink) < 0.04 ? 1 : 0;
         a.solve(dt);
     }
@@ -211,9 +218,45 @@ export class Mover {
             this.mix.v[P.kneeR] += b * 0.05;
             v.blend(this.mix, this.holdMix);
         }
+        if (this.grooveNow > 0.001) {
+            // From one foot to the other: hips, then shoulders, then the head;
+            // the arms are loose and go against it.
+            let g = this.grooveNow;
+            let w = this.time * 7.5;
+            let s = Mathf.sin(w);
+            let late = Mathf.sin(w - 0.7);
+            let p = v.v;
+            p[P.x] += s * 0.05 * g;
+            p[P.roll] += s * 0.13 * g;
+            p[P.legLOut] += (0.12 + s * 0.17) * g;
+            p[P.legROut] += (0.12 - s * 0.17) * g;
+            p[P.kneeL] += (0.22 + 0.24 * s) * g;
+            p[P.kneeR] += (0.22 - 0.24 * s) * g;
+            p[P.legL] += (0.12 + 0.12 * s) * g;
+            p[P.legR] += (0.12 - 0.12 * s) * g;
+            p[P.pitch] += 0.10 * g;
+            p[P.chestPitch] += 0.06 * g;
+            p[P.chestYaw] += late * 0.26 * g;
+            p[P.chestRoll] += late * 0.20 * g;
+            p[P.headRoll] -= late * 0.20 * g;
+            p[P.headYaw] -= late * 0.14 * g;
+            p[P.headPitch] -= 0.08 * g;
+            p[P.armL] -= late * 0.42 * g;
+            p[P.armR] += late * 0.42 * g;
+            p[P.armLOut] += (0.20 + late * 0.16) * g;
+            p[P.armROut] += (0.20 - late * 0.16) * g;
+            p[P.elbowL] += (0.20 - late * 0.20) * g;
+            p[P.elbowR] += (0.20 + late * 0.20) * g;
+        }
         let act = this.act;
         if (act != null && this.actMix > 0.001) {
-            act.sample(Mathf.max(this.actAge, 0), this.mix);
+            let t = Mathf.max(this.actAge, 0);
+            act.sample(t, this.mix);
+            // Trunk, arms and head are slower to follow, so they start sooner.
+            act.sample(t + 0.05, this.ahead);
+            for (let k = <i32>P.chestPitch; k <= P.elbowR; k++) {
+                this.mix.v[k] = this.ahead.v[k];
+            }
             v.blend(this.mix, this.actMix);
         }
     }

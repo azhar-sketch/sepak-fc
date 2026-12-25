@@ -205,9 +205,10 @@ export class Follow {
         }
     }
 
-    step(to: Pose, dt: f32, out: Pose): void {
+    // `brisk` above 1 keeps closer to the pose.
+    step(to: Pose, dt: f32, out: Pose, brisk: f32 = 1): void {
         for (let k = 0; k < kPoseSize; k++) {
-            out.v[k] = this.parts[k].step(to.v[k], quick(k), dt);
+            out.v[k] = this.parts[k].step(to.v[k], quick(k) * brisk, dt);
         }
     }
 }
