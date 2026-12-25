@@ -1,0 +1,380 @@
+// Everything that touches the GPU. The scene is drawn into a small canvas and
+// shown with hard edged pixels.
+import { Context } from "rive/host";
+import {
+    GPUBindGroup, GPUBindGroupLayout, GPUBindGroupSampler, GPUBindGroupTexture, GPUBindGroupUBO,
+    GPUBlendState, GPUBuffer, GPUCanvas, GPUColorAttachment, GPUColorTargetDesc, GPUDepthStencilDesc,
+    GPUPassDesc, GPUPipeline, GPUPipelineDesc, GPURenderPass, GPUSampler, GPUShaderModule,
+    GPUTexture, GPUTextureDesc, GPUTextureView, GPUTextureViewDesc, GPUVertexAttribute, GPUVertexBufferLayout,
+} from "rive/gpu";
+import {
+    BlendFactor, BufferUsage, ColorWriteMask, CompareFunction, Filter, IndexFormat,
+    PrimitiveTopology, StoreOp, TextureAspect, TextureFormat, VertexFormat, VertexStepMode, WrapMode,
+} from "rive/gpu_enums";
+import { Vector } from "rive/vector";
+import { Camera } from "./camera";
+import { Mesh } from "./mesh";
+import { Net } from "./net";
+import { buildSet, buildCrowd, buildFan, kFanStride } from "./stadium";
+
+export const kSlots: i32 = 7;      // the ball, the kicker, four in the wall, the keeper
+export const kBones: i32 = 13;
+export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
+const kActorUsed: u32 = 1056;
+const kFrameBytes: i32 = 256;
+const kFxMax: i32 = 420;
+const kFxStride: i32 = 20;
+const kShadowW: u32 = 512;
+const kShadowH: u32 = 1024;
+const kRows: f32 = 430;            // pixels up the picture, about
+
+export class MeshBuffers {
+    vertices: GPUBuffer;
+    indices: GPUBuffer;
+    count: u32;
+
+    constructor(mesh: Mesh) {
+        this.vertices = new GPUBuffer(BufferUsage.vertex, <u32>mesh.verts.length * 4, mesh.vertexBytes(), true);
+        this.indices = new GPUBuffer(BufferUsage.index, <u32>mesh.index.length * 4, mesh.indexBytes(), true);
+        this.count = <u32>mesh.index.length;
+    }
+
+    draw(pass: GPURenderPass, instances: u32 = 1): void {
+        pass.setVertexBuffer(0, this.vertices);
+        pass.setIndexBuffer(this.indices, <u32>IndexFormat.uint32);
+        pass.drawIndexed(this.count, instances);
+    }
+}
+
+function layout(stride: u32, formats: Array<VertexFormat>, sizes: Array<u32>, first: u32, step: VertexStepMode): GPUVertexBufferLayout {
+    let out = new GPUVertexBufferLayout();
+    out.stride = stride;
+    out.stepMode = step;
+    let attributes: Array<GPUVertexAttribute> = [];
+    let at: u32 = 0;
+    for (let i = 0; i < formats.length; i++) {
+        attributes.push(new GPUVertexAttribute(formats[i], first + <u32>i, at));
+        at += sizes[i];
+    }
+    out.attributes = attributes;
+    return out;
+}
+
+export class Gfx {
+    canvas: GPUCanvas;
+    pixel: f32 = 2; // points a drawn pixel covers
+    actors: ArrayBuffer = new ArrayBuffer(kActorBytes * kSlots);
+    meshes: Array<MeshBuffers?> = [];
+    fxCount: i32 = 0;
+
+    private frame: ArrayBuffer = new ArrayBuffer(kFrameBytes);
+    private post: ArrayBuffer = new ArrayBuffer(kFrameBytes);
+    private fx: ArrayBuffer = new ArrayBuffer(kFxMax * kFxStride);
+    private frameBuffer: GPUBuffer;
+    private postBuffer: GPUBuffer;
+    private actorBuffer: GPUBuffer;
+    private netBuffer: GPUBuffer;
+    private netCount: u32;
+    private fxBuffer: GPUBuffer;
+    private fans: GPUBuffer;
+    private fanCount: u32;
+    private stage: MeshBuffers;
+    private fan: MeshBuffers;
+    private goalFirst: u32;
+    private goalCount: u32;
+
+    private setPipe: GPUPipeline;
+    private actorPipe: GPUPipeline;
+    private crowdPipe: GPUPipeline;
+    private netPipe: GPUPipeline;
+    private fxPipe: GPUPipeline;
+    private shadowActorPipe: GPUPipeline;
+    private shadowSetPipe: GPUPipeline;
+    private postPipe: GPUPipeline;
+
+    private frameGroup: GPUBindGroup;
+    private actorGroup: GPUBindGroup;
+    private shadowFrameGroup: GPUBindGroup;
+    private shadowActorGroup: GPUBindGroup;
+    private postGroup: GPUBindGroup? = null;
+
+    private shadowView: GPUTextureView;
+    private color: GPUTexture? = null;
+    private depth: GPUTexture? = null;
+    private shadowPass: GPUPassDesc = new GPUPassDesc();
+    private scenePass: GPUPassDesc = new GPUPassDesc();
+    private postPass: GPUPassDesc = new GPUPassDesc();
+    private offsets: Array<Array<u32>> = [];
+
+    constructor(canvas: GPUCanvas, scene: GPUShaderModule, shadow: GPUShaderModule, post: GPUShaderModule, net: Net) {
+        this.canvas = canvas;
+        let stage = new Mesh();
+        this.goalFirst = 0;
+        this.goalCount = buildSet(stage);
+        this.stage = new MeshBuffers(stage);
+        let fan = new Mesh();
+        buildFan(fan);
+        this.fan = new MeshBuffers(fan);
+        let fans = buildCrowd();
+        this.fans = new GPUBuffer(BufferUsage.vertex, <u32>fans.byteLength, fans, true);
+        this.fanCount = <u32>(fans.byteLength / kFanStride);
+
+        this.frameBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
+        this.postBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
+        this.actorBuffer = new GPUBuffer(BufferUsage.uniform, kActorBytes * kSlots);
+        this.netBuffer = new GPUBuffer(BufferUsage.vertex, <u32>net.lines.byteLength, net.lines);
+        this.netCount = <u32>(net.lines.byteLength / 16);
+        this.fxBuffer = new GPUBuffer(BufferUsage.vertex, kFxMax * kFxStride);
+
+        // Shadow map of the pitch, seen from above.
+        let shadowDesc = new GPUTextureDesc();
+        shadowDesc.width = kShadowW;
+        shadowDesc.height = kShadowH;
+        shadowDesc.format = TextureFormat.rgba8unorm;
+        shadowDesc.renderTarget = true;
+        this.shadowView = new GPUTexture(shadowDesc).view();
+        let sampler = new GPUSampler(
+            Filter.linear, Filter.linear, Filter.nearest, WrapMode.clampToEdge, WrapMode.clampToEdge);
+
+        let person = layout(32, [VertexFormat.float3, VertexFormat.float3, VertexFormat.uint8x4, VertexFormat.uint8x4],
+            [12, 12, 4, 4], 0, VertexStepMode.vertex);
+        let thing = layout(32, [VertexFormat.float3, VertexFormat.float3, VertexFormat.unorm8x4, VertexFormat.uint8x4],
+            [12, 12, 4, 4], 0, VertexStepMode.vertex);
+        let fanAt = layout(<u32>kFanStride, [VertexFormat.float4, VertexFormat.unorm8x4, VertexFormat.unorm8x4, VertexFormat.unorm8x4],
+            [16, 4, 4, 4], 4, VertexStepMode.instance);
+        let line = layout(16, [VertexFormat.float4], [16], 0, VertexStepMode.vertex);
+        let square = layout(<u32>kFxStride, [VertexFormat.float4, VertexFormat.unorm8x4], [16, 4], 0, VertexStepMode.instance);
+
+        let g0 = GPUBindGroupLayout.fromShader(scene, 0)!;
+        let g1 = GPUBindGroupLayout.fromShader(scene, 1, [0])!;
+        this.setPipe = pipe(scene, "vsSet", "fsSet", [thing], [g0], true, false);
+        this.actorPipe = pipe(scene, "vsActor", "fsActor", [person], [g0, g1], true, false);
+        this.crowdPipe = pipe(scene, "vsCrowd", "fsCrowd", [person, fanAt], [g0], true, false);
+        this.netPipe = pipe(scene, "vsNet", "fsNet", [line], [g0], false, true, PrimitiveTopology.lineList);
+        this.fxPipe = pipe(scene, "vsFx", "fsFx", [square], [g0], false, true);
+        this.frameGroup = new GPUBindGroup(g0, [new GPUBindGroupUBO(0, this.frameBuffer)],
+            [new GPUBindGroupTexture(1, this.shadowView)], [new GPUBindGroupSampler(2, sampler)]);
+        this.actorGroup = new GPUBindGroup(g1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
+
+        let s0 = GPUBindGroupLayout.fromShader(shadow, 0)!;
+        let s1 = GPUBindGroupLayout.fromShader(shadow, 1, [0])!;
+        this.shadowActorPipe = flat(shadow, "vsActor", [person], [s0, s1], TextureFormat.rgba8unorm);
+        this.shadowSetPipe = flat(shadow, "vsSet", [thing], [s0], TextureFormat.rgba8unorm);
+        this.shadowFrameGroup = new GPUBindGroup(s0, [new GPUBindGroupUBO(0, this.frameBuffer)]);
+        this.shadowActorGroup = new GPUBindGroup(s1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
+
+        this.postPipe = flat(post, "vs", [], [], <TextureFormat>canvas.format);
+
+        for (let i = 0; i < kSlots; i++) {
+            this.meshes.push(null);
+            this.offsets.push([<u32>(i * kActorBytes)]);
+        }
+        let shadowColor = new GPUColorAttachment();
+        shadowColor.view = this.shadowView;
+        shadowColor.clearA = 0;
+        this.shadowPass.color = [shadowColor];
+        this.shadowPass.label = "ground shadows";
+        this.scenePass.label = "scene";
+        this.postPass.color = [new GPUColorAttachment()];
+        this.postPass.label = "outlines";
+    }
+
+    static create(context: Context, net: Net): Gfx? {
+        let canvas = context.gpuCanvas();
+        let scene = context.shader("shaders/scene");
+        let shadow = context.shader("shaders/shadow");
+        let post = context.shader("shaders/post");
+        if (canvas == null || scene == null || shadow == null || post == null) {
+            return null;
+        }
+        return new Gfx(canvas, scene, shadow, post, net);
+    }
+
+    // Sizes the picture so that one of its pixels is a whole number of the
+    // screen's.
+    resize(width: f32, height: f32, scale: f32): void {
+        let cell = Mathf.max(1, Mathf.round(height * scale / kRows));
+        let w = <u32>Mathf.max(1, Mathf.ceil(width * scale / cell));
+        let h = <u32>Mathf.max(1, Mathf.ceil(height * scale / cell));
+        this.pixel = cell / scale;
+        if (this.color != null && this.canvas.width == w && this.canvas.height == h) {
+            return;
+        }
+        this.canvas.resize(w, h);
+        let oldColor = this.color;
+        let oldDepth = this.depth;
+        let oldGroup = this.postGroup;
+        let desc = new GPUTextureDesc();
+        desc.width = w;
+        desc.height = h;
+        desc.format = TextureFormat.rgba8unorm;
+        desc.renderTarget = true;
+        let color = new GPUTexture(desc);
+        let deep = new GPUTextureDesc();
+        deep.width = w;
+        deep.height = h;
+        deep.format = TextureFormat.depth32float;
+        deep.renderTarget = true;
+        let depth = new GPUTexture(deep);
+        let colorView = color.view();
+        let look = new GPUTextureViewDesc();
+        look.aspect = TextureAspect.depthOnly;
+        this.color = color;
+        this.depth = depth;
+        let attach = new GPUColorAttachment();
+        attach.view = colorView;
+        attach.clearR = 0.035;
+        attach.clearG = 0.04;
+        attach.clearB = 0.10;
+        attach.clearA = 0;
+        this.scenePass.color = [attach];
+        this.scenePass.depthView = depth.view();
+        this.scenePass.depthStoreOp = StoreOp.store;
+        this.postGroup = new GPUBindGroup(this.postPipe.getBindGroupLayout(0),
+            [new GPUBindGroupUBO(0, this.postBuffer)],
+            [new GPUBindGroupTexture(1, colorView), new GPUBindGroupTexture(2, depth.view(look))]);
+        if (oldGroup != null) {
+            oldGroup.release();
+        }
+        if (oldColor != null) {
+            oldColor.release();
+        }
+        if (oldDepth != null) {
+            oldDepth.release();
+        }
+    }
+
+    // One square in the 3D scene. `color` is 0xAABBGGRR.
+    spark(p: Vector, size: f32, color: u32): void {
+        if (this.fxCount >= kFxMax) {
+            return;
+        }
+        let at = changetype<usize>(this.fx) + <usize>(this.fxCount * kFxStride);
+        store<f32>(at, p.x);
+        store<f32>(at, p.y, 4);
+        store<f32>(at, p.z, 8);
+        store<f32>(at, size, 12);
+        store<u32>(at, color, 16);
+        this.fxCount++;
+    }
+
+    draw(camera: Camera, net: Net, time: f32, joy: f32, flash: f32, ballX: f32, ballZ: f32): void {
+        let f = changetype<usize>(this.frame);
+        camera.vp.writeToBuffer(this.frame, 0);
+        vec4(f + 64, -0.42, 0.82, 0.39, 0);
+        vec4(f + 80, camera.eye.x, camera.eye.y, camera.eye.z, 0);
+        vec4(f + 96, time, joy, <f32>this.canvas.width, <f32>this.canvas.height);
+        vec4(f + 112, 0, 12.5, 8.5, 16.5);
+        vec4(f + 128, ballX, ballZ, camera.lens, 0);
+        this.frameBuffer.update(0, this.frame);
+        let p = changetype<usize>(this.post);
+        vec4(p, <f32>this.canvas.width, <f32>this.canvas.height, flash, 0);
+        vec4(p + 16, camera.near, camera.far, 0, 0);
+        this.postBuffer.update(0, this.post);
+        this.actorBuffer.update(0, this.actors);
+        this.netBuffer.update(0, net.lines);
+        if (this.fxCount > 0) {
+            this.fxBuffer.update(0, this.fx, 0, <u32>(this.fxCount * kFxStride));
+        }
+
+        let pass = this.canvas.beginRenderPass(this.shadowPass);
+        pass.setPipeline(this.shadowSetPipe);
+        pass.setBindGroup(0, this.shadowFrameGroup);
+        pass.setVertexBuffer(0, this.stage.vertices);
+        pass.setIndexBuffer(this.stage.indices, <u32>IndexFormat.uint32);
+        pass.drawIndexed(this.goalCount);
+        pass.setPipeline(this.shadowActorPipe);
+        pass.setBindGroup(0, this.shadowFrameGroup);
+        this.drawActors(pass, this.shadowActorGroup);
+        pass.finish();
+
+        pass = this.canvas.beginRenderPass(this.scenePass);
+        // People first: they hide the most expensive pixels behind them.
+        pass.setPipeline(this.actorPipe);
+        pass.setBindGroup(0, this.frameGroup);
+        this.drawActors(pass, this.actorGroup);
+        pass.setPipeline(this.setPipe);
+        pass.setBindGroup(0, this.frameGroup);
+        this.stage.draw(pass);
+        pass.setPipeline(this.crowdPipe);
+        pass.setBindGroup(0, this.frameGroup);
+        pass.setVertexBuffer(1, this.fans);
+        this.fan.draw(pass, this.fanCount);
+        pass.setPipeline(this.netPipe);
+        pass.setBindGroup(0, this.frameGroup);
+        pass.setVertexBuffer(0, this.netBuffer);
+        pass.draw(this.netCount);
+        if (this.fxCount > 0) {
+            pass.setPipeline(this.fxPipe);
+            pass.setBindGroup(0, this.frameGroup);
+            pass.setVertexBuffer(0, this.fxBuffer);
+            pass.draw(6, <u32>this.fxCount);
+        }
+        pass.finish();
+
+        pass = this.canvas.beginRenderPass(this.postPass);
+        pass.setPipeline(this.postPipe);
+        pass.setBindGroup(0, this.postGroup!);
+        pass.draw(3);
+        pass.finish();
+    }
+
+    private drawActors(pass: GPURenderPass, group: GPUBindGroup): void {
+        for (let i = 0; i < kSlots; i++) {
+            let mesh = this.meshes[i];
+            if (mesh != null) {
+                pass.setBindGroup(1, group, this.offsets[i]);
+                mesh.draw(pass);
+            }
+        }
+    }
+}
+
+export function vec4(at: usize, x: f32, y: f32, z: f32, w: f32): void {
+    store<f32>(at, x);
+    store<f32>(at, y, 4);
+    store<f32>(at, z, 8);
+    store<f32>(at, w, 12);
+}
+
+// A pipeline of the scene pass. See-through ones leave depth and ids alone.
+function pipe(shader: GPUShaderModule, vs: string, fs: string, buffers: Array<GPUVertexBufferLayout>,
+              groups: Array<GPUBindGroupLayout?>, solid: bool, blend: bool,
+              topology: PrimitiveTopology = PrimitiveTopology.triangleList): GPUPipeline {
+    let desc = new GPUPipelineDesc();
+    desc.vertexModule = shader;
+    desc.vertexEntryPoint = vs;
+    desc.fragmentEntryPoint = fs;
+    desc.vertexBuffers = buffers;
+    desc.bindGroupLayouts = groups;
+    desc.topology = topology;
+    let target = new GPUColorTargetDesc();
+    target.format = TextureFormat.rgba8unorm;
+    if (blend) {
+        let state = new GPUBlendState();
+        state.srcColor = BlendFactor.srcAlpha;
+        state.dstColor = BlendFactor.oneMinusSrcAlpha;
+        target.blend = state;
+        target.writeMask = <u32>ColorWriteMask.red | <u32>ColorWriteMask.green | <u32>ColorWriteMask.blue;
+    }
+    desc.colorTargets = [target];
+    let depth = new GPUDepthStencilDesc();
+    depth.format = TextureFormat.depth32float;
+    depth.compare = CompareFunction.lessEqual;
+    depth.write = solid;
+    desc.depthStencil = depth;
+    return new GPUPipeline(desc);
+}
+
+function flat(shader: GPUShaderModule, vs: string, buffers: Array<GPUVertexBufferLayout>,
+              groups: Array<GPUBindGroupLayout?>, format: TextureFormat): GPUPipeline {
+    let desc = new GPUPipelineDesc();
+    desc.vertexModule = shader;
+    desc.vertexEntryPoint = vs;
+    desc.vertexBuffers = buffers;
+    desc.bindGroupLayouts = groups;
+    let target = new GPUColorTargetDesc();
+    target.format = format;
+    desc.colorTargets = [target];
+    return new GPUPipeline(desc);
+}

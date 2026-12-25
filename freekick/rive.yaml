@@ -1,0 +1,16 @@
+name: freekick
+main: main
+scripting: wasm
+artboard:
+  width: 390
+  height: 844
+  background: "#0B0F1A"
+exclude:
+  - README.md
+  - fonts/OFL.txt
+  - tools
+logs:
+  file: build/rive.log
+  problems: build/problems.log
+output:
+  dir: build

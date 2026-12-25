@@ -1,0 +1,360 @@
+// One free kick, 22 m out. Pull back anywhere, let go, see what happens, again.
+import { Context, Layout } from "rive/host";
+import { PointerEvent } from "rive/events";
+import { ImageFilter, ImageSampler, ImageWrap } from "rive/image";
+import { Mat2D } from "rive/mat2d";
+import { BlendMode } from "rive/paint";
+import { Renderer } from "rive/renderer";
+import { Vector } from "rive/vector";
+import { Camera } from "./camera";
+import { Gfx, MeshBuffers, vec4 } from "./gfx";
+import { Hud } from "./hud";
+import { Mesh, pack } from "./mesh";
+import { Net } from "./net";
+import {
+    Ball, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitPost,
+} from "./physics";
+
+enum Phase { aim = 0, run = 1, fly = 2, done = 3 }
+
+const kSpotX: f32 = -2.6;
+const kPullMin: f32 = 24;
+const kPullMax: f32 = 170;
+const kTrail: i32 = 150;
+
+export class Main extends Layout {
+    gfx: Gfx? = null;
+    hud: Hud? = null;
+    camera: Camera = new Camera();
+    ball: Ball = new Ball();
+    net: Net = new Net();
+    sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.nearest);
+    spotZ: f32 = 0;
+
+    phase: Phase = Phase.aim;
+    clock: f32 = 0;
+    age: f32 = 0;      // since the phase began
+    rest: f32 = 0;     // time the physics still owes
+    joy: f32 = 0;      // of the crowd
+    joyWant: f32 = 0;
+    flash: f32 = 0;
+    kicks: i32 = 0;
+
+    // The pull.
+    dragging: bool = false;
+    pointer: f64 = 0;
+    grab: Vector = Vector.xy(0, 0);
+    slice: i32 = -1;
+    onFoot: bool = false;
+    aimX: f32 = 0;
+    aimZ: f32 = -1;
+    power: f32 = 0;
+
+    // The shot.
+    inside: bool = false;
+    past: bool = false;
+    hits: i32 = 0;
+    idle: f32 = 0;
+    trailX: StaticArray<f32> = new StaticArray<f32>(kTrail);
+    trailY: StaticArray<f32> = new StaticArray<f32>(kTrail);
+    trailZ: StaticArray<f32> = new StaticArray<f32>(kTrail);
+    trailCount: i32 = 0;
+    trailFade: f32 = 1;
+
+    override init(context: Context): bool {
+        this.spotZ = Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX);
+        let gfx = Gfx.create(context, this.net);
+        let hud = Hud.create(context);
+        if (gfx == null || hud == null) {
+            context.log("free kick: no GPU canvas, shader or font");
+            return false;
+        }
+        this.gfx = gfx;
+        this.hud = hud;
+        let ball = new Mesh();
+        ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 16, 10, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
+        gfx.meshes[0] = new MeshBuffers(ball);
+
+        // Behind the ball on its line to the goal.
+        let to = Vector.xyz(-kSpotX, 0, -this.spotZ).normalized();
+        let eye = Vector.xyz(kSpotX, 0, this.spotZ) - to * 9.6 + Vector.xyz(0, 3.25, 0);
+        this.camera.look(eye, Vector.xyz(kSpotX * 0.12, -0.55, 2));
+        this.reset();
+        return true;
+    }
+
+    override resize(width: f64, height: f64, scale: f64): void {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        this.camera.resize(<f32>width, <f32>height);
+        let gfx = this.gfx;
+        let hud = this.hud;
+        if (gfx != null && hud != null) {
+            gfx.resize(<f32>width, <f32>height, <f32>scale);
+            hud.resize(<f32>width, <f32>height);
+        }
+    }
+
+    reset(): void {
+        this.ball.place(kSpotX, this.spotZ);
+        this.phase = Phase.aim;
+        this.age = 0;
+        this.rest = 0;
+        this.inside = false;
+        this.past = false;
+        this.hits = 0;
+        this.idle = 0;
+        this.joyWant = 0;
+        this.trailCount = 0;
+        this.trailFade = 1;
+        this.dragging = false;
+        let hud = this.hud;
+        if (hud != null) {
+            hud.result = "";
+            hud.aiming = false;
+        }
+    }
+
+    // ---- Input: touch and mouse arrive the same way ----
+
+    override pointerDown(event: PointerEvent): void {
+        let hud = this.hud;
+        if (hud == null) {
+            return;
+        }
+        event.hit();
+        if (this.phase == Phase.done && this.age > 0.25) {
+            this.reset();
+        }
+        if (this.phase != Phase.aim || this.dragging) {
+            return;
+        }
+        this.dragging = true;
+        this.pointer = event.id;
+        this.grab = event.position;
+        this.slice = hud.wheelAt(event.position);
+        this.onFoot = hud.footAt(event.position);
+    }
+
+    override pointerMove(event: PointerEvent): void {
+        if (!this.dragging || event.id != this.pointer) {
+            return;
+        }
+        event.hit();
+        this.pull(event.position);
+    }
+
+    override pointerUp(event: PointerEvent): void {
+        let hud = this.hud;
+        if (!this.dragging || event.id != this.pointer || hud == null) {
+            return;
+        }
+        event.hit();
+        this.pull(event.position);
+        this.dragging = false;
+        if (hud.aiming) {
+            hud.aiming = false;
+            hud.hint = false;
+            this.shoot();
+            return;
+        }
+        // Not a pull, so a press on a control counts.
+        if ((event.position - this.grab).length() < kPullMin) {
+            if (this.slice >= 0) {
+                hud.pick(this.slice);
+            } else if (this.onFoot) {
+                hud.rightFoot = !hud.rightFoot;
+            }
+        }
+    }
+
+    override pointerExit(event: PointerEvent): void {
+        let hud = this.hud;
+        if (this.dragging && event.id == this.pointer && hud != null) {
+            this.dragging = false;
+            hud.aiming = false;
+        }
+    }
+
+    // The shot leaves opposite to the pull, as drawn: the arrow on the screen
+    // is laid onto the grass to get the real direction.
+    pull(at: Vector): void {
+        let hud = this.hud!;
+        let d = this.grab - at;
+        let length = d.length();
+        let dir = length > 0.001 ? d * (1 / length) : Vector.xy(0, -1);
+        hud.aiming = length >= kPullMin && dir.y < -0.25;
+        hud.grab = this.grab;
+        hud.finger = at;
+        if (!hud.aiming) {
+            return;
+        }
+        this.power = clampf((length - kPullMin) / (kPullMax - kPullMin), 0, 1);
+        let foot = Vector.xyz(kSpotX, kBallRadius, this.spotZ);
+        let root = this.camera.project(foot);
+        let far = this.camera.floorAt(root.x + dir.x * 60, root.y + dir.y * 60, kBallRadius);
+        let flat = Vector.xyz(far.x - foot.x, 0, far.z - foot.z).normalized();
+        this.aimX = flat.x;
+        this.aimZ = flat.z;
+        hud.root = Vector.xy(root.x, root.y);
+        hud.dir = dir;
+        hud.power = this.power;
+    }
+
+    shoot(): void {
+        this.kicks++;
+        this.strike();
+    }
+
+    strike(): void {
+        let hud = this.hud!;
+        kick(this.ball, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
+        this.phase = Phase.fly;
+        this.age = 0;
+    }
+
+    // ---- Time ----
+
+    override advance(seconds: f64): bool {
+        let dt = <f32>Math.min(seconds, 0.05);
+        let hud = this.hud;
+        let gfx = this.gfx;
+        if (hud == null || gfx == null) {
+            return false;
+        }
+        this.clock += dt;
+        this.age += dt;
+        if (this.phase == Phase.fly || this.phase == Phase.done) {
+            this.rest += dt;
+            while (this.rest >= kStep) {
+                this.rest -= kStep;
+                this.step();
+            }
+            this.ball.turn(dt);
+        }
+        if (this.phase == Phase.fly) {
+            this.judge(dt);
+        } else if (this.phase == Phase.done) {
+            this.trailFade = Mathf.max(0, this.trailFade - dt * 0.9);
+            if (this.age > 2.4) {
+                this.reset();
+            }
+        }
+        this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 5);
+        this.flash = Mathf.max(0, this.flash - dt * 2.4);
+        this.net.advance(dt, this.ball.pos, this.inside);
+        hud.advance(dt, this.phase == Phase.aim);
+        return true;
+    }
+
+    step(): void {
+        let ball = this.ball;
+        let before = ball.pos;
+        ball.fly(kStep);
+        this.hits |= ball.ground();
+        if (Mathf.abs(ball.pos.z) < 0.5) {
+            this.hits |= ball.frame();
+        }
+        // Over the line: in the goal, or past it.
+        if (before.z > 0 && ball.pos.z <= 0) {
+            if (Mathf.abs(ball.pos.x) < kGoalHalf && ball.pos.y < kGoalHeight) {
+                this.inside = true;
+            } else {
+                this.past = true;
+            }
+        } else if (before.z <= 0 && ball.pos.z > 0) {
+            this.inside = false;
+        }
+        this.hits |= ball.net(this.inside, kStep);
+        if (this.phase == Phase.fly) {
+            this.mark(ball.pos);
+        }
+    }
+
+    // Leaves a trail mark every so often along the flight.
+    mark(p: Vector): void {
+        let n = this.trailCount;
+        if (n > 0) {
+            let last = Vector.xyz(this.trailX[n - 1], this.trailY[n - 1], this.trailZ[n - 1]);
+            if (last.distance(p) < 0.24) {
+                return;
+            }
+        }
+        if (n < kTrail) {
+            this.trailX[n] = p.x;
+            this.trailY[n] = p.y;
+            this.trailZ[n] = p.z;
+            this.trailCount = n + 1;
+        }
+    }
+
+    judge(dt: f32): void {
+        let ball = this.ball;
+        if (this.inside && ball.pos.z < -kBallRadius) {
+            this.end("GOAL", "", 0xFFFFC93C);
+            this.joyWant = 1;
+            this.flash = 0.55;
+            return;
+        }
+        // Dead: past the line, stopped, or no longer coming.
+        let coming = ball.vel.z < -1.5;
+        this.idle = coming ? 0 : this.idle + dt;
+        if (this.past || this.idle > 0.45 || this.age > 5) {
+            let detail = "";
+            if ((this.hits & kHitPost) != 0) {
+                detail = "OFF THE POST";
+            } else if (this.past) {
+                detail = Mathf.abs(ball.pos.x) > kGoalHalf ? "WIDE" : "OVER THE BAR";
+            }
+            this.end("MISSED", detail, 0xFFFF6B4A);
+        }
+    }
+
+    end(result: string, detail: string, color: u32): void {
+        this.phase = Phase.done;
+        this.age = 0;
+        this.hud!.show(result, detail, color);
+        console.log("result " + result + " " + detail + " x " + this.ball.pos.x.toString() + " y " + this.ball.pos.y.toString());
+    }
+
+    // ---- Drawing ----
+
+    override draw(renderer: Renderer): void {
+        let gfx = this.gfx;
+        let hud = this.hud;
+        if (gfx == null || hud == null || gfx.canvas.width == 0) {
+            return;
+        }
+        gfx.fxCount = 0;
+        this.placeBall(gfx);
+        this.drawTrail(gfx);
+        gfx.draw(this.camera, this.net, this.clock, this.joy, this.flash * this.flash, kSpotX, this.spotZ);
+        renderer.save();
+        renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
+        renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
+        renderer.restore();
+        hud.draw(renderer);
+    }
+
+    placeBall(gfx: Gfx): void {
+        let b = this.ball;
+        let at = changetype<usize>(gfx.actors);
+        vec4(at, b.ax.x, b.ax.y, b.ax.z, 0);
+        vec4(at + 16, b.ay.x, b.ay.y, b.ay.z, 0);
+        vec4(at + 32, b.az.x, b.az.y, b.az.z, 0);
+        vec4(at + 48, b.pos.x, b.pos.y, b.pos.z, 1);
+        vec4(at + 1024, 40, 0, 0, 0);
+        vec4(at + 1040, 0, 0, 0, 0);
+    }
+
+    drawTrail(gfx: Gfx): void {
+        let n = this.trailCount;
+        for (let i = 0; i < n; i++) {
+            let fresh = <f32>(i + 1) / <f32>n;
+            let alpha = <u32>(clampf(0.55 + fresh * 0.45, 0, 1) * this.trailFade * 255);
+            let color: u32 = fresh > 0.72 ? 0xE8F9FF : fresh > 0.4 ? 0x3CC9FF : 0x4A6BFF;
+            gfx.spark(Vector.xyz(this.trailX[i], this.trailY[i], this.trailZ[i]), 0.034 + 0.050 * fresh, (alpha << 24) | color);
+        }
+    }
+}
