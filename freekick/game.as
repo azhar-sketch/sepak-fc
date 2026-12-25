@@ -15,6 +15,7 @@ import { rival } from "./matchview";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { Pilot } from "./pilot";
+import { Sound } from "./sound";
 import { Ball, Shot, clampf } from "./physics";
 
 const kGold: u32 = 0xFFF2A21E;
@@ -32,6 +33,8 @@ export class Game {
     shotAt: Vector = Vector.xyz(0, 0, 0);
     shot: i32 = 0;
     tracing: bool = false;     // the ball leaves a streak
+    sound: Sound? = null;
+    private shooter: i32 = -1; // the side whose shot is still in the air
     papered: bool = false;
     private next: bool = false; // the wipe hides what comes next
     private other: i32 = 4;
@@ -73,6 +76,7 @@ export class Game {
             buildBody(m, kCutOf[b], b == 5, looks[b]);
             shared.push(new MeshBuffers(m));
         }
+        this.view.refs.build();
         for (let i = 0; i < 22; i++) {
             gfx.crew[i + 1] = shared[this.view.body(i)];
         }
@@ -124,6 +128,10 @@ export class Game {
         }
         this.fresh = false;
         this.paused = false;
+        if (m.stage == Stage.half) {
+            this.pilot.clear();
+            return;
+        }
         m.begin();
         this.pilot.clear();
         this.pilot.since = 0;
@@ -214,6 +222,67 @@ export class Game {
 
     get shadow(): i32 { return this.follow; }
 
+    // How loud the crowd should be: more as the ball nears a goal.
+    get heat(): f32 {
+        let m = this.match;
+        if (this.paused || m.stage == Stage.ready || m.stage == Stage.over) {
+            return 0.10;
+        }
+        if (m.stage == Stage.goal) {
+            return m.scored == 0 ? 1 : 0.25;
+        }
+        let u = this.high;
+        return m.stage != Stage.play ? 0.22 : u > kLong - 26 ? 0.45 + 0.40 * clampf((u - kLong + 26) / 18, 0, 1) : u < 18 ? 0.50 : 0.24;
+    }
+
+    private play(what: What, man: i32, v: f32): void {
+        let s = this.sound;
+        let m = this.match;
+        if (s == null) {
+            return;
+        }
+        let side = man >= 0 ? man / 11 : -1;
+        switch (what) {
+            case What.kick: s.kick(v * 0.8); this.shooter = -1; break;
+            case What.shot: s.kick(26); this.shooter = side; break;
+            case What.bounce: s.play("rumput", clampf(v / 40, 0.10, 0.5), 0.2); break;
+            case What.trick: s.play("rumput", 0.35); break;
+            case What.won: s.play("badan2", 0.6); s.play("rumput", 0.5); if (side == 0) { s.clap(); } break;
+            case What.post: s.play("tiang", 1, 0.4); s.groan(); break;
+            case What.save:
+                s.play("tangkap", 1, 0.3);
+                if (side == 0) {
+                    s.clap();
+                } else {
+                    s.groan();
+                }
+                this.shooter = -1;
+                break;
+            case What.out:
+                if (this.shooter == 0) {
+                    s.groan();
+                } else if (this.shooter == 1) {
+                    s.relief();
+                }
+                this.shooter = -1;
+                break;
+            case What.foul:
+                s.play("badan", 0.8);
+                s.whistle(2, 0.18);
+                if (side == 1) {
+                    s.boo();
+                }
+                break;
+            case What.offside: s.whistle(1, 0.42); if (side == 0) { s.groan(); } break;
+            case What.yellow: if (side == 0) { s.boo(); } else { s.cheer(); } break;
+            case What.red: if (side == 0) { s.boo(); } else { s.cheer(); s.clap(); } break;
+            case What.goal: s.goal(m.scored == 0); s.whistle(1, 0.75); this.shooter = -1; break;
+            case What.start: s.whistle(1); break;
+            case What.whistle: s.whistle(m.stage == Stage.half ? 2 : m.stage == Stage.over ? 3 : 1); if (m.stage == Stage.over) { s.cheer(); } break;
+            default: break;
+        }
+    }
+
     private hear(hud: Hud, fx: Fx): void {
         let m = this.match;
         for (let i = 0; i < m.events.length; i++) {
@@ -221,6 +290,7 @@ export class Game {
             let away = Vector.xyz(m.ball.vel.x, 0, m.ball.vel.z);
             let v = away.length();
             let along = v > 0.1 ? away * (1 / v) : Vector.xyz(0, 0, -1);
+            this.play(e.what, e.man, v);
             switch (e.what) {
                 case What.shot:
                     fx.turf(e.at, along, 22);

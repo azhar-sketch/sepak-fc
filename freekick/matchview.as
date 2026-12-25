@@ -11,7 +11,8 @@ import { Flow, ease } from "./clip";
 import { Mover, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
 import { Kit, kKeeperKit, kKits } from "./kit";
-import { Deed, Man, Match, Restart, Stage, kLong, kMen, kNumbers, kWide, up } from "./match";
+import { RefView, kFirstRef } from "./refview";
+import { Card, Deed, Man, Match, Restart, Stage, kLong, kMen, kNumbers, kWide, up } from "./match";
 import { fall, mirrored, skillFlows, stumble, tackleFlows } from "./moves";
 import { clampf, kBallRadius } from "./physics";
 import { P, Pose } from "./pose";
@@ -102,6 +103,10 @@ export class MatchView {
     party: i32 = -1;           // seconds into the film of a goal, below 0 for none
     filming: bool = false;
     zoom: f32 = 0;             // 0 to 1: nearer for the best moments
+    refs: RefView = new RefView();
+    close: f32 = 0;            // 0 to 1: down on the grass with an official
+    private closeX: f32 = 0;
+    private closeZ: f32 = 0;
     private was: StaticArray<i32> = new StaticArray<i32>(kMen);
     private wasAge: StaticArray<f32> = new StaticArray<f32>(kMen);
     private pass: Array<Flow>;
@@ -200,6 +205,8 @@ export class MatchView {
         }
         this.fresh = true;
         this.filming = false;
+        this.close = 0;
+        this.refs.cut(this.match);
         this.cast.held = false;
         this.cine.advance(0.01, -1, this.cast.party, Vector.xyz(0, 0, 0), this.camera);
     }
@@ -213,7 +220,7 @@ export class MatchView {
             }
             let man = m.men[i];
             let near = inView(this.filming ? this.cine.camera : this.camera, Vector.xyz(man.x, 0.9, man.z), 2.2);
-            if (!near) {
+            if (!near || man.gone) {
                 this.seen[i] = false;
                 continue;
             }
@@ -226,6 +233,7 @@ export class MatchView {
                 this.body2(i, man, dt);
             }
         }
+        this.refs.advance(dt, m, this.filming ? this.cine.camera : this.camera);
         this.film(dt);
     }
 
@@ -396,6 +404,23 @@ export class MatchView {
         this.aimX += (x - this.aimX) * k;
         this.aimZ += (z - this.aimZ) * k;
         this.zoom += (near - this.zoom) * k * 0.7;
+        // Down to the assistant with his flag up, or to the referee with a card.
+        let call = m.stage == Stage.dead;
+        let flag = call && m.offside && m.age > 0.30 && m.age < 1.95;
+        let card = call && m.card != Card.none && m.age > m.cardAt - 0.9 && m.age < m.cardAt + 1.45;
+        if (flag || card) {
+            let who = this.refs.crew.men[card ? 0 : m.dueSide == 1 ? 1 : 2];
+            let cx = card ? m.meetX - m.meetSide * 0.6 : who.x - (who.x > 0 ? <f32>0.35 : -0.35);
+            let cz = card ? who.z + 0.4 : who.z;
+            if (this.close < 0.02) {
+                this.closeX = cx;
+                this.closeZ = cz;
+            }
+            let q = 1 - Mathf.exp(-dt * 6);
+            this.closeX += (cx - this.closeX) * q;
+            this.closeZ += (cz - this.closeZ) * q;
+        }
+        this.close = clampf(this.close + (flag || card ? dt * 2.6 : -dt * 2.2), 0, 1);
         let c = this.camera;
         let aspect = c.width / c.height;
         let half = 0.43 * Mathf.max(1, Mathf.pow(0.462 / aspect, 0.4));
@@ -403,7 +428,22 @@ export class MatchView {
         let tall = 15.8 - 4.4 * this.zoom;
         let eye = Vector.xyz(this.aimX * 0.80, tall, this.aimZ + back);
         let aim = Vector.xyz(this.aimX * 0.94, 0.4, this.aimZ - 3.0 - 1.0 * this.zoom);
+        if (this.close > 0) {
+            let n = ease(this.close);
+            // The assistant is seen from the grass, not from the stands.
+            let to = Vector.xyz(this.closeX, 1.45, this.closeZ);
+            let by = Vector.xyz(this.closeX - (m.offside ? (this.closeX > 0 ? <f32>3.4 : -3.4) : 0), 2.6, this.closeZ + (m.offside ? <f32>6.4 : 7.2));
+            eye = Vector.lerp(eye, by, n);
+            aim = Vector.lerp(aim, to, n);
+            half += (0.40 * Mathf.max(1, Mathf.pow(0.462 / aspect, 0.4)) - half) * n;
+        }
         c.view(eye, (aim - eye).normalized(), half);
+    }
+
+    // How clearly the offside line is drawn.
+    get line(): f32 {
+        let m = this.match;
+        return m.offside && m.stage == Stage.dead ? clampf(m.age * 1.4, 0, 1) * clampf((m.hold - 0.1 - m.age) * 2, 0, 1) : 0;
     }
 
     // The film of a goal; the scorer is handed to the cast for it.
@@ -447,6 +487,7 @@ export class MatchView {
 
     // Everybody breathes and nothing moves on.
     idle(dt: f32): void {
+        this.refs.idle(dt);
         for (let i = 0; i < kMen; i++) {
             let man = this.match.men[i];
             if (this.seen[i] && !man.busy) {
@@ -478,20 +519,29 @@ export class MatchView {
                 bits |= <u32>1 << <u32>(i + 1);
             }
         }
+        for (let i = 0; i < 3; i++) {
+            let a = this.refs.actors[i];
+            let d = Vector.xyz(a.x, 1.2, a.z) - c.eye;
+            if (this.refs.seen[i] && d.length() > 3 && inView(c, Vector.xyz(a.x, 0.9, a.z), 1.8) && (!this.filming || d.dot(c.forward) > hero + 7)) {
+                bits |= <u32>1 << <u32>(kFirstRef + i);
+            }
+        }
         return bits;
     }
 
     // Where the shadows are needed.
     get focusX(): f32 {
-        return this.filming ? this.actors[this.match.scorer].x : clampf(this.aimX * 0.9, -14, 14);
+        let x = clampf(this.aimX * 0.9, -14, 14);
+        return this.filming ? this.actors[this.match.scorer].x : x + (this.closeX - x) * ease(this.close);
     }
 
     get focusZ(): f32 {
-        return this.filming ? this.actors[this.match.scorer].z : this.aimZ - 5;
+        return this.filming ? this.actors[this.match.scorer].z : this.aimZ - 5 + (this.closeZ - this.aimZ + 3) * ease(this.close);
     }
 
     get focus(): f32 {
-        return this.filming ? this.cine.focus : (Vector.xyz(this.aimX, 0, this.aimZ) - this.camera.eye).length() + 9;
+        let far = (Vector.xyz(this.aimX, 0, this.aimZ) - this.camera.eye).length() + 9;
+        return this.filming ? this.cine.focus : far + (11 - far) * ease(this.close);
     }
 
     // Leaves the cast as the other scenes want it.

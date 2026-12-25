@@ -116,7 +116,7 @@ export class Pilot {
         let best: Man? = null;
         for (let k = 0; k < 11; k++) {
             let m = this.match.men[side * 11 + k];
-            if (m === but) {
+            if (m === but || m.out) {
                 continue;
             }
             let low = c.project(Vector.xyz(m.x, 0, m.z));
@@ -288,7 +288,7 @@ export class Pilot {
         for (let k = 1; k < 11; k++) {
             let m = this.match.men[k];
             let d = m.gap(x, z);
-            if (m !== o && d < gap) {
+            if (m !== o && d < gap && !m.out) {
                 gap = d;
                 best = m;
             }
@@ -304,7 +304,7 @@ export class Pilot {
         for (let k = 1; k < 11; k++) {
             let to = m.men[k];
             let d = to.gap(o.x, o.z);
-            if (to === o || d < 3 || d > 42) {
+            if (to === o || d < 3 || d > 42 || to.out) {
                 continue;
             }
             // Where he can be, not where he is.
@@ -312,7 +312,9 @@ export class Pilot {
             let dx = to.x - o.x;
             let dz = to.z - ahead - o.z;
             let l = Mathf.max(Mathf.sqrt(dx * dx + dz * dz), 0.01);
-            let score = (dx * this.x + dz * this.z) / l - d * 0.006;
+            // Of two that way, rather the one who is not offside.
+            let off = !m.lawful && m.beyond(to) > 0 ? <f32>0.2 : 0;
+            let score = (dx * this.x + dz * this.z) / l - d * 0.006 - off;
             if (score > top) {
                 top = score;
                 best = to;

@@ -100,6 +100,7 @@ export class Hud {
     party: Label;
     play: Label;         // the scene
     tags: bool = true;
+    sound: bool = true;  // is on
     hintText: string = "Pull back anywhere, let go to shoot";
     choosing: bool = true; // wheel and foot are of use
     duel: DuelHud;
@@ -242,6 +243,54 @@ export class Hud {
         return 0;
     }
 
+    // The button that turns the sound off and on, under the tags.
+    soundAt(p: Vector): bool {
+        return p.x > this.width - 60 * this.k && Mathf.abs(p.y - 168 * this.k) < 28 * this.k;
+    }
+
+    private drawSound(r: Renderer): void {
+        let k = this.k;
+        r.save();
+        r.transform(Mat2D.withTranslation(this.width - 30 * k, 168 * k));
+        r.transform(Mat2D.withScale(k, k));
+        this.slip(r, 0, 0, 38, 38);
+        let p = this.path;
+        p.reset();
+        p.moveTo(Vector.xy(-12, -4));
+        p.lineTo(Vector.xy(-7, -4));
+        p.lineTo(Vector.xy(-0.5, -10));
+        p.lineTo(Vector.xy(-0.5, 10));
+        p.lineTo(Vector.xy(-7, 4));
+        p.lineTo(Vector.xy(-12, 4));
+        p.close();
+        this.fill.color = kNavy;
+        r.drawPath(p, this.fill);
+        p.reset();
+        if (this.sound) {
+            for (let i = 0; i < 2; i++) {
+                let w = 4.5 + <f32>i * 5;
+                for (let j = 0; j <= 8; j++) {
+                    let a = (<f32>j / 8 - 0.5) * 1.9;
+                    let q = Vector.xy(0.5 + Mathf.cos(a) * w, Mathf.sin(a) * w);
+                    if (j == 0) {
+                        p.moveTo(q);
+                    } else {
+                        p.lineTo(q);
+                    }
+                }
+            }
+        } else {
+            p.moveTo(Vector.xy(4, -4.5));
+            p.lineTo(Vector.xy(12, 4.5));
+            p.moveTo(Vector.xy(12, -4.5));
+            p.lineTo(Vector.xy(4, 4.5));
+        }
+        this.line.color = this.sound ? kNavy : kCoral;
+        this.line.thickness = 2.6;
+        r.drawPath(p, this.line);
+        r.restore();
+    }
+
     private tagX(i: i32): f32 {
         return this.width * 0.5 + (i % 2 == 0 ? <f32>-92 : 92) * this.k;
     }
@@ -296,6 +345,7 @@ export class Hud {
                 this.drawTag(r, 1, this.runTitle, this.run);
                 this.drawTag(r, 2, this.partyTitle, this.party);
                 this.drawTag(r, 3, this.playTitle, this.play, kGold);
+                this.drawSound(r);
             }
             r.restore();
         }

@@ -131,6 +131,15 @@ fn pitch(p: vec2<f32>, reach: f32) -> vec3<f32> {
     c *= mix(vec3<f32>(1.0), vec3<f32>(0.62, 0.74, 0.86), smoothstep(0.75, 1.0, cloud));
     let k = lines(p, px) * (0.70 + 0.45 * smoothstep(0.42, 0.70, a.g));
     c = mix(c, vec3<f32>(0.99, 0.98, 0.91), clamp(k, 0.0, 0.95));
+    // Where the last defender stood, when someone was offside. homeCam is free in a match.
+    if (F.light.w > 0.5 && F.homeCam.z > 0.01 && abs(p.x) < 23.0) {
+        let past = (p.y - F.homeCam.x) * F.homeCam.y;
+        let sweep = step(abs(p.x + 23.0), F.homeCam.z * 2.0 * 46.0);
+        let tint = smoothstep(6.0, 0.0, past) * step(0.0, past) * 0.40;
+        c = mix(c, vec3<f32>(0.95, 0.25, 0.20), tint * sweep * min(F.homeCam.z * 1.4, 1.0));
+        let edge = 1.0 - smoothstep(0.055, 0.055 + px * 1.5, abs(past));
+        c = mix(c, vec3<f32>(1.0, 0.86, 0.20), edge * sweep);
+    }
     // Off the grass: a path of warm stone.
     let off = max(abs(p.x) - 25.2, max(-p.y - 2.9, p.y - LONG - 2.9)) + (a.g - 0.55) * 0.12;
     let stone = vec3<f32>(0.80, 0.68, 0.55) * (0.82 + 0.35 * b.g);

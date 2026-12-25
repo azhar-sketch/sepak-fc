@@ -11,12 +11,15 @@ import { Camera } from "./camera";
 import { Game } from "./game";
 import { Hud, Label, dot, kCoral, kGold, kInk, kNavy, kShade, kTeal, rect, smooth } from "./hud";
 import { kKits } from "./kit";
-import { Man, Restart, Stage, kLong, kWide } from "./match";
+import { Card, Man, Restart, Stage, kLong, kWide } from "./match";
 import { Order, kShootFrom } from "./pilot";
 import { clampf } from "./physics";
 
 const kGreen: Color = 0xFF7BE05A;
 const kOrange: Color = 0xFFFF9A3D;
+const kGrey: Color = 0xFFB9BECB;    // offside if he got it now
+const kYellowCard: Color = 0xFFFFD21F;
+const kRedCard: Color = 0xFFE21F2B;
 
 export class MatchHud {
     private fill: Paint = new Paint();
@@ -42,7 +45,7 @@ export class MatchHud {
         this.say = new Label(font, 21);
         this.hint = new Label(font, 19);
         this.title = new Label(bold, 58);
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 18; i++) {
             this.rows.push(new Label(font, 23));
         }
         this.fill.style = PaintStyle.fill;
@@ -75,7 +78,9 @@ export class MatchHud {
         }
         if (g.playing && !film && m.stage != Stage.half && m.stage != Stage.over) {
             if (m.stage == Stage.play || m.stage == Stage.dead) {
-                this.drawMen(r, h, g);
+                if (g.view.close < 0.1) {
+                    this.drawMen(r, h, g);
+                }
                 this.drawFinger(r, g);
             }
             this.drawMap(r, h, g);
@@ -112,6 +117,12 @@ export class MatchHud {
             r.transform(Mat2D.withScale(w, w));
             name.draw(r, 0, 0, this.fill, this.line, 0);
             r.restore();
+            // The cards so far, hanging under his side's name.
+            let n = m.yellows[s] + m.reds[s];
+            for (let i = 0; i < n; i++) {
+                let x = (s == 0 ? <f32>-1 : 1) * (104 - <f32>i * 12);
+                this.drawCardAt(r, x, 27, 8, 11, i < m.yellows[s] ? kYellowCard : kRedCard);
+            }
         }
         let p = this.path;
         p.reset();
@@ -132,9 +143,13 @@ export class MatchHud {
             r.save();
             r.transform(Mat2D.withTranslation(0, 74));
             r.transform(Mat2D.withScale(t, 1));
-            h.slip(r, 0, 0, this.say.width + 34, 34);
+            let shown = m.stage == Stage.dead && m.card != Card.none && m.age >= m.cardAt;
+            h.slip(r, 0, 0, this.say.width + (shown ? <f32>70 : 34), 34);
             this.fill.color = kCoral;
-            this.say.draw(r, 0, 7, this.fill, this.line, 0);
+            this.say.draw(r, shown ? <f32>14 : 0, 7, this.fill, this.line, 0);
+            if (shown) {
+                this.drawCardAt(r, -this.say.width * 0.5 - 10, 0, 15, 21, m.card == Card.yellow ? kYellowCard : kRedCard);
+            }
             r.restore();
         }
         r.restore();
@@ -145,6 +160,17 @@ export class MatchHud {
         rect(p, x - 8 * k, 32 * k, 5.5 * k, 16 * k);
         rect(p, x + 2.5 * k, 32 * k, 5.5 * k, 16 * k);
         this.fill.color = kNavy;
+        r.drawPath(p, this.fill);
+    }
+
+    private drawCardAt(r: Renderer, x: f32, y: f32, w: f32, h: f32, color: Color): void {
+        let p = this.path;
+        p.reset();
+        rect(p, x - w * 0.5, y - h * 0.5, w, h);
+        this.line.color = kInk;
+        this.line.thickness = 2.4;
+        r.drawPath(p, this.line);
+        this.fill.color = color;
         r.drawPath(p, this.fill);
     }
 
@@ -211,8 +237,8 @@ export class MatchHud {
             if (on && from != null) {
                 for (let i = 1; i < 11; i++) {
                     let to = m.men[i];
-                    if (to !== from && to.gap(from.x, from.z) < 34) {
-                        this.mark(r, c, to, 5.4 * k, m.lane(0, from.x, from.z, to.x, to.z) > 1.3 ? kGreen : kOrange);
+                    if (to !== from && !to.out && to.gap(from.x, from.z) < 34) {
+                        this.mark(r, c, to, 5.4 * k, !m.lawful && m.beyond(to) > 0 ? kGrey : m.lane(0, from.x, from.z, to.x, to.z) > 1.3 ? kGreen : kOrange);
                     }
                 }
             }
@@ -297,6 +323,9 @@ export class MatchHud {
             p.reset();
             for (let i = s * 11; i < s * 11 + 11; i++) {
                 let a = m.men[i];
+                if (a.out) {
+                    continue;
+                }
                 dot(p, x + a.x * k, y + a.z * k, 2.7 * h.k);
             }
             let kit = kKits[g.view.kits[s]];
@@ -306,6 +335,13 @@ export class MatchHud {
             this.fill.color = 0xFF000000 | kit.shirt;
             r.drawPath(p, this.fill);
         }
+        p.reset();
+        for (let i = 0; i < 3; i++) {
+            let a = g.view.refs.crew.men[i];
+            dot(p, x + a.x * k, y + a.z * k, 1.9 * h.k);
+        }
+        this.fill.color = 0xFF16161C;
+        r.drawPath(p, this.fill);
         p.reset();
         dot(p, x + clampf(m.ball.pos.x, -kWide - 1, kWide + 1) * k, y + clampf(m.ball.pos.z, -2, kLong + 2) * k, 2.5 * h.k);
         this.line.color = kInk;
@@ -396,6 +432,8 @@ export class MatchHud {
         this.row(r, 1, "Shots", m.shots[0].toString(), m.shots[1].toString());
         this.row(r, 2, "Passes", m.reached[0].toString() + "/" + m.passes[0].toString(), m.reached[1].toString() + "/" + m.passes[1].toString());
         this.row(r, 3, "Fouls", m.fouls[0].toString(), m.fouls[1].toString());
+        this.row(r, 4, "Offsides", m.offsides[0].toString(), m.offsides[1].toString());
+        this.row(r, 5, "Cards", (m.yellows[0] + m.reds[0]).toString(), (m.yellows[1] + m.reds[1]).toString());
         this.hint.set(over ? "Tap for another match" : "Tap for the second half");
         h.slip(r, 0, 150, this.hint.width + 34, 34, kGold);
         this.fill.color = kNavy;
@@ -404,10 +442,10 @@ export class MatchHud {
     }
 
     private row(r: Renderer, i: i32, name: string, a: string, b: string): void {
-        let y = -28 + <f32>i * 40;
+        let y = -36 + <f32>i * 30;
         let p = this.path;
         p.reset();
-        rect(p, -136, y + 12, 272, 1.5);
+        rect(p, -136, y + 9, 272, 1.5);
         this.fill.color = kShade;
         r.drawPath(p, this.fill);
         this.fill.color = kNavy;

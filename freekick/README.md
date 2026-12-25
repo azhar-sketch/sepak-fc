@@ -24,7 +24,7 @@ controls are those of Sepak FC:
 
 | With the ball | |
 | --- | --- |
-| Tap a team mate | Pass; green arrows have a clear way, orange ones do not |
+| Tap a team mate | Pass; green arrows have a clear way, orange ones do not, grey ones are offside |
 | Tap or hold the grass | Run there, or follow the finger |
 | Tap your own man | A skill when someone is close, else a sprint |
 | Swipe at goal | Shoot; a longer swipe is a higher shot, a bowed one curls |
@@ -39,7 +39,24 @@ controls are those of Sepak FC:
 A touch while your pass is on its way waits for the man who gets it. Time runs
 a little slower while you have to choose. After nine seconds without a touch
 the team plays by itself. The button at the top right stops the match and
-brings back the tags and the locker. There is no offside rule.
+brings back the tags and the locker.
+
+A referee follows the play and an assistant runs along each side line.
+
+- **Offside** is judged when the ball is played: past the second-last
+  defender, past the ball and in the other half. Throw-ins, corners and goal
+  kicks are free of it. When the man offside goes for the ball the assistant
+  puts his flag up, the referee blows, and the line is drawn on the grass.
+- **Fouls** are blown and pointed. A slide, or a tackle from behind, is the
+  most likely to bring a yellow card. A second yellow is a red, and so is
+  bringing down a man who was through on goal. A man sent off walks away and
+  his side plays on with one less.
+
+### Sound
+
+The crowd rises as the ball nears a goal, and goes quiet for the whistle.
+Sound starts at the first touch. The button with the loudspeaker, under the
+tags, turns it off and on.
 
 ### Free kick
 
@@ -91,6 +108,8 @@ After a mistake the result says what would have been right.
 | `main.as` | Turns of play, input, results |
 | `match.as` | The match itself, without a picture: positions, passes, shots, tackles, keepers, restarts, clock (`match_test.as` plays eight of them) |
 | `pilot.as` | What a finger does in a match (`pilot_test.as` tries every touch) |
+| `officials.as` | Where the referee and his assistants run, and what they signal (`rules_test.as` tests offside, cards and the three of them) |
+| `refview.as` | Their black kit, flags, cards and signals |
 | `matchview.as` | The twenty-two bodies, the camera over the play, the film of a goal |
 | `game.as`, `matchhud.as` | A match from kick-off to the last card; score, arrows, map, statistics |
 | `arena.as`, `tools/turf.py` | Stadium and crowd of the match, and its painted grass |
@@ -111,7 +130,9 @@ After a mistake the result says what would have been right.
 | `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |
 | `gfx.as`, `camera.as`, `shaders/` | 3D drawing, cel shading, ink lines, soft focus |
 | `cine.as` | The camera of a celebration |
-| `hud.as` | Wheel, foot switch, arrow, titles |
+| `hud.as` | Wheel, foot switch, arrow, titles, sound button |
+| `sound.as`, `sounds/` | The crowd and every other sound |
+| `tools/sounds.sh` | Makes `sounds/` from the recordings of Sepak FC in `../bunyi2` |
 | `tools/paint.py` | Paints the backdrop into `art/` |
 | `tools/badges.html` | Draws the six badges of `art/badges.webp`, 256 pixels each |
 
@@ -120,3 +141,5 @@ To repaint the backdrop: `pip install skia-python numpy scipy pillow`, then
 `camera.as`.
 
 Fonts are under the SIL Open Font License, see `fonts/OFL.txt`.
+
+The recordings are CC0; who made them is in `sounds/KREDIT.txt`.

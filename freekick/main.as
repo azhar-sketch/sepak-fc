@@ -27,6 +27,7 @@ import {
     Ball, Shot, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitKeeper, kHitPost, kHitWall,
 } from "./physics";
 import { Act, Duel, News } from "./duel";
+import { Sound } from "./sound";
 import { kRunNames } from "./runup";
 
 enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6 }
@@ -59,6 +60,8 @@ export class Main extends Layout {
     scene: i32 = kMatch; // of kScenes
     duel: Duel;
     game: Game;
+    sound: Sound? = null;
+    onSound: bool = false;
     next: bool = false; // the wipe hides the turn to your own goal
     waves: i32 = 0;    // duels finished, to know when to stop helping
     finger: Vector = Vector.xy(0, 0);
@@ -115,6 +118,8 @@ export class Main extends Layout {
         }
         this.gfx = gfx;
         this.hud = hud;
+        this.sound = new Sound(context);
+        this.game.sound = this.sound;
         hud.locker.badges = gfx.badges;
         let ball = new Mesh();
         ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 28, 18, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
@@ -211,6 +216,7 @@ export class Main extends Layout {
             return;
         }
         event.hit();
+        this.sound!.wake();
         if (this.phase == Phase.dress) {
             this.dragging = true;
             this.pointer = event.id;
@@ -251,6 +257,7 @@ export class Main extends Layout {
                 hud.duel.over = hud.duel.at(hud, event.position);
             } else {
                 this.duel.beat();
+                this.sound!.tick();
                 if (this.duel.tap == 1) {
                     this.sting();
                 }
@@ -268,6 +275,7 @@ export class Main extends Layout {
         this.onFoot = hud.choosing && hud.footAt(event.position);
         this.tag = hud.tags ? hud.tagAt(event.position) : 0;
         this.door = hud.tags && hud.locker.doorAt(hud, event.position);
+        this.onSound = hud.tags && hud.soundAt(event.position);
     }
 
     override pointerMove(event: PointerEvent): void {
@@ -338,6 +346,16 @@ export class Main extends Layout {
         }
         // Not a pull, so a press on a control counts.
         if ((event.position - this.grab).length() < kPullMin) {
+            let sound = this.sound!;
+            if (this.onSound) {
+                sound.on = !sound.on;
+                hud.sound = sound.on;
+            } else if (this.door || this.tag != 0 || this.slice >= 0 || this.onFoot) {
+                sound.tick();
+            }
+            if (this.onSound) {
+                return;
+            }
             if (this.door) {
                 this.phase = Phase.dress;
                 this.age = 0;
@@ -404,6 +422,7 @@ export class Main extends Layout {
         }
         let cast = this.cast;
         let look = cast.look;
+        this.sound!.tick();
         if (i == Rack.done) {
             hud.wipe = 2;
         } else if (i < Rack.sleeve) {
@@ -480,6 +499,7 @@ export class Main extends Layout {
         // He strikes through the line the ball leaves on.
         let out = Vector.xyz(this.coming.vel.x, 0, this.coming.vel.z).normalized();
         if (this.scene == 0) {
+            this.sound!.whistle(1);
             this.cast.run(hud.shot, hud.rightFoot, out.x, out.z);
         } else {
             this.duel.act = Act.over;
@@ -512,8 +532,13 @@ export class Main extends Layout {
     hear(hud: Hud): void {
         let d = this.duel;
         let news = d.news;
+        let sound = this.sound!;
         if (d.clash) {
             this.fx.knock(d.ball);
+            sound.play("badan2", 0.7);
+        }
+        if (d.dug) {
+            sound.play("rumput", 0.45, 0.15);
         }
         if (d.dug || d.clash) {
             this.fx.turf(d.ball, Vector.xyz(0, 0, d.forward) * 0.8, d.clash ? 16 : 8);
@@ -554,6 +579,7 @@ export class Main extends Layout {
         this.ball.launch(this.coming);
         this.cast.struck(this.ball);
         this.fx.turf(this.ball.pos, Vector.xyz(this.ball.vel.x, 0, this.ball.vel.z).normalized(), 26);
+        this.sound!.kick(this.ball.vel.length());
         this.phase = Phase.fly;
         this.age = 0;
         this.burst = 0;
@@ -569,6 +595,9 @@ export class Main extends Layout {
             return false;
         }
         this.clock += this.phase == Phase.dress ? dt : 0;
+        let match = this.phase == Phase.match;
+        this.sound!.advance(<f32>seconds, match ? this.game.heat : Mathf.max(this.joyWant, this.phase == Phase.run || this.phase == Phase.fly ? <f32>0.6 : 0.2),
+            !match || this.game.playing);
         if (this.phase == Phase.dress) {
             this.dress(dt, hud);
             return true;
@@ -724,14 +753,21 @@ export class Main extends Layout {
         }
         let ground = ball.ground();
         let hit = this.cast.touch(ball);
+        let sound = this.sound!;
         if (ground != 0 && ball.vel.length() > 6) {
             this.fx.turf(ball.pos, ball.vel * 0.1, 8);
+            sound.play("rumput", 0.30, 0.2);
         }
         if (Mathf.abs(ball.pos.z) < 0.5) {
             hit |= ball.frame();
         }
         if ((hit & ~this.hits) != 0) {
             this.fx.knock(ball.pos);
+            if ((hit & kHitPost) != 0) {
+                sound.play("tiang", 1, 0.4);
+            } else {
+                sound.play((hit & kHitKeeper) != 0 ? "tangkap" : "badan", 0.9, 0.2);
+            }
         }
         this.hits |= ground | hit;
         // Over the line: in the goal, or past it.
@@ -811,6 +847,17 @@ export class Main extends Layout {
         this.cast.feel(result == "GOAL" || result == "WON IT" ? Mood.goal : result == "SAVED" ? Mood.saved
             : result == "CONCEDED" ? Mood.none : Mood.missed);
         this.age = 0;
+        let sound = this.sound!;
+        if (result == "GOAL") {
+            sound.goal(true);
+        } else if (result == "CONCEDED") {
+            sound.goal(false);
+        } else if (result == "WON IT" || this.scene > 2) {
+            sound.cheer();
+            sound.clap();
+        } else {
+            sound.groan();
+        }
         this.hud!.show(result, detail, color);
         console.log("result " + result + " " + detail + " x " + this.ball.pos.x.toString() + " y " + this.ball.pos.y.toString());
     }
@@ -871,6 +918,10 @@ export class Main extends Layout {
                 v.actors[i].write(gfx.actors);
             }
         }
+        v.refs.write(gfx, <u32>gfx.shown);
+        gfx.line = v.line;
+        gfx.lineZ = g.match.offLine;
+        gfx.lineSide = g.match.dueSide == 1 ? -1 : 1;
         gfx.ghostCount = 0;
         if (g.shadow >= 0) {
             let a = v.actors[g.shadow];

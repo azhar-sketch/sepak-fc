@@ -26,6 +26,8 @@ class Field {
         }
         m.men[11].x = 0;
         m.men[11].z = 1;
+        // One stays back, so that nobody is offside.
+        this.put(m.men[12], -21, 9);
         this.o = m.men[side * 11 + n];
         this.put(this.o, x, z);
         m.owner = this.o;

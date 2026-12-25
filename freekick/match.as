@@ -2,7 +2,8 @@
 // passes, shots, tackles, restarts and the clock. No drawing here, so
 // `rive --test` can play one. Metres and seconds. Side 0 is yours: it attacks
 // the goal at z = 0 and defends the one at z = kLong. The pitch is a small one,
-// so that the men look big on a phone.
+// so that the men look big on a phone. officials.as has the referee; the rules
+// he goes by, offside and the cards, are here.
 import { Vector } from "rive/vector";
 import { Way, travel, Skill } from "./moves";
 import { wrap } from "./gait";
@@ -28,7 +29,11 @@ export enum Deed {
     dive = 11, take = 12,
 }
 // What the picture and the sound have to know of, once each.
-export enum What { kick = 0, shot = 1, post = 2, won = 3, foul = 4, save = 5, goal = 6, whistle = 7, trick = 8, bounce = 9, start = 10 }
+export enum What {
+    kick = 0, shot = 1, post = 2, won = 3, foul = 4, save = 5, goal = 6, whistle = 7, trick = 8, bounce = 9, start = 10,
+    offside = 11, yellow = 12, red = 13, out = 14,
+}
+export enum Card { none = 0, yellow = 1, second = 2, red = 3 } // a second yellow is a red as well
 
 export class Event {
     constructor(public what: What, public man: i32, public at: Vector) {}
@@ -62,10 +67,15 @@ export class Man {
     runFor: f32 = 0;    // seconds left of a run into space
     runX: f32 = 0;
     runZ: f32 = 0;
+    early: f32 = 0;     // metres he starts too soon, past the line
     free: f32 = 0;      // seconds nobody can take the ball off him
     cool: f32 = 0;      // seconds before he goes in again
     burst: f32 = 0;     // seconds of sprint left
     marks: i32 = -1;
+    yellow: bool = false; // booked
+    out: bool = false;    // sent off
+    gone: bool = false;   // and out of sight
+    fouls: i32 = 0;
 
     constructor(public id: i32) {
         this.quick = 0.95 + 0.10 * <f32>((id * 7) % 11) / 10;
@@ -76,8 +86,8 @@ export class Man {
     get keeper(): bool { return this.id % kTeam == 0; }
     get speed(): f32 { return Mathf.sqrt(this.vx * this.vx + this.vz * this.vz); }
     // He cannot do anything else now.
-    get busy(): bool { return this.deed != Deed.none; }
-    get down(): bool { return this.deed == Deed.slide || this.deed == Deed.stumble || this.deed == Deed.fall || this.deed == Deed.dive; }
+    get busy(): bool { return this.out || this.deed != Deed.none; }
+    get down(): bool { return this.out || this.deed == Deed.slide || this.deed == Deed.stumble || this.deed == Deed.fall || this.deed == Deed.dive; }
 
     gap(x: f32, z: f32): f32 {
         let dx = x - this.x;
@@ -130,6 +140,19 @@ export class Match {
     corners: StaticArray<i32> = [0, 0];
     fouls: StaticArray<i32> = [0, 0];
     kept: StaticArray<f32> = [1, 1];    // seconds on the ball
+    offsides: StaticArray<i32> = [0, 0];
+    yellows: StaticArray<i32> = [0, 0];
+    reds: StaticArray<i32> = [0, 0];
+    // What the referee has stopped play for.
+    offside: bool = false;
+    offLine: f32 = 0;         // z of the last but one defender when the ball was played
+    card: Card = Card.none;   // for `booked`, once `cardAt` seconds have gone
+    cardAt: f32 = 2.1;
+    booked: i32 = -1;         // who fouled, or was offside
+    hold: f32 = 1.5;          // seconds before the ball may be played
+    meetX: f32 = 0;           // where he shows the card
+    meetZ: f32 = 0;
+    meetSide: f32 = 1;        // which side of the man the referee is, in x
     scorer: i32 = -1;
     ownGoal: bool = false;
     scored: i32 = 0;          // which side
@@ -149,6 +172,7 @@ export class Match {
     huntZ: f32 = 0;
     huntFor: f32 = 0;
 
+    private flags: u32 = 0;     // who stood offside when the ball was last played, a bit each
     private think: f32 = 0;
     private runs: f32 = 1;
     private rest: f32 = 0;
@@ -214,6 +238,9 @@ export class Match {
     lineUp(side: i32): void {
         for (let i = 0; i < kMen; i++) {
             let m = this.men[i];
+            if (m.out) {
+                continue;
+            }
             let u = 2 + kShape[m.n * 2 + 1] * kLong * 0.80;
             u = Mathf.min(u, kLong * 0.5 - (m.side == side ? <f32>1.2 : 7.5));
             m.x = kShape[m.n * 2] * kWide * (m.side == 0 ? 1 : -1) * 0.92;
@@ -230,10 +257,10 @@ export class Match {
             m.toZ = m.z;
         }
         let s: f32 = side == 0 ? 1 : -1;
-        let nine = this.men[side * kTeam + 9];
+        let nine = this.fit(side, 9);
         nine.x = 0;
         nine.z = kLong * 0.5 + s * 0.55;
-        let ten = this.men[side * kTeam + 6];
+        let ten = this.fit(side, 6);
         ten.x = s * 2.0;
         ten.z = kLong * 0.5 + s * 7;
         this.ball.place(0, kLong * 0.5);
@@ -253,6 +280,20 @@ export class Match {
         this.huntFor = 0;
         this.think = 0.8;
         this.stale = 9;
+        this.flags = 0;
+        this.offside = false;
+        this.card = Card.none;
+    }
+
+    // Shirt place `n` of a side, or who takes over when he was sent off.
+    private fit(side: i32, n: i32): Man {
+        for (let k = 0; k < kTeam; k++) {
+            let m = this.men[side * kTeam + 1 + (n - 1 + k) % (kTeam - 1)];
+            if (!m.out) {
+                return m;
+            }
+        }
+        return this.men[side * kTeam];
     }
 
     begin(): void {
@@ -311,6 +352,9 @@ export class Match {
         this.carry(dt);
         this.keep(dt);
         if (this.stage == Stage.dead) {
+            if (this.card != Card.none && this.age - dt < this.cardAt && this.age >= this.cardAt) {
+                this.show(this.men[this.booked]);
+            }
             this.wait();
         }
     }
@@ -352,6 +396,9 @@ export class Match {
                 let m = this.men[s * kTeam + k];
                 if (m.down || (m === this.last && this.flown < 0.5)) {
                     continue;
+                }
+                if (this.flagged(m) && m !== this.aim) {
+                    continue; // he knows, and leaves it
                 }
                 let v = 6.8 * m.quick;
                 // The other side has to see it first.
@@ -422,7 +469,11 @@ export class Match {
         let first: f32 = 0;
         let next: f32 = 0;
         for (let k = 0; k < kTeam; k++) {
-            let u = up(side, this.men[(1 - side) * kTeam + k].z);
+            let m = this.men[(1 - side) * kTeam + k];
+            let u = up(side, m.z);
+            if (m.out) {
+                continue;
+            }
             if (u > first) {
                 next = first;
                 first = u;
@@ -431,6 +482,36 @@ export class Match {
             }
         }
         return Mathf.max(Mathf.max(next, up(side, this.ball.pos.z)), kLong * 0.5);
+    }
+
+    // How far a man is beyond the line now; a pass to him is offside above 0.
+    // The first inches count for him.
+    beyond(m: Man): f32 {
+        return up(m.side, m.z) - this.line(m.side) - 0.3;
+    }
+
+    // Nobody is offside from a throw-in, a corner or a goal kick.
+    get lawful(): bool {
+        return this.restart == Restart.throwIn || this.restart == Restart.corner || this.restart == Restart.goalKick;
+    }
+
+    // Remembers who stands offside as `by` plays the ball.
+    private spy(by: Man): void {
+        this.flags = 0;
+        if (this.lawful) {
+            return;
+        }
+        this.offLine = up(by.side, this.line(by.side));
+        for (let k = 0; k < kTeam; k++) {
+            let m = this.men[by.side * kTeam + k];
+            if (m !== by && !m.out && this.beyond(m) > 0) {
+                this.flags |= <u32>1 << <u32>m.id;
+            }
+        }
+    }
+
+    private flagged(m: Man): bool {
+        return (this.flags >> <u32>m.id & 1) != 0;
     }
 
     // The room a ball along the grass would have between two places.
@@ -512,7 +593,7 @@ export class Match {
                 if (m.runFor > 0) {
                     m.runFor -= dt;
                     m.toX = m.runX;
-                    m.toZ = up(s, Mathf.min(up(s, m.runZ), Mathf.max(limit, up(s, m.z) - 1)));
+                    m.toZ = up(s, Mathf.min(up(s, m.runZ), Mathf.max(limit + m.early, up(s, m.z) - 1)));
                     m.pace = 6.9;
                 }
             }
@@ -521,12 +602,20 @@ export class Match {
             }
         }
         this.steps += dt;
+        for (let i = 0; i < kMen; i++) {
+            if (this.men[i].out) {
+                this.leave(this.men[i]);
+            }
+        }
         if (this.stage == Stage.goal) {
             this.enjoy();
             return;
         }
         if (this.restart != Restart.none) {
             this.keepAway();
+        }
+        if (this.stage == Stage.dead && this.card != Card.none && !this.men[this.booked].out) {
+            this.beCalled();
         }
         if (this.owner == null && this.stage == Stage.play) {
             for (let s = 0; s < 2; s++) {
@@ -543,6 +632,16 @@ export class Match {
         this.obey(dt);
     }
 
+    // Off by the nearest side and round to the far end, where nobody looks.
+    private leave(m: Man): void {
+        let s: f32 = m.x > 0 ? 1 : -1;
+        m.runFor = 0;
+        m.toX = s * (kWide + 2.2);
+        m.toZ = Mathf.abs(m.x) > kWide + 1.4 ? kLong + 3.4 : m.z;
+        m.pace = m.gone ? 0 : 4.6;
+        m.gone = m.gone || m.z > kLong + 2.6;
+    }
+
     // Two go for the ball, the others stand goal side of somebody.
     private defend(s: i32): void {
         let o = this.owner;
@@ -555,7 +654,7 @@ export class Match {
         for (let j = 1; j < kTeam; j++) {
             let a = this.men[(1 - s) * kTeam + j];
             let au = up(s, a.z);
-            if (a === o || au > 34) {
+            if (a === o || au > 34 || a.out) {
                 continue;
             }
             let best: Man? = null;
@@ -563,7 +662,7 @@ export class Match {
             for (let k = 1; k < 8; k++) {
                 let m = this.men[s * kTeam + k];
                 let d = m.gap(a.x, a.z) + Mathf.abs(m.toX - a.x) * 0.4;
-                if (m.marks < 0 && d < gap) {
+                if (m.marks < 0 && d < gap && !m.out) {
                     gap = d;
                     best = m;
                 }
@@ -650,6 +749,7 @@ export class Match {
             best.runX = clampf(best.x * 0.8 + this.spread() * 7, -kWide + 1.5, kWide - 1.5);
             best.runZ = up(s, Mathf.min(u + 9 + this.random() * 6, kLong - 4));
             best.runFor = 1.5 + this.random();
+            best.early = this.random() < 0.65 ? <f32>1.0 + this.random() * 1.8 : 0;
         }
     }
 
@@ -659,6 +759,9 @@ export class Match {
         let room: f32 = this.restart == Restart.throwIn ? <f32>2.5 : this.restart == Restart.goalKick ? <f32>13 : <f32>6.5;
         for (let i = 0; i < kMen; i++) {
             let m = this.men[i];
+            if (m.out) {
+                continue;
+            }
             if (this.restart == Restart.kickOff) {
                 let edge: f32 = m.side == this.dueSide ? 0.6 : 0.8;
                 m.toZ = up(m.side, Mathf.min(up(m.side, m.toZ), kLong * 0.5 - edge));
@@ -696,10 +799,39 @@ export class Match {
         }
     }
 
+    // The man who gets the card comes to the referee, the rest leave them room.
+    private beCalled(): void {
+        for (let i = 0; i < kMen; i++) {
+            let m = this.men[i];
+            if (i == this.booked) {
+                m.toX = this.meetX - this.meetSide * 1.15;
+                m.toZ = this.meetZ + 0.55;
+                m.pace = clampf(m.gap(m.toX, m.toZ) * 1.6, 0, 4.4);
+                continue;
+            }
+            let dx = m.toX - this.meetX;
+            let dz = m.toZ - this.meetZ;
+            let d = Mathf.sqrt(dx * dx + dz * dz);
+            if (d < 4 && !m.out && !m.keeper) {
+                m.toX = this.meetX + dx / Mathf.max(d, 0.2) * 4;
+                m.toZ = this.meetZ + dz / Mathf.max(d, 0.2) * 4;
+                dx = m.toX - this.meetX;
+                dz = m.toZ - this.meetZ;
+            }
+            // The picture is taken from this side.
+            if (dz > 0 && dz < 9 && Mathf.abs(dx) < 4 && !m.out && !m.keeper) {
+                m.toX = this.meetX + (dx > 0 ? <f32>4.5 : -4.5);
+            }
+        }
+    }
+
     // The scorer's friends run to him, the others walk.
     private enjoy(): void {
         for (let i = 0; i < kMen; i++) {
             let m = this.men[i];
+            if (m.out) {
+                continue;
+            }
             if (this.scorer < 0) {
                 m.pace = 0;
                 continue;
@@ -848,6 +980,10 @@ export class Match {
             let z = m.z + m.vz * lead;
             let near = this.nearest(1 - s, x, z);
             let room = near != null ? Mathf.min(near.gap(x, z), 8) : 8;
+            // He sees who is offside, but not always how much.
+            if (this.beyond(m) > this.random() * 3.2) {
+                continue;
+            }
             let lane = this.lane(s, o.x, o.z, x, z);
             let score = clampf(ahead, -12, 16) * 0.40 + room * 1.1 + Mathf.min(lane, 2.5) * 2.4 - d * 0.10 + this.random() * 2.5 + (m.runFor > 0.3 ? <f32>4.5 : 0);
             let loft = lane < 0.5;
@@ -903,7 +1039,10 @@ export class Match {
         for (let k = 1; k < kTeam; k++) {
             let m = this.men[s * kTeam + k];
             let d = m.gap(o.x, o.z);
-            if (m === o || d < 3.5 || d > (this.restart == Restart.throwIn ? <f32>14 : 40)) {
+            if (m === o || m.out || d < 3.5 || d > (this.restart == Restart.throwIn ? <f32>14 : 40)) {
+                continue;
+            }
+            if (!this.lawful && this.beyond(m) > 0) {
                 continue;
             }
             let near = this.nearest(1 - s, m.x, m.z);
@@ -916,7 +1055,7 @@ export class Match {
             }
         }
         if (best == null) {
-            best = this.men[s * kTeam + 6];
+            best = this.fit(s, o.n == 6 ? 5 : 6);
         }
         let d = best.gap(o.x, o.z);
         this.passTo(o, best, d > 20 || (d > 11 && this.lane(s, o.x, o.z, best.x, best.z) < 0.8), 0);
@@ -987,6 +1126,7 @@ export class Match {
     // The boot meets the ball.
     private release(o: Man): void {
         o.done = true;
+        this.spy(o);
         let b = this.ball;
         let from = b.pos;
         if (this.hands) {
@@ -1141,13 +1281,14 @@ export class Match {
         }
         // From behind it is more often the man than the ball.
         let behind = Mathf.cos(wrap(m.look - o.look)) > 0.4;
-        let foul: f32 = (slide ? <f32>0.12 : <f32>0.035) + (behind ? <f32>0.07 : <f32>0);
+        let foul: f32 = (slide ? <f32>0.20 : <f32>0.075) + (behind ? <f32>0.10 : <f32>0);
         let luck = this.random();
         if (luck < foul) {
-            this.foul(m, o);
+            this.foul(m, o, slide, behind);
             return;
         }
         if (luck < foul + chance) {
+            this.flags = 0;
             this.tell(What.won, m.id);
             let b = this.ball;
             o.start(slide ? Deed.fall : Deed.stumble, slide ? <f32>1.5 : <f32>0.7);
@@ -1176,14 +1317,77 @@ export class Match {
         }
     }
 
-    private foul(m: Man, o: Man): void {
+    private foul(m: Man, o: Man, slide: bool, behind: bool): void {
         this.fouls[m.side]++;
+        m.fouls++;
         o.start(Deed.fall, 1.9);
         o.right = this.random() < 0.5;
         this.tell(What.foul, m.id);
         let pen = this.inBox(m.side, o.x, o.z);
         this.stop(pen ? Restart.penalty : Restart.freeKick, o.side, pen ? <f32>0 : o.x, pen ? up(o.side, kLong - kSpotOut) : o.z);
         this.announce(pen ? "Penalty" : "Foul");
+        // How bad was it? Worse from behind, off his feet, and again and again.
+        let bad: f32 = slide ? (behind ? <f32>0.70 : 0.42) : (behind ? <f32>0.22 : 0.10);
+        let luck = this.random();
+        let card = luck < bad || m.fouls > 2 ? Card.yellow : Card.none;
+        let clear = up(o.side, o.z) > kLong - 24 && Mathf.abs(o.x) < 10 && !this.covered(m, o);
+        if ((clear && !pen && luck < 0.5) || (slide && behind && luck < 0.10)) {
+            card = Card.red;
+        }
+        if (card == Card.yellow && m.yellow) {
+            card = Card.second;
+        }
+        if (card > Card.yellow && this.reds[m.side] >= 4) {
+            card = Card.none; // seven must be left to play
+        }
+        // The referee comes to where the man ends up, on the side away from the one he brought down.
+        let x = clampf(m.x + m.vx * 0.4, -kWide + 2, kWide - 2);
+        this.meetSide = o.x > x ? -1 : 1;
+        this.meetX = x + this.meetSide * 1.15;
+        this.meetZ = clampf(m.z + m.vz * 0.4 - 0.55, 3, kLong - 3);
+        this.booked = m.id;
+        this.cardAt = 2.1;
+        this.card = card;
+        this.hold = card != Card.none ? 4.3 : pen ? 2.6 : 1.9;
+    }
+
+    // Whether anyone but `m` and the keeper is between `o` and the goal.
+    private covered(m: Man, o: Man): bool {
+        for (let k = 1; k < kTeam; k++) {
+            let d = this.men[m.side * kTeam + k];
+            if (d !== m && !d.out && up(o.side, d.z) > up(o.side, o.z) - 1 && Mathf.abs(d.x - o.x * 0.6) < 13) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The card goes up.
+    private show(m: Man): void {
+        if (this.card == Card.yellow) {
+            m.yellow = true;
+            this.yellows[m.side]++;
+            this.announce("Yellow card");
+            this.tell(What.yellow, m.id);
+            return;
+        }
+        if (this.card == Card.second) {
+            this.yellows[m.side]++;
+        }
+        this.reds[m.side]++;
+        this.announce(this.card == Card.second ? "Second yellow: off" : "Red card");
+        this.tell(What.red, m.id);
+    }
+
+    // The ball came to a man who was offside when it was played.
+    private stray(m: Man): void {
+        this.offsides[m.side]++;
+        this.tell(What.offside, m.id);
+        this.stop(Restart.freeKick, 1 - m.side, clampf(m.x, -kWide + 1, kWide - 1), clampf(m.z, 1.5, kLong - 1.5));
+        this.announce("Offside");
+        this.offside = true;
+        this.booked = m.id;
+        this.hold = 3.2;
     }
 
     // ---- Out of play and back ----
@@ -1200,18 +1404,23 @@ export class Match {
         this.shotOn = false;
         this.goFor = 0;
         this.huntFor = 0;
+        this.flags = 0;
+        this.offside = false;
+        this.card = Card.none;
+        this.booked = -1;
+        this.hold = 1.5;
         for (let i = 0; i < kMen; i++) {
             this.men[i].runFor = 0;
         }
         this.taker = side * kTeam;
         if (kind == Restart.penalty) {
-            this.taker = side * kTeam + 9;
+            this.taker = this.fit(side, 9).id;
         } else if (kind != Restart.goalKick) {
             let best: f32 = 999;
             for (let k = 1; k < kTeam; k++) {
                 let m = this.men[side * kTeam + k];
                 let d = m.gap(x, z) + (m.busy ? <f32>6 : 0);
-                if (d < best) {
+                if (d < best && !m.out) {
                     best = d;
                     this.taker = m.id;
                 }
@@ -1228,8 +1437,14 @@ export class Match {
             this.last = null;
             this.inside = false;
         }
+        // Sent off, he goes a moment after he has seen the card.
+        if (this.card > Card.yellow && this.age > this.cardAt + 1.3 && !this.men[this.booked].out) {
+            let m = this.men[this.booked];
+            m.out = true;
+            m.deed = Deed.none;
+        }
         let ready = t.gap(t.toX, t.toZ) < 0.35 && !t.busy;
-        if (this.age > 1.5 && (ready || this.age > 3.4)) {
+        if (this.age > this.hold && (ready || this.age > this.hold + 1.9)) {
             t.x = t.toX;
             t.z = t.toZ;
             t.vx = 0;
@@ -1412,6 +1627,7 @@ export class Match {
         this.press = 0;
         this.goFor = 0;
         this.think = 0.25 + this.random() * 0.4;
+        this.flags = 0;
         this.hands = m.keeper && this.inBox(m.side, m.x, m.z);
         m.runFor = 0;
         this.ball.vel = Vector.xyz(m.vx, 0, m.vz);
@@ -1540,6 +1756,7 @@ export class Match {
             if (Mathf.abs(p.x) > kWide + kBallRadius) {
                 this.stop(Restart.throwIn, 1 - side, (p.x > 0 ? <f32>1 : -1) * (kWide + 0.1), clampf(p.z, 1.5, kLong - 1.5));
                 this.announce("Throw-in");
+                this.tell(What.out, -1);
                 return;
             }
             if (p.z < -0.2 || p.z > kLong + 0.2) {
@@ -1548,9 +1765,11 @@ export class Match {
                     this.corners[1 - end]++;
                     this.stop(Restart.corner, 1 - end, (p.x > 0 ? <f32>1 : <f32>-1) * (kWide - 0.25), p.z < 0 ? <f32>0.25 : kLong - 0.25);
                     this.announce("Corner");
+                    this.tell(What.out, -1);
                 } else {
                     this.stop(Restart.goalKick, end, p.x > 0 ? <f32>3 : -3, up(end, 4.2));
                     this.announce("Goal kick");
+                    this.tell(What.out, -1);
                 }
                 return;
             }
@@ -1582,6 +1801,10 @@ export class Match {
         }
         let v = b.vel.length();
         let m = best;
+        if (this.flagged(m)) {
+            this.stray(m);
+            return;
+        }
         let friend = m.side == side;
         if (m.keeper && this.inBox(m.side, m.x, m.z)) {
             this.take(m);
@@ -1615,6 +1838,7 @@ export class Match {
         let goalZ = up(s, kLong);
         m.start(Deed.head, 0.6);
         m.done = true;
+        this.spy(m);
         let dist = m.gap(0, goalZ);
         this.last = m;
         this.flown = 0;

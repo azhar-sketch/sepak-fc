@@ -19,7 +19,7 @@ import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
 
-export const kSlots: i32 = 24;     // the ball, the kicker, four in the wall, the keeper; or a whole match
+export const kSlots: i32 = 26;     // the ball, the kicker, four in the wall, the keeper; or a whole match with its three officials
 export const kGhosts: i32 = 9;     // shapes the kicker leaves behind, after the slots
 export const kBones: i32 = 16;
 export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
@@ -88,6 +88,9 @@ export class Gfx {
     farNet: Net? = null;               // the net at the other end
     shadowX: f32 = 0;                  // the middle of the shadow map in a match
     shadowZ: f32 = 0;
+    line: f32 = 0;                     // how clear the offside line is, 0 to 1
+    lineZ: f32 = 0;
+    lineSide: f32 = -1;                // -1 when offside is towards z = 0
     fxCount: i32 = 0;
 
     private frame: ArrayBuffer = new ArrayBuffer(kFrameBytes);
@@ -384,7 +387,11 @@ export class Gfx {
         vec4(f + 160, camera.up.x / lens, camera.up.y / lens, camera.up.z / lens, 0);
         vec4(f + 176, camera.forward.x, camera.forward.y, camera.forward.z, 0);
         let k: f32 = 0.5 / kPainted;
-        vec4(f + 192, home.eye.x, home.eye.y, home.eye.z, 0);
+        if (this.match) {
+            vec4(f + 192, this.lineZ, this.lineSide, this.line, 0);
+        } else {
+            vec4(f + 192, home.eye.x, home.eye.y, home.eye.z, 0);
+        }
         vec4(f + 208, home.right.x * k, home.right.y * k, home.right.z * k, 0);
         vec4(f + 224, home.up.x * k, home.up.y * k, home.up.z * k, 0);
         vec4(f + 240, home.forward.x, home.forward.y, home.forward.z, 0);

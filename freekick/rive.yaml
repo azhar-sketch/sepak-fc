@@ -8,6 +8,7 @@ artboard:
 exclude:
   - README.md
   - fonts/OFL.txt
+  - sounds/KREDIT.txt
   - tools
 logs:
   file: build/rive.log
