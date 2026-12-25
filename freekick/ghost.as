@@ -6,8 +6,8 @@ import { Camera } from "./camera";
 import { clampf } from "./physics";
 import { Gfx, kActorBytes, kGhosts, kSlots, vec4 } from "./gfx";
 
-const kEvery: f32 = 0.070; // seconds from one to the next
-const kLast: f32 = 0.60;   // and how long each stays
+const kEvery: f32 = 0.120; // seconds from one to the next
+const kLast: f32 = 0.38;   // and how long each stays
 const kFast: f32 = 2.2;    // metres a second worth a ghost
 const kPalette: usize = 832;
 
@@ -93,7 +93,7 @@ export class Ghosts {
             let z = load<f32>(to, 1032) - e.z;
             // Its own distance, the distance it is drawn at, and its age.
             vec4(to + 1024, x * f.x + y * f.y + z * f.z, him + 0.75 + <f32>i * 0.10, 1 - t, 0);
-            store<f32>(to, clampf(t * 2, 0, 1), 1052);
+            store<f32>(to, 0.58 * clampf(t * 1.4, 0, 1), 1052);
             gfx.ghostCount++;
         }
     }

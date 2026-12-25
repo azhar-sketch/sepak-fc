@@ -28,7 +28,7 @@ const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
 const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
-const kBurst: f32 = 0.42; // seconds the burst of a strike lasts
+const kBurst: f32 = 0.32; // seconds the burst of a strike lasts
 
 export class Main extends Layout {
     gfx: Gfx? = null;
@@ -481,7 +481,7 @@ export class Main extends Layout {
     // The burst starts where the ball lay, harder for a harder shot.
     placeBurst(gfx: Gfx, shot: i32): void {
         let t = this.burst / kBurst;
-        gfx.burst = t < 1 ? 0.70 + 0.30 * this.power : 0;
+        gfx.burst = t < 1 ? 0.34 + 0.16 * this.power : 0;
         if (t >= 1) {
             return;
         }

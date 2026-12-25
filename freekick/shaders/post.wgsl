@@ -68,8 +68,8 @@ fn rays(a: f32, t: f32, r: f32, n: f32, seed: f32, age: f32) -> f32 {
     let k = a / 6.28318 * n;
     let i = floor(k);
     let own = chance(i + seed);
-    let begin = 0.30 + 0.42 * chance(i + seed + 31.0) + age * 0.75;
-    let wide = (0.12 + 0.36 * own) * smoothstep(begin, begin + 0.60, t) * step(0.30, own);
+    let begin = 0.48 + 0.34 * chance(i + seed + 31.0) + age * 0.75;
+    let wide = (0.04 + 0.22 * own) * smoothstep(begin, begin + 0.60, t) * step(0.58, own);
     let off = abs(fract(k) - 0.5);
     let soft = n / (6.28318 * max(r, 0.02) * P.size.y);
     return smoothstep(wide + soft, wide - soft, off) * step(0.001, wide);
@@ -99,8 +99,8 @@ fn strike(c: vec3<f32>, at: vec2<f32>, amount: f32) -> vec4<f32> {
     let k = a / 6.28318 * 19.0;
     let long = 0.30 + 0.70 * chance(floor(k) + 53.0);
     let tip = 1.0 - 2.0 * abs(fract(k) - 0.5);
-    let star = r / ((0.055 + 0.26 * sqrt(age)) * (0.24 + long * tip * tip));
-    o = mix(o, mix(vec3<f32>(1.0, 0.99, 0.92), tint, smoothstep(0.45, 0.95, star)), smoothstep(1.03, 0.95, star) * s * (1.0 - smoothstep(0.20, 0.60, age)));
+    let star = r / ((0.045 + 0.15 * sqrt(age)) * (0.24 + long * tip * tip));
+    o = mix(o, mix(vec3<f32>(1.0, 0.99, 0.92), tint, smoothstep(0.45, 0.95, star)), smoothstep(1.03, 0.95, star) * min(s * 1.6, 1.0) * (1.0 - smoothstep(0.20, 0.60, age)));
     let ring = abs(r - 0.06 - 0.42 * (1.0 - (1.0 - age) * (1.0 - age)));
     o = mix(o, mix(tint, vec3<f32>(1.0), 0.6), smoothstep(0.0080 * (1.0 - age), 0.0, ring) * s);
     return vec4<f32>(o, max(tinted, white));

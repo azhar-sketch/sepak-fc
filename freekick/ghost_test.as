@@ -21,7 +21,8 @@ function kickOnce(expect: Expect, style: i32, right: bool): void {
         ghosts.advance(kFrame, cast.kicker, cast.since, 0);
         most = ghosts.count > most ? ghosts.count : most;
     }
-    expect.that(most).greaterThan(2);
+    expect.that(most).greaterThan(1);
+    expect.that(most).lessThan(5);
     expect.that(ghosts.count).greaterThan(0);
     for (let i = 0; i < 60; i++) {
         cast.advance(kFrame, right, ball, 0);
