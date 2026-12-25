@@ -985,10 +985,20 @@ export class Main extends Layout {
         }
         gfx.fxCount = 0;
         gfx.match = this.phase == Phase.match;
+        gfx.whole = false;
+        // At home on the painted field; every club has a ground of its own.
+        gfx.ground = gfx.match || hud.kit > 0;
+        if (gfx.ground) {
+            gfx.raise(this.phase == Phase.match ? this.game.view.kits[0] : hud.kit);
+        }
         if (gfx.match) {
             this.drawMatch(renderer, gfx, hud);
             return;
         }
+        gfx.whole = this.cine.mix > 0 || this.scene > 0;
+        gfx.shadowX = 0;
+        gfx.shadowZ = 12.5;
+        gfx.guests = 0xFFFFFF;
         this.placeBall(gfx, this.ball);
         this.cast.write(gfx);
         gfx.shown = 0x43 | ((1 << this.cast.men) - 1) << 2;

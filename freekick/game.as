@@ -67,7 +67,6 @@ export class Game {
             return;
         }
         this.built = true;
-        gfx.raise();
         gfx.farNet = this.net;
         let looks: Array<Look> = [
             new Look(), new Look(Sleeve.long), new Look(Sleeve.short, Wrap.left, Socks.medium), new Look(Sleeve.short, Wrap.none, Socks.short),
@@ -103,6 +102,7 @@ export class Game {
     // Comes to this scene, or back to it from the locker.
     enter(gfx: Gfx, kit: i32): void {
         this.build(gfx);
+        gfx.raise(kit);
         gfx.crew[0] = gfx.meshes[0];
         this.other = rival(kit, this.other - 1);
         if (this.match.stage == Stage.over || this.fresh) {
@@ -119,6 +119,8 @@ export class Game {
     wear(gfx: Gfx, kit: i32): void {
         let v = this.view;
         v.dress(kit, this.other);
+        gfx.raise(kit);
+        gfx.guests = kKits[this.other].shirt;
         for (let i = 0; i < 22; i++) {
             if (i == v.mine) {
                 gfx.crew[i + 1] = gfx.meshes[1];

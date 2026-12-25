@@ -22,6 +22,7 @@ struct Frame {
 @group(0) @binding(3) var skyTex: texture_2d<f32>;
 @group(0) @binding(4) var fieldTex: texture_2d<f32>;
 @group(0) @binding(5) var badgeTex: texture_2d<f32>;
+@group(0) @binding(6) var signTex: texture_2d<f32>;
 
 struct Actor {
     bones: array<mat4x4<f32>, 16>,
@@ -132,7 +133,7 @@ fn pitch(p: vec2<f32>, reach: f32) -> vec3<f32> {
     let k = lines(p, px) * (0.70 + 0.45 * smoothstep(0.42, 0.70, a.g));
     c = mix(c, vec3<f32>(0.99, 0.98, 0.91), clamp(k, 0.0, 0.95));
     // Where the last defender stood, when someone was offside. homeCam is free in a match.
-    if (F.light.w > 0.5 && F.homeCam.z > 0.01 && abs(p.x) < 23.0) {
+    if (F.homeCam.w > 0.5 && F.homeCam.z > 0.01 && abs(p.x) < 23.0) {
         let past = (p.y - F.homeCam.x) * F.homeCam.y;
         let sweep = step(abs(p.x + 23.0), F.homeCam.z * 2.0 * 46.0);
         let tint = smoothstep(6.0, 0.0, past) * step(0.0, past) * 0.40;
@@ -143,22 +144,38 @@ fn pitch(p: vec2<f32>, reach: f32) -> vec3<f32> {
     // Off the grass: a path of warm stone.
     let off = max(abs(p.x) - 25.2, max(-p.y - 2.9, p.y - LONG - 2.9)) + (a.g - 0.55) * 0.12;
     let stone = vec3<f32>(0.80, 0.68, 0.55) * (0.82 + 0.35 * b.g);
-    return mix(c, stone, smoothstep(0.0, 0.05, off));
+    c = mix(c, stone, smoothstep(0.0, 0.05, off));
+    // Outside the walls: paving, streets and lawns, paler the further they are.
+    let far = max(abs(p.x) - 32.0, abs(p.y - 36.0) - 46.0);
+    if (far > 0.0) {
+        let q = abs(vec2<f32>(p.x, p.y - 36.0));
+        let out = max(q.x - 66.0, q.y - 64.0) / 24.0;
+        let lane = abs(fract(out) - 0.5) * 24.0;
+        var town = mix(vec3<f32>(0.50, 0.66, 0.36), vec3<f32>(0.44, 0.45, 0.52), smoothstep(6.6, 6.2, lane) * step(out, 4.0));
+        let way = min(q.x, 400.0);
+        town = mix(town, vec3<f32>(0.44, 0.45, 0.52), smoothstep(5.4, 5.0, way));
+        town = mix(town, vec3<f32>(0.70, 0.67, 0.66), smoothstep(6.0, 5.0, max(q.x - 60.0, q.y - 60.0)));
+        town = mix(town, vec3<f32>(0.95, 0.94, 0.88), step(way, 0.12) * step(fract(p.y / 5.0), 0.5) * step(64.0, q.y));
+        c = mix(c, town * (0.85 + 0.28 * b.g), smoothstep(0.0, 0.5, far));
+    }
+    return c;
+}
+
+fn skyAt(ray: vec3<f32>, high: f32) -> vec3<f32> {
+    let turn = atan2(ray.x, -ray.z);
+    return textureSampleLevel(skyTex, smp, vec2<f32>(1.0 - abs(1.0 - abs(0.5 + turn * 0.3183)), clamp(0.92 - high * 1.15, 0.02, 0.98)), 0.0).rgb;
 }
 
 fn matchBack(ray: vec3<f32>) -> vec4<f32> {
     if (ray.y > -0.0001) {
         // The sky, wrapped round.
-        let t = F.params.x;
-        let turn = atan2(ray.x, -ray.z);
-        let high = ray.y / length(ray.xz);
-        let sky = textureSampleLevel(skyTex, smp, vec2<f32>(0.5 + turn * 0.42 + t * 0.0004, clamp(0.92 - high * 1.15, 0.02, 0.98)), 0.0).rgb;
-        return vec4<f32>(sky, 0.0);
+        return vec4<f32>(skyAt(ray, ray.y / length(ray.xz)), 0.0);
     }
     let reach = -F.cam.y / ray.y;
     let spot = F.cam.xz + ray.xz * reach;
     var c = pitch(spot, reach);
     c *= mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.50, 0.60), groundShadow(spot + vec2<f32>(sin(spot.y * 19.0 + spot.x * 31.0) * 0.035, 0.0)));
+    c = mix(c, skyAt(ray, 0.0), smoothstep(130.0, 330.0, length(spot - vec2<f32>(0.0, 36.0))));
     return vec4<f32>(c, 0.0);
 }
 
@@ -234,7 +251,7 @@ struct SOut {
     @location(0) world: vec3<f32>,
     @location(1) n: vec3<f32>,
     @location(2) col: vec4<f32>,
-    @location(3) mat: vec3<f32>, // kind, id, variant
+    @location(3) mat: vec4<f32>, // kind, id, variant, and one more
 };
 
 @vertex fn vsSet(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -244,7 +261,7 @@ struct SOut {
     o.world = pos;
     o.n = nrm;
     o.col = col;
-    o.mat = vec3<f32>(f32(data.x), f32(data.y), f32(data.z));
+    o.mat = vec4<f32>(data);
     return o;
 }
 
@@ -263,24 +280,167 @@ fn board(p: vec3<f32>, c: vec3<f32>, which: i32, ends: bool) -> vec3<f32> {
     return select(c, other, on);
 }
 
+const BADGES: f32 = 6.0;
+const SIGNS: f32 = 24.0;
+
+// How far along a stand something is: 0 across the pitch, 1 along it, 2 round
+// a corner.
+fn along(p: vec3<f32>, way: i32) -> f32 {
+    if (way == 0) { return p.x; }
+    if (way == 1) { return p.z; }
+    let c = vec2<f32>(sign(p.x) * 21.7, select(0.4, 71.6, p.z > 36.0));
+    let d = p.xz - c;
+    return atan2(d.x, d.y) * length(d);
+}
+
+// A line of width `w` every whole number, faded where it gets too fine to see.
+fn seam(v: f32, w: f32, px: f32) -> f32 {
+    let f = abs(fract(v + 0.5) - 0.5);
+    return (1.0 - smoothstep(w, w + px, f)) * (1.0 - smoothstep(0.25, 0.8, px));
+}
+
+fn averaged(tex: texture_2d<f32>, uv: vec2<f32>, wide: vec2<f32>) -> vec4<f32> {
+    var sum = vec4<f32>(0.0);
+    for (var k = 0; k < 9; k++) {
+        sum += textureSampleLevel(tex, smp, uv + (vec2<f32>(f32(k % 3), f32(k / 3)) - 1.0) * 0.33 * wide, 0.0);
+    }
+    return sum / 9.0;
+}
+
+// The face of the clock over the end that is named after it.
+fn clock(q: vec2<f32>) -> vec3<f32> {
+    let r = length(q);
+    let a = atan2(q.x, q.y) / 6.2831853;
+    var c = vec3<f32>(0.99, 0.98, 0.94);
+    if (r > 0.88) { return vec3<f32>(0.75, 0.10, 0.14); }
+    if (r > 0.68 && abs(fract(a * 12.0 + 0.5) - 0.5) < 0.09) { c = vec3<f32>(0.10, 0.09, 0.15); }
+    let t = F.params.x / 60.0 + 0.62;
+    let m = vec2<f32>(sin(t * 6.2831853), cos(t * 6.2831853));
+    let h = vec2<f32>(sin(1.35), cos(1.35));
+    if (dot(q, m) > -0.1 && dot(q, m) < 0.70 && abs(dot(q, vec2<f32>(-m.y, m.x))) < 0.035) { c = vec3<f32>(0.10, 0.09, 0.15); }
+    if (dot(q, h) > -0.1 && dot(q, h) < 0.44 && abs(dot(q, vec2<f32>(-h.y, h.x))) < 0.055) { c = vec3<f32>(0.10, 0.09, 0.15); }
+    return c;
+}
+
 @fragment fn fsSet(i: SOut) -> @location(0) vec4<f32> {
+    let fine = fwidth(i.col.rg);
     var n = normalize(i.n);
     let kind = i32(i.mat.x + 0.5);
-    if (kind > 0) {
-        // Things of the stadium are seen from both sides.
-        n = select(n, -n, dot(n, F.cam.xyz - i.world) < 0.0);
-        var c = i.col.rgb;
-        if (kind == 2) { c = board(i.world, c, i32(i.mat.z + 0.5), abs(n.z) > abs(n.x)); }
-        if (kind == 3) {
-            // Hangings on the back wall.
-            let u = fract((i.world.x + i.world.z) / 5.0);
-            if (abs(u - 0.5) < 0.16 && i.world.y > 6.6 + abs(u - 0.5) * 3.0) { c = mix(vec3<f32>(0.94, 0.35, 0.23), vec3<f32>(0.12, 0.60, 0.58), step(0.5, fract((i.world.x + i.world.z) / 10.0))); }
-        }
-        let sun = smoothstep(-0.05, 0.10, dot(n, F.light.xyz));
-        return vec4<f32>(mix(c * vec3<f32>(0.62, 0.64, 0.80), c, max(sun, select(0.0, 0.8, kind == 2))), i.mat.y / 255.0);
+    let id = i.mat.y / 255.0;
+    if (kind == 0) {
+        let lit = dot(n, F.light.xyz);
+        return vec4<f32>(mix(i.col.rgb * vec3<f32>(0.66, 0.70, 0.84), i.col.rgb, smoothstep(-0.05, 0.10, lit)), id);
     }
-    let lit = dot(n, F.light.xyz);
-    return vec4<f32>(mix(i.col.rgb * vec3<f32>(0.66, 0.70, 0.84), i.col.rgb, smoothstep(-0.05, 0.10, lit)), i.mat.y / 255.0);
+    // Things of the stadium are seen from both sides.
+    let look = F.cam.xyz - i.world;
+    n = select(n, -n, dot(n, look) < 0.0);
+    let away = length(look);
+    let px = away / F.bake.z;
+    let sun = smoothstep(-0.05, 0.10, dot(n, F.light.xyz));
+    let way = i32(i.mat.z + 0.5);
+    let more = i32(i.mat.w + 0.5);
+    let p = i.world;
+    var c = i.col.rgb;
+    var lift = 0.0;     // how little the shade does to it
+    if (kind == 2) {
+        c = board(p, c, way, abs(n.z) > abs(n.x));
+        lift = 0.8;
+    } else if (kind == 3) {
+        // Hangings on the back wall.
+        let u = fract((p.x + p.z) / 5.0);
+        if (abs(u - 0.5) < 0.16 && p.y > 6.6 + abs(u - 0.5) * 3.0) { c = mix(vec3<f32>(0.94, 0.35, 0.23), vec3<f32>(0.12, 0.60, 0.58), step(0.5, fract((p.x + p.z) / 10.0))); }
+    } else if (kind == 4) {
+        // Seats: a row of shells on concrete.
+        let u = along(p, way) / 0.585;
+        if (n.y > 0.5) {
+            c = mix(vec3<f32>(0.62, 0.60, 0.60), c, 0.55);
+        } else {
+            let own = hash(vec2<f32>(floor(u), floor(p.y * 3.0)));
+            c = mix(c * (0.90 + 0.18 * own), c * 0.55, seam(u, 0.09, px / 0.585));
+        }
+        if (more == 1) { c *= vec3<f32>(0.80, 0.82, 0.92); }
+    } else if (kind == 5) {
+        // Sheets of a roof; seen from below it is dark, with beams.
+        let u = along(p, way);
+        if (F.cam.y > p.y) {
+            c = mix(c, c * 0.80, seam(u / 2.4, 0.03, px / 2.4));
+            c *= 0.97 + 0.06 * hash(vec2<f32>(floor(u / 2.4), 3.0));
+            lift = 0.35;
+        } else {
+            c = mix(c * vec3<f32>(0.46, 0.50, 0.62), c * vec3<f32>(0.26, 0.28, 0.40), seam(u / 4.8, 0.07, px / 4.8));
+            return vec4<f32>(c, id);
+        }
+    } else if (kind == 6) {
+        // Panes: they hold the sky, or the light of the boxes behind them.
+        let u = along(p, way) / select(2.6, 1.7, more == 1);
+        let v = p.y / select(2.2, 3.1, more == 1);
+        let own = hash(vec2<f32>(floor(u + 0.5), floor(v + 0.5) + 7.0));
+        let frame = max(seam(u, 0.045, px / 2.0), seam(v, 0.050, px / 2.0));
+        if (more == 1) {
+            c = mix(vec3<f32>(0.18, 0.22, 0.34), vec3<f32>(1.0, 0.86, 0.58), step(0.45, own) * 0.85);
+        } else {
+            let slope = clamp(0.35 + 0.4 * n.x + 0.02 * p.y + own * 0.18, 0.0, 1.0);
+            c = mix(vec3<f32>(0.25, 0.38, 0.56), vec3<f32>(0.66, 0.84, 0.94), floor(slope * 4.0 + 0.5) / 4.0) * mix(vec3<f32>(1.0), i.col.rgb * 1.4, 0.35);
+        }
+        c = mix(c, vec3<f32>(0.90, 0.92, 0.94), frame * 0.75);
+        lift = 0.65;
+    } else if (kind == 7) {
+        // Brick, with piers and a band of windows.
+        let u = along(p, way);
+        let row = p.y / 0.42;
+        let brick = max(seam(row, 0.10, px / 0.42), seam(u / 1.0 + floor(row) * 0.5, 0.04, px));
+        c *= 0.94 + 0.10 * hash(vec2<f32>(floor(u + floor(row) * 0.5), floor(row)));
+        c = mix(c, c * 1.22, brick * 0.7);
+        let bay = fract(u / 6.0) - 0.5;
+        if (abs(bay) > 0.42) { c = i.col.rgb * 0.78; }
+        else if (p.y > 3.6 && fract((p.y - 3.6) / 4.4) < 0.42) {
+            let pane = max(seam(bay * 5.0, 0.06, px), seam((p.y - 3.6) / 0.92, 0.05, px));
+            c = mix(vec3<f32>(0.32, 0.45, 0.62), vec3<f32>(0.93, 0.92, 0.88), pane);
+        }
+    } else if (kind == 8 || kind == 9) {
+        // Letters and badges, cut out.
+        let uv = i.col.rg;
+        if (kind == 8) {
+            let wide = vec2<f32>(fine.x, fine.y / SIGNS);
+            let a = averaged(signTex, vec2<f32>(uv.x, (f32(way) + clamp(uv.y, 0.02, 0.98)) / SIGNS), wide).r;
+            if (a < 0.42) { discard; }
+            var inks = array<vec3<f32>, 5>(vec3<f32>(1.0, 0.99, 0.95), vec3<f32>(1.0, 0.80, 0.25), vec3<f32>(0.85, 0.10, 0.16), vec3<f32>(0.12, 0.28, 0.75), vec3<f32>(0.10, 0.14, 0.32));
+            c = inks[more];
+        } else {
+            let a = averaged(badgeTex, vec2<f32>((clamp(uv.x, 0.01, 0.99) + f32(way)) / BADGES, clamp(uv.y, 0.01, 0.99)), vec2<f32>(fine.x / BADGES, fine.y));
+            if (a.a < 0.5) { discard; }
+            c = a.rgb / a.a;
+        }
+        lift = 0.75;
+    } else if (kind == 10) {
+        // A house: windows with pale frames.
+        let u = along(p, way) / 2.1;
+        let v = (p.y - 0.4) / 2.7;
+        let q = abs(vec2<f32>(fract(u), fract(v)) - 0.5);
+        if (q.x < 0.27 && q.y < 0.30) {
+            c = mix(vec3<f32>(0.96, 0.95, 0.90), vec3<f32>(0.36, 0.48, 0.64), step(q.x, 0.21) * step(q.y, 0.25));
+        }
+    } else if (kind == 13) {
+        return vec4<f32>(c * (0.80 + 0.30 * smoothstep(-0.4, 0.4, sin(p.x * 3.0 + p.z * 3.0 + F.params.x * 5.0))), id);
+    } else if (kind == 14) {
+        let q = vec2<f32>(i.col.r * 2.0 - 1.0, 1.0 - i.col.g * 2.0);
+        if (length(q) > 1.0) { discard; }
+        return vec4<f32>(clock(q), id);
+    } else if (kind == 15) {
+        // Fins, one over the other, with light between them.
+        let v = p.y / 1.1;
+        c = mix(c, vec3<f32>(0.36, 0.50, 0.66), seam(v, 0.16, px / 1.1) * step(3.4, p.y));
+        c = mix(c, c * 0.75, seam(along(p, way) / 5.2, 0.025, px / 5.2));
+        lift = 0.3;
+    } else if (kind == 16) {
+        let u = along(p, way);
+        return vec4<f32>(c * (1.0 - 0.35 * seam(u / 1.4, 0.12, px / 1.4)), id);
+    } else if (kind == 17) {
+        c = mix(c, c * 0.72, seam(p.y / 0.25, 0.14, px / 0.25));
+        if (more == 1) { c *= vec3<f32>(0.80, 0.82, 0.92); }
+        lift = 0.5;
+    }
+    return vec4<f32>(mix(c * vec3<f32>(0.62, 0.64, 0.80), c, max(sun, lift)), id);
 }
 
 // ---- People ----
@@ -760,7 +920,7 @@ struct COut {
     @location(1) rest: vec3<f32>,
     @location(2) @interpolate(flat) col: vec3<f32>,
     @location(3) @interpolate(flat) hair: vec3<f32>,
-    @location(4) @interpolate(flat) mat: vec3<f32>, // slot, id, seed
+    @location(4) @interpolate(flat) mat: vec4<f32>, // slot, id, seed, and how much sun he gets
 };
 
 @vertex fn vsCrowd(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -793,12 +953,17 @@ struct COut {
     o.n = vec3<f32>(nrm.x * cs + nrm.z * sn, nrm.y, nrm.z * cs - nrm.x * sn);
     o.rest = pos;
     var c = shirtCol.rgb;
+    // At a ground some came with the visitors.
+    let there = F.light.w > 0.5;
+    if (there && skinCol.w > 0.5) { c = F.homeRight.xyz * (0.86 + 0.24 * fract(seed * 41.0)); }
     if (data.x == 0u) { c = skinCol.rgb; }
     if (data.x == 2u) { c = hairCol.rgb; }
     if (data.x == 3u) { c = mix(vec3<f32>(0.20, 0.22, 0.34), vec3<f32>(0.55, 0.45, 0.36), fract(seed * 17.0)); }
     o.col = c;
     o.hair = hairCol.rgb;
-    o.mat = vec3<f32>(f32(data.x), 20.0 + floor(fract(seed * 11.7) * 12.0), seed);
+    // Nobody inks a crowd so far off.
+    let id = select(20.0 + floor(fract(seed * 11.7) * 12.0), 2.0, there && o.clip.w > 46.0);
+    o.mat = vec4<f32>(f32(data.x), id, seed, select(-1.0, hairCol.w, there));
     return o;
 }
 
@@ -815,7 +980,8 @@ struct COut {
     }
     if (slot == 1 && fract(i.mat.z * 23.0) > 0.62 && fract(p.y * 9.0) < 0.45) { c = mix(c, vec3<f32>(0.98, 0.94, 0.84), 0.85); }
     // They stand in the shade of the trees, with patches of sun.
-    let sunny = step(0.45, fract(i.mat.z * 31.0));
+    var sunny = step(0.45, fract(i.mat.z * 31.0));
+    if (i.mat.w >= 0.0) { sunny = i.mat.w; }
     let lit = dot(normalize(i.n), F.light.xyz) - 0.05;
     var o = cel(c, lit);
     o *= mix(vec3<f32>(0.70, 0.74, 0.88), vec3<f32>(1.0), sunny);
