@@ -1,12 +1,13 @@
 // The locker: a sheet of paper from below with the shirts, sleeves, tape and
 // socks to pick from, while he stands above it and lets himself be turned.
+import { Image, ImageFilter, ImageSampler, ImageWrap } from "rive/image";
 import { Mat2D } from "rive/mat2d";
-import { Paint, PaintStyle, StrokeCap, StrokeJoin } from "rive/paint";
+import { BlendMode, Paint, PaintStyle, StrokeCap, StrokeJoin } from "rive/paint";
 import { Path } from "rive/path";
 import { Renderer } from "rive/renderer";
 import { Font } from "rive/text";
 import { Vector } from "rive/vector";
-import { Hud, Label, kCoral, kGold, kInk, kNavy, kPaper, kPaperLow, kTeal, smooth } from "./hud";
+import { Hud, Label, kCoral, kGold, kInk, kNavy, kPaper, kPaperLow, kTeal, rect, smooth } from "./hud";
 import { Kit, Look, kKits, kSleeveNames, kSockNames, kWrapNames } from "./kit";
 
 const kTall: f32 = 312;   // of the sheet
@@ -22,6 +23,8 @@ export class Locker {
     private fill: Paint = new Paint();
     private line: Paint = new Paint();
     private path: Path = new Path();
+    badges: Image? = null; // six in a row, as in kKits
+    private sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.bilinear);
     private title: Label;
     private done: Label;
     private tag: Label;
@@ -129,7 +132,9 @@ export class Locker {
         hud.slip(r, 0, -kTall * 0.5 + 10, this.aside(hud) ? 396 : hud.width / hud.k + 20, kTall + 20);
         this.title.set(kKits[kit].name);
         this.fill.color = kNavy;
-        this.title.draw(r, -176 + this.title.width * 0.5, -kTall + 36, this.fill, ink, 0);
+        this.badge(r, kit, -146, -kTall + 4, 88);
+        this.fill.color = kNavy;
+        this.title.draw(r, -94 + this.title.width * 0.5, -kTall + 36, this.fill, ink, 0);
         hud.slip(r, 137, -kTall + 28, 82, 36, kCoral);
         this.fill.color = kPaper;
         this.done.draw(r, 137, -kTall + 36, this.fill, ink, 0);
@@ -157,6 +162,23 @@ export class Locker {
                 list[j].draw(r, x, y + 7, this.fill, ink, 0);
             }
         }
+        r.restore();
+    }
+
+    private badge(r: Renderer, i: i32, x: f32, y: f32, size: f32): void {
+        let image = this.badges;
+        if (image == null || image.width == 0) {
+            return;
+        }
+        let k = size / <f32>image.height;
+        r.save();
+        r.transform(Mat2D.withTranslation(x - size * 0.5, y - size * 0.5));
+        this.path.reset();
+        rect(this.path, 0, 0, size, size);
+        r.clipPath(this.path);
+        r.transform(Mat2D.withTranslation(-<f32>i * size, 0));
+        r.transform(Mat2D.withScale(k, k));
+        r.drawImage(image, this.sampler, BlendMode.srcOver, 1);
         r.restore();
     }
 

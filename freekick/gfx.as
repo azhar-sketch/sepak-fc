@@ -116,6 +116,7 @@ export class Gfx {
 
     private sky: Image;
     private field: Image;
+    badges: Image; // six in a row, as in kKits
     private sceneLayout: GPUBindGroupLayout;
     private sampler: GPUSampler;
     private frameGroup: GPUBindGroup? = null; // once both paintings are decoded
@@ -133,10 +134,11 @@ export class Gfx {
     private postPass: GPUPassDesc = new GPUPassDesc();
     private offsets: Array<Array<u32>> = [];
 
-    constructor(canvas: GPUCanvas, scene: GPUShaderModule, shadow: GPUShaderModule, post: GPUShaderModule, net: Net, sky: Image, field: Image) {
+    constructor(canvas: GPUCanvas, scene: GPUShaderModule, shadow: GPUShaderModule, post: GPUShaderModule, net: Net, sky: Image, field: Image, badges: Image) {
         this.canvas = canvas;
         this.sky = sky;
         this.field = field;
+        this.badges = badges;
         let stage = new Mesh();
         this.goalCount = buildSet(stage);
         this.stage = new MeshBuffers(stage);
@@ -227,10 +229,11 @@ export class Gfx {
         let post = context.shader("shaders/post");
         let sky = context.image("sky");
         let field = context.image("field");
-        if (canvas == null || scene == null || shadow == null || post == null || sky == null || field == null) {
+        let badges = context.image("badges");
+        if (canvas == null || scene == null || shadow == null || post == null || sky == null || field == null || badges == null) {
             return null;
         }
-        return new Gfx(canvas, scene, shadow, post, net, sky, field);
+        return new Gfx(canvas, scene, shadow, post, net, sky, field, badges);
     }
 
     // The paintings decode after the start; true once they are here.
@@ -238,16 +241,17 @@ export class Gfx {
         if (this.frameGroup != null) {
             return true;
         }
-        if (this.sky.width == 0 || this.field.width == 0) {
+        if (this.sky.width == 0 || this.field.width == 0 || this.badges.width == 0) {
             return false;
         }
         let sky = this.sky.view();
         let field = this.field.view();
-        if (sky == null || field == null) {
+        let badges = this.badges.view();
+        if (sky == null || field == null || badges == null) {
             return false;
         }
         this.frameGroup = new GPUBindGroup(this.sceneLayout, [new GPUBindGroupUBO(0, this.frameBuffer)],
-            [new GPUBindGroupTexture(1, this.shadowView), new GPUBindGroupTexture(3, sky), new GPUBindGroupTexture(4, field)],
+            [new GPUBindGroupTexture(1, this.shadowView), new GPUBindGroupTexture(3, sky), new GPUBindGroupTexture(4, field), new GPUBindGroupTexture(5, badges)],
             [new GPUBindGroupSampler(2, this.sampler)]);
         return true;
     }

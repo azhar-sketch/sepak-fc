@@ -109,6 +109,7 @@ export class Main extends Layout {
         }
         this.gfx = gfx;
         this.hud = hud;
+        hud.locker.badges = gfx.badges;
         let ball = new Mesh();
         ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 28, 18, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
         gfx.meshes[0] = new MeshBuffers(ball);

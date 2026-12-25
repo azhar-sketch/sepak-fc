@@ -82,6 +82,7 @@ After a mistake the result says what would have been right.
 | `cine.as` | The camera of a celebration |
 | `hud.as` | Wheel, foot switch, arrow, titles |
 | `tools/paint.py` | Paints the backdrop into `art/` |
+| `tools/badges.html` | Draws the six badges of `art/badges.webp`, 256 pixels each |
 
 To repaint the backdrop: `pip install skia-python numpy scipy pillow`, then
 `python3 tools/paint.py all`. The camera in `tools/paint.py` must match

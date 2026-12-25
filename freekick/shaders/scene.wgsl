@@ -21,6 +21,7 @@ struct Frame {
 @group(0) @binding(2) var smp: sampler;
 @group(0) @binding(3) var skyTex: texture_2d<f32>;
 @group(0) @binding(4) var fieldTex: texture_2d<f32>;
+@group(0) @binding(5) var badgeTex: texture_2d<f32>;
 
 struct Actor {
     bones: array<mat4x4<f32>, 16>,
@@ -229,30 +230,15 @@ fn shield(q: vec2<f32>) -> bool {
     return q.y < 0.92 + 0.10 * abs(q.x) && q.y > -1.20 && abs(q.x) < 0.88 * sqrt(1.0 - low * low);
 }
 
-// The sign on a badge, one of our own for each kit.
-fn emblem(q: vec2<f32>, kind: i32) -> bool {
-    let ax = abs(q.x);
-    if (kind == 4) {        // a star
-        let a = atan2(q.x, q.y);
-        let k = abs(fract(a / 1.2566371 + 0.5) - 0.5) * 2.0;
-        return length(q) < mix(0.62, 0.27, k);
-    } else if (kind == 5) { // three waves
-        return ax < 0.60 && abs(fract((q.y + sin(q.x * 6.0) * 0.09) / 0.42 + 0.5) - 0.5) < 0.24 && abs(q.y) < 0.62;
-    } else if (kind == 6) { // a flame
-        let y = q.y + 0.55;
-        return y > 0.0 && y < 1.20 && abs(q.x - sin(y * 5.0) * 0.10) < 0.46 * sqrt(max(y * 3.2, 0.0)) * (1.0 - y / 1.20);
-    } else if (kind == 7) { // a bolt
-        let up = segment(q, vec2<f32>(0.22, 0.66), vec2<f32>(-0.20, 0.02)).x;
-        let mid = segment(q, vec2<f32>(-0.20, 0.02), vec2<f32>(0.22, -0.02)).x;
-        let low = segment(q, vec2<f32>(0.22, -0.02), vec2<f32>(-0.18, -0.72)).x;
-        return min(min(up, mid), low) < 0.13;
-    } else if (kind == 8) { // two chevrons
-        let v = q.y + ax * 0.75;
-        return ax < 0.56 && (abs(v - 0.42) < 0.15 || abs(v + 0.08) < 0.15);
-    } else if (kind == 1) { // the sun over the sea
-        return (length(q - vec2<f32>(0.0, 0.05)) < 0.42 && q.y > 0.0) || (ax < 0.56 && (abs(q.y + 0.22) < 0.09 || abs(q.y + 0.52) < 0.09));
+// The badge of a club, from a strip of six, averaged over what a pixel covers.
+fn badge(q: vec2<f32>, which: i32, size: f32) -> vec4<f32> {
+    var sum = vec4<f32>(0.0);
+    for (var k = 0; k < 16; k++) {
+        let o = (vec2<f32>(f32(k % 4), f32(k / 4)) - 1.5) * 0.25 * size;
+        let u = clamp(vec2<f32>(q.x + o.x, -q.y - o.y) * 0.5 + 0.5, vec2<f32>(0.01), vec2<f32>(0.99));
+        sum += textureSampleLevel(badgeTex, smp, vec2<f32>((u.x + f32(which)) / 6.0, u.y), 0.0);
     }
-    return length(q) < 0.42 && length(q) > 0.20;
+    return sum / 16.0;
 }
 
 fn shirt(i: AOut) -> vec3<f32> {
@@ -296,9 +282,16 @@ fn shirt(i: AOut) -> vec3<f32> {
     }
     if (i.restN.z > 0.1 && p.z > 0.0) {
         // On the heart.
-        let q = (p.xy - vec2<f32>(0.084, 1.256)) / 0.031;
-        if (shield(q / 1.20)) { c = base * 0.42; }
-        if (shield(q)) { c = select(vec3<f32>(1.0, 0.98, 0.92), base, emblem(q, kind)); }
+        let d = p.xy - vec2<f32>(0.080, 1.250);
+        let q = d / 0.047;
+        if (kind == 2 || kind == 3) {
+            let r = d / 0.031;
+            if (shield(r / 1.20)) { c = base * 0.42; }
+            if (shield(r)) { c = select(vec3<f32>(1.0, 0.98, 0.92), base, length(r) < 0.42 && length(r) > 0.20); }
+        } else if (max(abs(q.x), abs(q.y)) < 1.0) {
+            let b = badge(q, max(kind - 3, 0), length(F.cam.xyz - i.world) / F.bake.z / 0.047);
+            c = c * (1.0 - b.a) + b.rgb;
+        }
     }
     if (A.info.y > 0.5 && i.restN.z < -0.1) {
         let q = vec2<f32>(-p.x, p.y - 1.13);
