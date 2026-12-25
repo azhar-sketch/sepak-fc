@@ -11,18 +11,26 @@ export function running(mix: Pose, phase: f32, effort: f32, reach: f32): void {
     let s = Mathf.sin(phase);
     let c = Mathf.cos(phase);
     let e = 0.35 + 0.65 * effort;
-    mix.hips(0, 0.05 + 0.13 * e, -0.10 * s * e).set(P.roll, 0).chest(0.05 + 0.07 * e, 0.26 * s * e).head(0.08)
-        .armL((-0.15 - 0.85 * s) * e, 0.20, 0.35 + 1.15 * e).armR((-0.15 + 0.85 * s) * e, 0.20, 0.35 + 1.15 * e)
-        .legL((0.22 + 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(c)) * e + 0.02, (0.10 - 0.45 * lobe(-s) * reach) * e)
-        .legR((0.22 - 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(-c)) * e + 0.02, (0.10 - 0.45 * lobe(s) * reach) * e);
+    // The hips turn with the leg in front and drop on the side in the air; the
+    // ribs turn and tip the other way. An elbow closes in front and opens behind.
+    // Short quick steps move the arms and the trunk less.
+    let wide = 0.25 + 0.75 * Mathf.min(reach, 1);
+    let twist = s * e * wide;
+    let tip = c * e * wide;
+    let front = 0.5 + 0.5 * s * wide;
+    let behind = 0.5 - 0.5 * s * wide;
+    mix.hips(0.040 * s * s * effort * reach, 0.04 + 0.12 * e, -0.20 * twist).set(P.roll, -0.085 * tip)
+        .chest(0.07 + 0.09 * e + 0.04 * Mathf.sin(phase * 2) * e * wide, 0.46 * twist, 0.13 * tip).head(-0.02 - 0.03 * e, -0.24 * twist)
+        .armL(-0.10 * e - 0.82 * twist, 0.26 - 0.10 * behind * e, 0.35 + (0.70 + 0.75 * behind) * e, -0.05 * e)
+        .armR(-0.10 * e + 0.82 * twist, 0.26 - 0.10 * front * e, 0.35 + (0.70 + 0.75 * front) * e, -0.05 * e)
+        .legL((0.26 + 0.76 * s * reach) * e, 0.03 + 0.085 * tip, (0.30 + 1.50 * lobe(c)) * e + 0.02, (0.10 - 0.50 * lobe(-s) * reach) * e)
+        .legR((0.26 - 0.76 * s * reach) * e, 0.03 - 0.085 * tip, (0.30 + 1.50 * lobe(-c)) * e + 0.02, (0.10 - 0.50 * lobe(s) * reach) * e);
     for (let i = <i32>P.gripL; i < mix.v.length; i++) {
         mix.v[i] = 0;
     }
     mix.v[P.x] = 0;
     mix.v[P.z] = 0;
-    mix.v[P.chestRoll] = 0;
-    mix.v[P.headRoll] = 0;
-    mix.v[P.headYaw] = 0;
+    mix.v[P.headRoll] = -0.03 * tip;
 }
 
 // Knees bent, arms out, on his toes; the feet patter with `phase`.
@@ -212,4 +220,4 @@ export class Mover {
 }
 
 const kEasy: Pose = new Pose().hips(0, 0.10).chest(0.08).head(0.02)
-    .armL(0.05, 0.34, 0.55, 0.2).armR(0.02, 0.34, 0.55, 0.2).legL(0.22, 0.14, 0.34).legR(0.06, 0.14, 0.26);
+    .armL(0.12, 0.20, 0.66, -0.25).armR(-0.08, 0.24, 0.48, -0.15).legL(0.26, 0.14, 0.42).legR(0.0, 0.12, 0.20);

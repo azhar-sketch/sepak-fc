@@ -3,11 +3,13 @@
 import { Vector } from "rive/vector";
 import { Hair, buildHair } from "./hair";
 import { Mesh, Ring, pack } from "./mesh";
+import { clampf } from "./physics";
 
 // Bones. "Left" is the player's own left, +x.
 export enum Bone {
     hips = 0, chest = 1, head = 2, armL = 3, foreL = 4, armR = 5, foreR = 6,
     thighL = 7, shinL = 8, footL = 9, thighR = 10, shinR = 11, footR = 12,
+    upper = 13, handL = 14, handR = 15, // the ribs, which carry the head and the arms, and the hands
 }
 
 // Where each bone's joint sits at rest, x y z.
@@ -16,8 +18,9 @@ export const kRest: StaticArray<f32> = [
     0.168, 1.318, 0, 0.182, 1.068, 0, -0.168, 1.318, 0, -0.182, 1.068, 0,
     0.086, 0.885, 0, 0.088, 0.485, 0, 0.088, 0.085, 0,
     -0.086, 0.885, 0, -0.088, 0.485, 0, -0.088, 0.085, 0,
+    0, 1.21, 0, 0.182, 0.828, 0, -0.182, 0.828, 0,
 ];
-export const kParent: StaticArray<i32> = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 8, 0, 10, 11];
+export const kParent: StaticArray<i32> = [-1, 0, 13, 13, 3, 13, 5, 0, 7, 8, 0, 10, 11, 1, 4, 6];
 export const kHips: f32 = 0.90;
 export const kAnkle: f32 = 0.085;
 export const kThigh: f32 = 0.40;
@@ -55,22 +58,38 @@ export function buildBody(m: Mesh, hair: Hair, glove: bool): void {
 function shirt(m: Mesh): void {
     let d = pack(sShirt, 1, 0, 0);
     let trim = pack(sTrim, 1, 0, 0);
-    let chest = pack(Bone.chest, Bone.hips, 255, 0);
+    let ribs = pack(Bone.upper, Bone.chest, 255, 0);
+    let first = m.vertexCount;
+    // The weights pass from bone to bone over a hand's breadth, so that the
+    // back bends in a curve and not at a hinge.
     m.loft([
-        ring(0, 1.418, -0.004, 0.066, 0.062, chest, trim),
-        ring(0, 1.398, -0.002, 0.080, 0.070, chest, trim),
-        ring(0, 1.392, 0, 0.092, 0.074, chest, d),
-        ring(0, 1.368, 0, 0.140, 0.088, chest, d),
-        ring(0, 1.330, 0, 0.178, 0.104, chest, d),
-        ring(0, 1.260, 0.002, 0.190, 0.118, chest, d),
-        ring(0, 1.170, 0.004, 0.186, 0.124, chest, d, 0.01),
-        ring(0, 1.080, 0.002, 0.182, 0.124, pack(Bone.chest, Bone.hips, 200, 20), d, 0.02),
-        ring(0, 0.990, 0, 0.184, 0.128, pack(Bone.chest, Bone.hips, 110, 70), d, 0.03),
-        ring(0, 0.910, 0, 0.196, 0.147, pack(Bone.hips, Bone.chest, 255, 140), d, 0.05),
-        ring(0, 0.840, 0, 0.212, 0.168, pack(Bone.hips, Bone.chest, 255, 210), d, 0.08),
+        ring(0, 1.418, -0.004, 0.066, 0.062, ribs, trim),
+        ring(0, 1.398, -0.002, 0.080, 0.070, ribs, trim),
+        ring(0, 1.392, 0, 0.090, 0.074, ribs, d),
+        ring(0, 1.366, 0, 0.130, 0.088, ribs, d),
+        ring(0, 1.330, 0, 0.170, 0.103, ribs, d),
+        ring(0, 1.285, 0.002, 0.185, 0.114, pack(Bone.upper, Bone.chest, 242, 0), d),
+        ring(0, 1.240, 0.003, 0.187, 0.119, pack(Bone.upper, Bone.chest, 185, 0), d),
+        ring(0, 1.195, 0.004, 0.184, 0.122, pack(Bone.upper, Bone.chest, 108, 0), d, 0.01),
+        ring(0, 1.150, 0.004, 0.180, 0.123, pack(Bone.chest, Bone.upper, 218, 6), d, 0.015),
+        ring(0, 1.105, 0.003, 0.178, 0.123, pack(Bone.chest, Bone.hips, 205, 20), d, 0.02),
+        ring(0, 1.060, 0.002, 0.178, 0.124, pack(Bone.chest, Bone.hips, 135, 40), d, 0.025),
+        ring(0, 1.015, 0.001, 0.180, 0.126, pack(Bone.hips, Bone.chest, 185, 65), d, 0.03),
+        ring(0, 0.965, 0, 0.187, 0.133, pack(Bone.hips, Bone.chest, 235, 100), d, 0.04),
+        ring(0, 0.910, 0, 0.198, 0.148, pack(Bone.hips, Bone.chest, 255, 145), d, 0.05),
+        ring(0, 0.840, 0, 0.213, 0.168, pack(Bone.hips, Bone.chest, 255, 210), d, 0.08),
         ring(0, 0.785, 0, 0.224, 0.180, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
         ring(0, 0.790, 0, 0.208, 0.164, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
     ], 26, true, false);
+    // The cloth at the shoulders goes with the arms.
+    for (let i = first; i < m.vertexCount; i++) {
+        let p = m.position(i);
+        let out = clampf((Mathf.abs(p.x) - 0.095) / 0.085, 0, 1);
+        if (p.y > 1.262 && out > 0) {
+            let high = clampf((p.y - 1.262) / 0.05, 0, 1);
+            m.reskin(i, pack(Bone.upper, p.x > 0 ? Bone.armL : Bone.armR, <i32>(255 - 130 * out * out * high), 0));
+        }
+    }
 }
 
 function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
@@ -82,9 +101,9 @@ function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
     let trim = pack(sTrim, part, 0, 0);
     let rigid = pack(up, up, 255, 0);
     m.loft([
-        ring(x - s * 0.014, 1.372, 0, 0.026, 0.040, rigid, cloth),
-        ring(x - s * 0.002, 1.350, 0, 0.054, 0.062, rigid, cloth),
-        ring(x + s * 0.004, 1.290, 0, 0.066, 0.074, rigid, cloth),
+        ring(x - s * 0.014, 1.368, 0, 0.026, 0.040, pack(up, Bone.upper, 120, 0), cloth),
+        ring(x - s * 0.002, 1.346, 0, 0.054, 0.062, pack(up, Bone.upper, 170, 0), cloth),
+        ring(x + s * 0.004, 1.290, 0, 0.066, 0.074, pack(up, Bone.upper, 235, 0), cloth),
         ring(x + s * 0.008, 1.210, 0, 0.071, 0.080, pack(up, up, 255, 40), cloth, 0.03),
         ring(x + s * 0.011, 1.140, 0, 0.078, 0.087, pack(up, up, 255, 90), cloth, 0.06),
         ring(x + s * 0.012, 1.108, 0, 0.081, 0.090, pack(up, up, 255, 110), trim, 0.06),
@@ -93,46 +112,53 @@ function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
     ], 16, true, false);
     let skin = pack(sArm, part, 0, 0);
     let low = pack(fore, fore, 255, 0);
+    let wrist = side == 0 ? Bone.handL : Bone.handR;
+    let palm = pack(wrist, wrist, 255, 0);
     let ex = x + s * 0.014;
     m.loft([
-        ring(x + s * 0.006, 1.200, 0, 0.040, 0.043, rigid, skin),
-        ring(x + s * 0.011, 1.120, 0, 0.039, 0.042, rigid, skin),
-        ring(ex, 1.085, 0, 0.036, 0.039, pack(up, fore, 170, 0), skin),
-        ring(ex, 1.050, 0, 0.036, 0.040, pack(fore, up, 170, 0), skin),
-        ring(ex, 0.990, 0, 0.038, 0.042, low, skin),
+        ring(x + s * 0.006, 1.200, 0, 0.040, 0.044, rigid, skin),
+        ring(x + s * 0.011, 1.145, 0, 0.039, 0.043, pack(up, fore, 246, 0), skin),
+        ring(ex, 1.115, 0, 0.038, 0.042, pack(up, fore, 218, 0), skin),
+        ring(ex, 1.088, -0.001, 0.037, 0.042, pack(up, fore, 168, 0), skin),
+        ring(ex, 1.062, -0.002, 0.037, 0.042, pack(fore, up, 145, 0), skin),
+        ring(ex, 1.035, 0, 0.038, 0.043, pack(fore, up, 200, 0), skin),
+        ring(ex, 1.005, 0.001, 0.0385, 0.044, pack(fore, up, 240, 0), skin),
+        ring(ex, 0.965, 0.001, 0.037, 0.042, low, skin),
         ring(ex, 0.900, 0, 0.031, 0.034, low, skin),
-        ring(ex, 0.835, 0, 0.024, 0.028, low, skin),
-        ring(ex, 0.815, 0, 0.023, 0.028, low, skin),
+        ring(ex, 0.860, 0, 0.026, 0.030, pack(fore, wrist, 220, 0), skin),
+        ring(ex, 0.832, 0, 0.0235, 0.028, pack(fore, wrist, 128, 0), skin),
+        ring(ex, 0.812, 0, 0.0230, 0.028, pack(wrist, fore, 230, 0), skin),
     ], 12, false, true);
     // Palm, four fingers and a thumb.
     let hand = pack(sHand, part, 0, 0);
     let g: f32 = glove ? 1.55 : 1;
     let y0: f32 = 0.825;
     if (glove) {
-        m.loft([ring(ex, 0.868, 0, 0.034, 0.038, low, hand), ring(ex, 0.822, 0, 0.040, 0.044, low, hand)], 12, true, true);
+        m.loft([ring(ex, 0.868, 0, 0.034, 0.038, low, hand), ring(ex, 0.822, 0, 0.040, 0.044, palm, hand)], 12, true, true);
     }
     m.loft([
-        ring(ex, y0, 0.002, 0.021 * g, 0.026 * g, low, hand),
-        ring(ex, y0 - 0.035 * g, 0.006, 0.022 * g, 0.040 * g, low, hand),
-        ring(ex - s * 0.002, y0 - 0.070 * g, 0.006, 0.021 * g, 0.043 * g, low, hand),
-        ring(ex - s * 0.004, y0 - 0.082 * g, 0.006, 0.018 * g, 0.041 * g, low, hand),
+        ring(ex, y0, 0.002, 0.021 * g, 0.026 * g, palm, hand),
+        ring(ex, y0 - 0.035 * g, 0.006, 0.022 * g, 0.040 * g, palm, hand),
+        ring(ex - s * 0.002, y0 - 0.070 * g, 0.006, 0.021 * g, 0.043 * g, palm, hand),
+        ring(ex - s * 0.004, y0 - 0.082 * g, 0.006, 0.018 * g, 0.041 * g, palm, hand),
     ], 12, true, true);
     for (let f = 0; f < 4; f++) {
         let z = 0.006 + (1.5 - <f32>f) * 0.0205 * g;
         let len: f32 = (f == 0 ? <f32>0.058 : f == 3 ? 0.046 : 0.066) * g;
         let y1 = y0 - 0.074 * g;
+        let curl = 0.004 + 0.005 * <f32>f; // relaxed: the little finger most
         m.loft([
-            ring(ex - s * 0.003, y1, z, 0.0125 * g, 0.0112 * g, low, hand),
-            ring(ex - s * 0.007, y1 - len * 0.55, z, 0.0120 * g, 0.0108 * g, low, hand),
-            ring(ex - s * 0.016, y1 - len * 0.92, z, 0.0098 * g, 0.0090 * g, low, hand),
-            ring(ex - s * 0.019, y1 - len, z, 0.0045 * g, 0.0045 * g, low, hand),
+            ring(ex - s * 0.003, y1, z, 0.0125 * g, 0.0112 * g, palm, hand),
+            ring(ex - s * (0.010 + curl * 0.4), y1 - len * 0.52, z, 0.0120 * g, 0.0108 * g, palm, hand),
+            ring(ex - s * (0.021 + curl), y1 - len * 0.86, z, 0.0098 * g, 0.0090 * g, palm, hand),
+            ring(ex - s * (0.027 + curl * 1.3), y1 - len * 0.92, z, 0.0045 * g, 0.0045 * g, palm, hand),
         ], 7, false, true);
     }
     m.loft([
-        ring(ex - s * 0.004, y0 - 0.012 * g, 0.022 * g, 0.012 * g, 0.014 * g, low, hand),
-        ring(ex - s * 0.012, y0 - 0.042 * g, 0.046 * g, 0.0125 * g, 0.0135 * g, low, hand),
-        ring(ex - s * 0.018, y0 - 0.070 * g, 0.055 * g, 0.0105 * g, 0.0115 * g, low, hand),
-        ring(ex - s * 0.020, y0 - 0.082 * g, 0.056 * g, 0.0050 * g, 0.0050 * g, low, hand),
+        ring(ex - s * 0.004, y0 - 0.012 * g, 0.022 * g, 0.012 * g, 0.014 * g, palm, hand),
+        ring(ex - s * 0.012, y0 - 0.042 * g, 0.046 * g, 0.0125 * g, 0.0135 * g, palm, hand),
+        ring(ex - s * 0.018, y0 - 0.070 * g, 0.055 * g, 0.0105 * g, 0.0115 * g, palm, hand),
+        ring(ex - s * 0.020, y0 - 0.082 * g, 0.056 * g, 0.0050 * g, 0.0050 * g, palm, hand),
     ], 8, true, true);
 }
 
@@ -157,11 +183,13 @@ function leg(m: Mesh, s: f32, side: i32): void {
     m.loft([
         ring(x, 0.740, 0, 0.074, 0.080, pack(thigh, thigh, 255, 0), skin),
         ring(x + s * 0.001, 0.620, 0.003, 0.064, 0.070, pack(thigh, thigh, 255, 0), skin),
-        ring(x + s * 0.002, 0.540, 0.004, 0.055, 0.060, pack(thigh, thigh, 255, 0), skin),
-        ring(x + s * 0.002, 0.505, 0.006, 0.053, 0.058, pack(thigh, shin, 175, 0), skin),
-        ring(x + s * 0.002, 0.465, 0.004, 0.050, 0.054, pack(shin, thigh, 175, 0), skin),
-        ring(x + s * 0.004, 0.400, -0.008, 0.053, 0.058, low, skin),
-        ring(x + s * 0.004, 0.320, -0.012, 0.052, 0.058, low, skin),
+        ring(x + s * 0.002, 0.565, 0.005, 0.057, 0.062, pack(thigh, shin, 246, 0), skin),
+        ring(x + s * 0.002, 0.532, 0.007, 0.054, 0.060, pack(thigh, shin, 212, 0), skin),
+        ring(x + s * 0.002, 0.503, 0.008, 0.053, 0.060, pack(thigh, shin, 160, 0), skin),
+        ring(x + s * 0.002, 0.474, 0.006, 0.051, 0.058, pack(shin, thigh, 150, 0), skin),
+        ring(x + s * 0.003, 0.444, 0.001, 0.051, 0.057, pack(shin, thigh, 206, 0), skin),
+        ring(x + s * 0.004, 0.405, -0.007, 0.053, 0.059, pack(shin, thigh, 244, 0), skin),
+        ring(x + s * 0.004, 0.320, -0.014, 0.052, 0.059, low, skin),
     ], 14, false, true);
     let sock = pack(sSock, part, 0, 0);
     let sx = x + s * 0.003;
@@ -192,8 +220,8 @@ function head(m: Mesh, hair: Hair): void {
     let plain = pack(sPlain, 0, 0, 0);
     m.loft([
         ring(0, 1.500, -0.018, 0.050, 0.052, skin, plain),
-        ring(0, 1.440, -0.014, 0.047, 0.049, pack(Bone.head, Bone.chest, 170, 0), plain),
-        ring(0, 1.360, -0.006, 0.058, 0.056, pack(Bone.chest, Bone.chest, 255, 0), plain),
+        ring(0, 1.440, -0.014, 0.047, 0.049, pack(Bone.head, Bone.upper, 150, 0), plain),
+        ring(0, 1.360, -0.006, 0.058, 0.056, pack(Bone.upper, Bone.upper, 255, 0), plain),
     ], 14, false, false);
     // A round skull that narrows to the chin, with a corner at the jaw.
     let rings: Array<Ring> = [];

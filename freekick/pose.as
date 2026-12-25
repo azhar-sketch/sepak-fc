@@ -2,7 +2,7 @@
 // Angles in radians. Swing is forward, out is away from the body.
 
 export enum P {
-    x = 0, y = 1, z = 2,               // hips, from the standing place
+    x = 0, y = 1, z = 2,               // hips, from the standing place; y is off the ground
     pitch = 3, roll = 4, yaw = 5,      // hips: forward lean, lean to the left, turn to the left
     chestPitch = 6, chestRoll = 7, chestYaw = 8,
     headPitch = 9, headRoll = 10, headYaw = 11,

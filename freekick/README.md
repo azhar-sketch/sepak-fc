@@ -65,6 +65,7 @@ After a mistake the result says what would have been right.
 | `party.as` | The celebrations: way, poses, slow motion, camera (`party_test.as` checks them) |
 | `duel.as` | The duels: rules, who runs where, their camera (`duel_test.as` plays every sign) |
 | `moves.as` | Signs, tricks and tackles: what beats what, poses, the way of the ball |
+| `loose.as` | What keeps the bodies from looking stiff, on top of every pose: weight on one leg, a back that bends, arms, hands and head that swing late |
 | `gait.as` | Running, standing off, and going smoothly from one to the other |
 | `duelhud.as` | The wheel of eight, the sign, the closing ring |
 | `clip.as` | Curves through poses, and the springs that smooth them |

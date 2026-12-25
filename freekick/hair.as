@@ -257,6 +257,11 @@ function nape(m: Mesh, count: i32, low: f32, skin: u32, h: u32): void {
     }
 }
 
+// The same bones, but it trails like loose cloth: 1 as much as a hem.
+function hung(skin: u32, loose: f32): u32 {
+    return (skin & 0xFFFFFF) | (<u32>(loose * 255) << 24);
+}
+
 // One lock, from its root by way of `bend` to a point.
 function lock(m: Mesh, from: Vector, bend: Vector, tip: Vector, width: f32, skin: u32, h: u32): void {
     let rings: Array<Ring> = [];
@@ -269,7 +274,7 @@ function lock(m: Mesh, from: Vector, bend: Vector, tip: Vector, width: f32, skin
         let u = Vector.cross3(side, d).normalized();
         let v = Vector.cross3(d, u);
         let w = width * (1 - t * t * 0.96);
-        rings.push(new Ring(p, u * w, v * (w * 0.55), skin, h));
+        rings.push(new Ring(p, u * w, v * (w * 0.55), hung(skin, t * t * 0.40), h));
     }
     m.loft(rings, 6, false, true);
 }
@@ -288,7 +293,7 @@ function rope(m: Mesh, way: Array<Vector>, width: f32, knots: i32, skin: u32, h:
         // Carried along the cord, so that it does not twist.
         u = (u - d * u.dot(d)).normalized();
         let w = width * (i % 2 == 0 ? <f32>1.12 : 0.80) * (i == knots ? <f32>0.45 : 1);
-        rings.push(new Ring(p, u * w, Vector.cross3(d, u) * w, skin, t >= ends ? light : h));
+        rings.push(new Ring(p, u * w, Vector.cross3(d, u) * w, hung(skin, t * 0.55), t >= ends ? light : h));
     }
     m.loft(rings, 6, false, true);
 }

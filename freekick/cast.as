@@ -75,13 +75,13 @@ function strikeClip(shot: Shot, f: Flair): Clip {
 }
 
 function standing(): Pose {
-    return new Pose().hips(0, 0.02).chest(0.03).head(0.05)
-        .armL(0.02, 0.24, 0.32, 0.2).armR(0.02, 0.24, 0.32, 0.2).legL(0.05, 0.16, 0.05).legR(0.02, 0.16, 0.05);
+    return new Pose().hips(0, 0.03, 0.10).chest(0.06, -0.08).head(0.0, -0.03)
+        .armL(-0.08, 0.17, 0.30, -0.10).armR(0.10, 0.15, 0.42, -0.25).legL(0.20, 0.13, 0.30, 0.06).legR(-0.07, 0.09, 0.10);
 }
 
 function watching(): Pose {
     return new Pose().hips(0, 0.10).chest(0.08).head(-0.12)
-        .armL(0.15, 0.38, 0.75).armR(0.12, 0.38, 0.70).legL(0.18, 0.14, 0.34, 0).legR(-0.05, 0.14, 0.22, 0.0);
+        .armL(0.18, 0.24, 0.80, -0.25).armR(-0.04, 0.28, 0.52, -0.1).legL(0.24, 0.14, 0.42, 0).legR(-0.08, 0.13, 0.22, 0.0);
 }
 
 function handsOnHead(): Pose {
@@ -126,7 +126,7 @@ function gathered(): Pose { // ball held to the chest
 
 function slumped(): Pose {
     return new Pose().hips(0, 0.14).chest(0.26).head(0.50)
-        .armL(0.10, 0.08, 0.12).armR(0.10, 0.08, 0.12).legL(0.14, 0.12, 0.22).legR(0.08, 0.12, 0.18);
+        .armL(0.16, 0.06, 0.22, -0.2).armR(0.06, 0.09, 0.14, -0.1).legL(0.20, 0.12, 0.34).legR(0.02, 0.10, 0.12);
 }
 
 export enum Mood { none = 0, goal = 1, saved = 2, missed = 3 }
@@ -222,6 +222,7 @@ export class Cast {
         this.clip = strikeClip(Shot.curve, this.runUp.flair);
         for (let i = 0; i < kWallMen; i++) {
             this.wall.push(new Actor(2 + i));
+            this.wall[i].springy = 34;
         }
         this.kicker.springy = 24;
         this.dress();
@@ -530,7 +531,7 @@ export class Cast {
             if (!this.right) {
                 pose.mirror();
             }
-            let fromRun = 1 - ease((t + 0.60) / 0.46);
+            let fromRun = 1 - ease((t + 0.67) / 0.53);
             let hop = r.hop(t);
             if (fromRun > 0) {
                 // Steps are counted back from the plant, so the last one fits.
@@ -733,7 +734,9 @@ export class Cast {
                     pose.blend(this.spring, smooth01(f / 0.12));
                 } else if (t >= off + air) {
                     let f = t - off - air;
-                    pose.blend(this.brace, 0.62 * Mathf.exp(-f * 7));
+                    // The knees take the fall, and he comes up again slowly.
+                    pose.blend(this.spring, 1 - ease(f / 0.10));
+                    pose.blend(this.brace, 0.95 * ease(f / 0.11) * (1 - ease((f - 0.10) / 0.55)));
                 }
             }
             if (this.moodMix > 0) {

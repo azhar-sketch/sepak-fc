@@ -9,7 +9,7 @@ import { Gfx, kActorBytes, kGhosts, kSlots, vec4 } from "./gfx";
 const kEvery: f32 = 0.120; // seconds from one to the next
 const kLast: f32 = 0.38;   // and how long each stays
 const kFast: f32 = 2.2;    // metres a second worth a ghost
-const kPalette: usize = 832;
+const kPalette: usize = 1024;
 
 // One colour for each shot, 0xRRGGBB: curve, knuckle, power, chip, trivela.
 export const kShotColors: StaticArray<u32> = [0x35D6FF, 0x5AA8FF, 0xFF5A28, 0xFFC93A, 0xC07BFF];
@@ -72,7 +72,7 @@ export class Ghosts {
         vec4(to + kPalette + 10 * 16, this.backX, 0, this.backZ, 0);
         // The place of its hips, to know how far it is from the camera.
         let hips = k.joint(Bone.hips);
-        vec4(to + 1024, hips.x, hips.y, hips.z, 0);
+        vec4(to + 1216, hips.x, hips.y, hips.z, 0);
         this.left[this.next] = kLast;
         this.next = (this.next + 1) % kGhosts;
         this.count = Mathf.min(<f32>kGhosts, <f32>this.count + 1) as i32;
@@ -93,12 +93,12 @@ export class Ghosts {
             }
             let to = changetype<usize>(gfx.actors) + <usize>((kSlots + gfx.ghostCount) * kActorBytes);
             memory.copy(to, changetype<usize>(this.shapes) + <usize>(j * kActorBytes), kActorBytes);
-            let x = load<f32>(to, 1024) - e.x;
-            let y = load<f32>(to, 1028) - e.y;
-            let z = load<f32>(to, 1032) - e.z;
+            let x = load<f32>(to, 1216) - e.x;
+            let y = load<f32>(to, 1220) - e.y;
+            let z = load<f32>(to, 1224) - e.z;
             // Its own distance, the distance it is drawn at, and its age.
-            vec4(to + 1024, x * f.x + y * f.y + z * f.z, him + 0.75 + <f32>i * 0.10, 1 - t, 0);
-            store<f32>(to, 0.58 * clampf(t * 1.4, 0, 1), 1052);
+            vec4(to + 1216, x * f.x + y * f.y + z * f.z, him + 0.75 + <f32>i * 0.10, 1 - t, 0);
+            store<f32>(to, 0.58 * clampf(t * 1.4, 0, 1), 1244);
             gfx.ghostCount++;
         }
     }

@@ -81,8 +81,8 @@ function still(v: f32): Line {
 }
 
 function easy(): Pose {
-    return new Pose().hips(0, 0.02).chest(-0.02).head(-0.06)
-        .armL(0.05, 0.28, 0.45).armR(0.05, 0.28, 0.45).legL(0.06, 0.13, 0.08).legR(0.00, 0.13, 0.08);
+    return new Pose().hips(0, 0.02, 0.06).chest(-0.02, -0.06).head(-0.06)
+        .armL(0.10, 0.22, 0.52, -0.15).armR(-0.02, 0.26, 0.38, -0.1).legL(0.16, 0.13, 0.26).legR(-0.03, 0.12, 0.10);
 }
 
 // Down on both knees, leaning back.

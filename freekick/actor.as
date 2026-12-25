@@ -5,6 +5,7 @@ import { Vector } from "rive/vector";
 import { Bone, kAnkle, kForeArm, kHips, kParent, kRest, kShin, kThigh, kUpperArm } from "./body";
 import { kActorBytes, kBones, vec4 } from "./gfx";
 import { Ball, clampf } from "./physics";
+import { Loose } from "./loose";
 import { P, Pose } from "./pose";
 
 const kHead: f32 = 0.92; // heads are built a little large
@@ -44,12 +45,15 @@ export class Actor {
     private lastHips: Vector = Vector.xyz(0, 0, 0);
     private lastMove: Vector = Vector.xyz(0, 0, 0);
     private fresh: bool = true;
+    private loose: Loose;
+    private push: Vector = Vector.xyz(0, 0, 0); // what the hips are pushed with, m/s2, evened out
     private prior: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
     private velocity: StaticArray<f32> = new StaticArray<f32>(kBones * 3);
     blink: f32 = 0;
 
     constructor(slot: i32) {
         this.slot = slot;
+        this.loose = new Loose(<f32>slot * 2.3);
         for (let i = 0; i < kBones; i++) {
             this.joints.push(Mat4.identity());
         }
@@ -71,9 +75,14 @@ export class Actor {
 
     // Bones from the pose.
     solve(dt: f32): void {
-        let v = this.pose.v;
         let sin = Mathf.sin(this.facing);
         let cos = Mathf.cos(this.facing);
+        let move = this.lastMove;
+        let push = this.push;
+        let free = Mathf.max(this.air, this.grounded ? <f32>0 : 1);
+        this.loose.step(this.pose, dt, this.fresh, Mathf.sqrt(move.x * move.x + move.z * move.z),
+            push.x * sin + push.z * cos, push.x * cos - push.z * sin, push.y, free);
+        let v = this.loose.v;
         let px = this.x + v[P.x] * cos + v[P.z] * sin;
         let pz = this.z - v[P.x] * sin + v[P.z] * cos;
         let root = Mat4.fromTranslation(px, kHips + v[P.y] + this.lift, pz)
@@ -81,14 +90,22 @@ export class Actor {
             * Mat4.fromRotationY(this.facing + v[P.yaw]);
         root = root * Mat4.fromRotationX(v[P.pitch]) * Mat4.fromRotationZ(-v[P.roll]);
         this.joints[0] = root;
-        this.hang(Bone.chest, Mat4.fromRotationY(v[P.chestYaw]) * Mat4.fromRotationX(v[P.chestPitch]) * Mat4.fromRotationZ(-v[P.chestRoll]));
-        this.hang(Bone.head, Mat4.fromRotationY(v[P.headYaw]) * Mat4.fromRotationX(v[P.headPitch]) * Mat4.fromRotationZ(-v[P.headRoll]));
+        // The turn is shared by the loins and the ribs, over the slight bow
+        // that every back has.
+        let half = Mat4.fromRotationY(v[P.chestYaw] * 0.5) * Mat4.fromRotationX(v[P.chestPitch] * 0.5 - 0.06) * Mat4.fromRotationZ(-v[P.chestRoll] * 0.5);
+        this.hang(Bone.chest, half);
+        this.hang(Bone.upper, Mat4.fromRotationX(0.15) * half);
+        this.hang(Bone.head, Mat4.fromRotationY(v[P.headYaw]) * Mat4.fromRotationX(v[P.headPitch] - 0.05) * Mat4.fromRotationZ(-v[P.headRoll]));
         this.joints[Bone.head] = this.joints[Bone.head] * Mat4.fromScale(kHead, kHead, kHead);
         for (let side = 0; side < 2; side++) {
             let s: f32 = side == 0 ? 1 : -1;
             let a = side == 0 ? <i32>P.armL : <i32>P.armR;
             let up = side == 0 ? Bone.armL : Bone.armR;
-            this.hang(up, Mat4.fromRotationX(-v[a]) * Mat4.fromRotationZ(s * v[a + 1]) * Mat4.fromRotationY(s * v[a + 2]));
+            // The shoulder goes with the arm: up when he lifts it, forward when
+            // he reaches, and it hangs when he does nothing.
+            let raise = 0.5 - 0.5 * Mathf.cos(v[a]) * Mathf.cos(v[a + 1]);
+            this.hang(up, Mat4.fromTranslation(-s * 0.012 * raise, 0.060 * raise - 0.008, 0.036 * Mathf.sin(v[a]) * Mathf.cos(v[a + 1]))
+                * Mat4.fromRotationX(-v[a]) * Mat4.fromRotationZ(s * v[a + 1]) * Mat4.fromRotationY(s * v[a + 2]));
             this.hang(up + 1, Mat4.fromRotationX(-v[a + 3]));
             let l = side == 0 ? <i32>P.legL : <i32>P.legR;
             let thigh = side == 0 ? Bone.thighL : Bone.thighR;
@@ -109,7 +126,7 @@ export class Actor {
             knee = Mathf.min(knee, Mathf.min(this.joint(Bone.armL).y, this.joint(Bone.armR).y) - 0.080);
             knee = Mathf.min(knee, Mathf.min(this.joint(Bone.foreL).y, this.joint(Bone.foreR).y) - 0.045);
             let both = Mathf.max(0.06 - Mathf.abs(low - knee), 0);
-            low = (Mathf.min(low, knee) - both * both * 4 - this.lift) * (1 - this.air);
+            low = (Mathf.min(low, knee) - both * both * 4 - this.lift - v[P.y]) * (1 - this.air);
             if (this.springy > 0) {
                 // The weight rides on the legs like on a spring.
                 if (this.fresh || dt <= 0) {
@@ -124,7 +141,7 @@ export class Actor {
                 }
                 low = this.ride;
             }
-            for (let i = 0; i < kBones; i++) {
+            for (let i = 0; i < <i32>Bone.handL; i++) {
                 this.joints[i].m[13] -= low;
             }
         }
@@ -136,26 +153,33 @@ export class Actor {
             this.plant(Bone.thighR, this.plantRAt, this.plantR, forward);
         }
         if (this.reach > 0) {
-            let across = this.joints[Bone.chest];
+            let across = this.joints[Bone.upper];
             let side = Vector.xyz(across.m[0], across.m[1], across.m[2]) * this.reachGap;
             this.grasp(Bone.armL, this.reachAt + side, this.reach);
             this.grasp(Bone.armR, this.reachAt - side, this.reach);
         }
         this.hold(Bone.armL, P.gripL, 1);
         this.hold(Bone.armR, P.gripR, -1);
+        let firm = 1 - Mathf.min(this.reach, 1);
+        let easyL = firm * (1 - Mathf.min(v[P.gripL], 1));
+        let easyR = firm * (1 - Mathf.min(v[P.gripR], 1));
+        this.hang(Bone.handL, Mat4.fromRotationX(this.loose.wristL * firm) * Mat4.fromRotationZ(-0.20 * easyL));
+        this.hang(Bone.handR, Mat4.fromRotationX(this.loose.wristR * firm) * Mat4.fromRotationZ(0.20 * easyR));
         this.trackCloth(dt);
         this.trackSpeed(dt);
     }
 
     // Takes a hand to its place by the chest, the elbow out and down.
     private hold(arm: i32, grip: i32, side: f32): void {
-        let v = this.pose.v;
+        let v = this.loose.v;
         let firm = v[grip];
         if (firm < 0.01) {
             return;
         }
-        let chest = this.joints[Bone.chest];
-        let at = chest.transformPoint(v[grip + 1] / firm, v[grip + 2] / firm, v[grip + 3] / firm);
+        // Places are measured from the chest's joint, below the ribs'.
+        let chest = this.joints[Bone.upper];
+        let below = kRest[Bone.upper * 3 + 1] - kRest[Bone.chest * 3 + 1];
+        let at = chest.transformPoint(v[grip + 1] / firm, v[grip + 2] / firm - below, v[grip + 3] / firm);
         let m = chest.m;
         let pole = Vector.xyz(m[0], m[1], m[2]) * (side * 0.66) - Vector.xyz(m[4], m[5], m[6]) * 0.72 - Vector.xyz(m[8], m[9], m[10]) * 0.22;
         this.bend(arm, at, kUpperArm, kForeArm, pole.normalized(), Mathf.min(firm, 1));
@@ -183,7 +207,7 @@ export class Actor {
 
     private grasp(arm: i32, at: Vector, amount: f32): void {
         // Elbows point back and down.
-        let m = this.joints[Bone.chest].m;
+        let m = this.joints[Bone.upper].m;
         this.bend(arm, at, kUpperArm, kForeArm, Vector.xyz(m[8], m[9], m[10]) * -1, amount);
     }
 
@@ -214,6 +238,7 @@ export class Actor {
         if (this.fresh || dt <= 0) {
             this.lastHips = hips;
             this.lastMove = Vector.xyz(0, 0, 0);
+            this.push = Vector.xyz(0, 0, 0);
             this.sway = Vector.xyz(0, 0, 0);
             this.swaySpeed = Vector.xyz(0, 0, 0);
             return;
@@ -223,6 +248,7 @@ export class Actor {
         let jolt = (move - this.lastMove) * (1 / dt);
         this.lastHips = hips;
         this.lastMove = move;
+        this.push = Vector.lerp(this.push, jolt * Mathf.min(1, 25 / Mathf.max(jolt.length(), 0.001)), Mathf.min(1, dt * 18));
         let limit = Mathf.min(1, 60 / Mathf.max(jolt.length(), 0.001));
         let pull = jolt * (-0.55 * limit) - move * 1.6 - this.sway * 190 - this.swaySpeed * 13;
         let h = Mathf.min(dt, 0.02);
@@ -270,7 +296,7 @@ export class Actor {
         if (ball.capsule(skull, skull, 0.14, this.speedOf(Bone.head), bounce)) {
             return 1;
         }
-        let neck = this.joints[Bone.chest].transformPoint(0, 0.22, 0);
+        let neck = this.joints[Bone.upper].transformPoint(0, 0.07, 0);
         if (ball.capsule(hips, neck, 0.15, this.speedOf(Bone.chest), bounce)) {
             return 1;
         }
@@ -303,10 +329,10 @@ export class Actor {
         }
         for (let i = 0; i < 12; i++) {
             let c = this.palette[i];
-            vec4(at + 832 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
+            vec4(at + 1024 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
         }
-        vec4(at + 1024, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
-        vec4(at + 1040, this.sway.x, this.sway.y, this.sway.z, this.blink);
+        vec4(at + 1216, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
+        vec4(at + 1232, this.sway.x, this.sway.y, this.sway.z, this.blink);
     }
 }
 

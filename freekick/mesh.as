@@ -57,6 +57,11 @@ export class Mesh {
             reinterpret<f32>(this.verts[k]), reinterpret<f32>(this.verts[k + 1]), reinterpret<f32>(this.verts[k + 2]));
     }
 
+    // Hangs a vertex on other bones.
+    reskin(i: u32, skin: u32): void {
+        this.verts[<i32>i * 8 + 6] = skin;
+    }
+
     private addNormal(i: u32, n: Vector): void {
         let k = <i32>i * 8 + 3;
         this.verts[k] = reinterpret<u32>(reinterpret<f32>(this.verts[k]) + n.x);

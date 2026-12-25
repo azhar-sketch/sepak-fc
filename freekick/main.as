@@ -668,8 +668,8 @@ export class Main extends Layout {
         vec4(at + 16, b.ay.x, b.ay.y, b.ay.z, 0);
         vec4(at + 32, b.az.x, b.az.y, b.az.z, 0);
         vec4(at + 48, b.pos.x, b.pos.y, b.pos.z, 1);
-        vec4(at + 1024, 40, 0, 0, 0);
-        vec4(at + 1040, 0, 0, 0, 0);
+        vec4(at + 1216, 40, 0, 0, 0);
+        vec4(at + 1232, 0, 0, 0, 0);
     }
 
     // The burst starts where the ball lay, harder for a harder shot.

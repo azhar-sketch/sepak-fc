@@ -20,9 +20,9 @@ import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } f
 
 export const kSlots: i32 = 7;      // the ball, the kicker, four in the wall, the keeper
 export const kGhosts: i32 = 9;     // shapes the kicker leaves behind, after the slots
-export const kBones: i32 = 13;
+export const kBones: i32 = 16;
 export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
-const kActorUsed: u32 = 1056;
+const kActorUsed: u32 = 1248;
 const kFrameBytes: i32 = 288;
 const kFxMax: i32 = 1000;
 const kFxStride: i32 = 20;

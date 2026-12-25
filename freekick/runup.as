@@ -160,13 +160,13 @@ export function runUps(): Array<RunUp> {
 }
 
 function easy(): Pose {
-    return new Pose().hips(0, 0.02).chest(0.03).head(0.05)
-        .armL(0.02, 0.24, 0.32, 0.2).armR(0.02, 0.24, 0.32, 0.2).legL(0.05, 0.16, 0.05).legR(0.02, 0.16, 0.05);
+    return new Pose().hips(0, 0.03, -0.12).chest(0.08, 0.10).head(0.0, 0.04)
+        .armL(-0.08, 0.17, 0.30, -0.10).armR(0.10, 0.15, 0.42, -0.25).legL(0.20, 0.13, 0.30, 0.06).legR(-0.07, 0.09, 0.10);
 }
 
 function astride(): Pose {
-    return new Pose().hips(0, 0).chest(-0.05).head(0.04)
-        .armL(-0.10, 0.52, 0.16, 0.2).armR(-0.10, 0.52, 0.16, 0.2).legL(0.02, 0.46, 0.05).legR(0.02, 0.46, 0.05);
+    return new Pose().hips(0, 0.02, -0.05).chest(-0.03, 0.06).head(0.02)
+        .armL(-0.12, 0.40, 0.30, -0.1).armR(-0.02, 0.44, 0.38, -0.1).legL(0.10, 0.42, 0.20).legR(-0.02, 0.44, 0.08);
 }
 
 function akimbo(): Pose {

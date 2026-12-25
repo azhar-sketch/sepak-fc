@@ -23,7 +23,7 @@ struct Frame {
 @group(0) @binding(4) var fieldTex: texture_2d<f32>;
 
 struct Actor {
-    bones: array<mat4x4<f32>, 13>,
+    bones: array<mat4x4<f32>, 16>,
     pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, light hair, -
     info: vec4<f32>,            // id base, shirt number, shirt pattern, face style and a fraction for the laugh
     sway: vec4<f32>,            // cloth offset, blink
