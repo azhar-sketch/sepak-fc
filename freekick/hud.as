@@ -258,12 +258,12 @@ export class Hud {
         r.drawPath(path, this.fill);
     }
 
-    // One brush stroke from the ball, away from the finger. It leans the way
-    // the shot will bend, and dashes of light run along it.
+    // One brush stroke from the ball, away from the finger. It bows out and
+    // back as the shot will, ends where it is aimed, and dashes of light run along it.
     private drawArrow(r: Renderer): void {
         let length = 70 + this.power * 175;
         let side = Vector.xy(-this.dir.y, this.dir.x);
-        let bend = shotBend(this.shot, this.rightFoot) * length * 0.24;
+        let bend = shotBend(this.shot, this.rightFoot) * length * 0.20;
         let start = this.root + this.dir * 24;
         let path = this.path;
         path.reset();
@@ -323,7 +323,7 @@ export class Hud {
 
     private along(start: Vector, side: Vector, bend: f32, length: f32, at: f32): Vector {
         let t = at / length;
-        return start + this.dir * at + side * (bend * t * t);
+        return start + this.dir * at + side * (-bend * 4 * t * (1 - t));
     }
 
     private drawWheel(r: Renderer): void {

@@ -30,6 +30,7 @@ export class Main extends Layout {
     camera: Camera = new Camera();
     fx: Fx = new Fx();
     ball: Ball = new Ball();
+    coming: Ball = new Ball(); // the flight worked out before the run-up
     net: Net = new Net();
     cast: Cast = new Cast(kSpotX, Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX));
     sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.bilinear);
@@ -213,16 +214,19 @@ export class Main extends Layout {
     shoot(): void {
         this.kicks++;
         let hud = this.hud!;
-        this.cast.run(hud.shot, hud.rightFoot, this.aimX, this.aimZ);
+        this.coming.pos = this.ball.pos;
+        kick(this.coming, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
+        // He strikes through the line the ball leaves on.
+        let out = Vector.xyz(this.coming.vel.x, 0, this.coming.vel.z).normalized();
+        this.cast.run(hud.shot, hud.rightFoot, out.x, out.z);
         this.phase = Phase.run;
         this.age = 0;
     }
 
     strike(): void {
-        let hud = this.hud!;
-        kick(this.ball, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
+        this.ball.launch(this.coming);
         this.cast.struck(this.ball);
-        this.fx.turf(this.ball.pos, Vector.xyz(this.aimX, 0, this.aimZ), 26);
+        this.fx.turf(this.ball.pos, Vector.xyz(this.ball.vel.x, 0, this.ball.vel.z).normalized(), 26);
         this.phase = Phase.fly;
         this.age = 0;
     }

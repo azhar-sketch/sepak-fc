@@ -57,6 +57,16 @@ export class Ball {
         this.touched = false;
     }
 
+    // Takes over the flight that `kick` worked out on another ball.
+    launch(from: Ball): void {
+        this.vel = from.vel;
+        this.spin = from.spin;
+        this.wobble = from.wobble;
+        this.wobblePhase = from.wobblePhase;
+        this.time = 0;
+        this.touched = false;
+    }
+
     // Gravity, drag, Magnus force from the spin, and the knuckle's drift.
     fly(dt: f32): void {
         let v = this.vel;
@@ -225,11 +235,11 @@ function rotate(v: Vector, axis: Vector, c: f32, s: f32): Vector {
 
 export function shotSpeed(shot: Shot, power: f32): f32 {
     switch (shot) {
-        case Shot.curve: return 21.5 + 5 * power;
+        case Shot.curve: return 20 + 4.5 * power;
         case Shot.knuckle: return 23.5 + 6 * power;
         case Shot.power: return 26 + 8 * power;
         case Shot.chip: return 16.5 + 3 * power;
-        default: return 22 + 5.5 * power;
+        default: return 20.5 + 5 * power;
     }
 }
 
@@ -251,8 +261,8 @@ function setSpin(ball: Ball, shot: Shot, rightFoot: bool, dx: f32, dz: f32): voi
     let side: f32 = 0; // positive bends left
     let top: f32 = 0;  // positive dips
     switch (shot) {
-        case Shot.curve: side = 62; top = 22; break;
-        case Shot.trivela: side = -58; top = 16; break;
+        case Shot.curve: side = 150; top = 20; break;
+        case Shot.trivela: side = -128; top = 16; break;
         case Shot.power: side = 5; top = 6; break;
         case Shot.chip: side = 6; top = -10; break;
         default: break;
@@ -264,36 +274,40 @@ function setSpin(ball: Ball, shot: Shot, rightFoot: bool, dx: f32, dz: f32): voi
     ball.spin = Vector.xyz(dz * top, side, -dx * top);
 }
 
-// Kicks the ball along the flat unit direction (dx, dz). Finds the launch
-// angle that meets the goal line at the height `power` asks for.
+// Kicks the ball so that it ends up on the flat unit direction (dx, dz), at
+// the height on the goal line that `power` asks for. A ball with side spin
+// leaves well wide of that line and swings back onto it. Each try flies the
+// ball to the goal line and turns the launch by what it missed.
 export function kick(ball: Ball, shot: Shot, rightFoot: bool, power: f32, dx: f32, dz: f32, phase: f32): void {
     let start = ball.pos;
     let speed = shotSpeed(shot, power);
     let want = shotHeight(power);
-    let lo: f32 = -0.05;
-    let hi: f32 = 0.85;
+    let aim = Mathf.atan2(dx, -dz);
+    let turn = aim;
+    let rise: f32 = shot == Shot.chip ? 0.5 : 0.2;
     let probe = new Ball();
-    for (let i = 0; i < 14; i++) {
-        let mid = (lo + hi) * 0.5;
-        probe.pos = start;
-        probe.vel = Vector.xyz(dx * Mathf.cos(mid), Mathf.sin(mid), dz * Mathf.cos(mid)) * speed;
-        setSpin(probe, shot, rightFoot, dx, dz);
-        probe.time = 0;
+    for (let i = 0; i < 9; i++) {
+        launchAt(probe, start, shot, rightFoot, speed, turn, rise);
         for (let n = 0; n < 400 && probe.pos.z > 0; n++) {
             probe.fly(kStep * 2);
         }
-        let y: f32 = probe.pos.z > 0 ? -20 : probe.pos.y;
-        if (y < want) {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
+        let ax = probe.pos.x - start.x;
+        let az = start.z - probe.pos.z;
+        let far = Mathf.sqrt(ax * ax + az * az) + 0.001;
+        turn += clampf(aim - Mathf.atan2(ax, az), -0.3, 0.3);
+        rise = clampf(rise + clampf((want - probe.pos.y) / far, -0.2, 0.2), -0.05, 0.85);
     }
-    let angle = (lo + hi) * 0.5;
-    ball.vel = Vector.xyz(dx * Mathf.cos(angle), Mathf.sin(angle), dz * Mathf.cos(angle)) * speed;
+    launchAt(ball, start, shot, rightFoot, speed, turn, rise);
+    ball.wobble = shot == Shot.knuckle ? 15 : 0;
+    ball.wobblePhase = phase;
+}
+
+function launchAt(ball: Ball, start: Vector, shot: Shot, rightFoot: bool, speed: f32, turn: f32, rise: f32): void {
+    let dx = Mathf.sin(turn);
+    let dz = -Mathf.cos(turn);
+    ball.pos = start;
+    ball.vel = Vector.xyz(dx * Mathf.cos(rise), Mathf.sin(rise), dz * Mathf.cos(rise)) * speed;
     setSpin(ball, shot, rightFoot, dx, dz);
     ball.time = 0;
     ball.touched = false;
-    ball.wobble = shot == Shot.knuckle ? 15 : 0;
-    ball.wobblePhase = phase;
 }

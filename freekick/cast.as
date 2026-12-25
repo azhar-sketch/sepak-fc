@@ -6,55 +6,88 @@ import { Bone, Hair, buildBody, kHips } from "./body";
 import { Gfx, MeshBuffers } from "./gfx";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
-import { P, Pose } from "./pose";
+import { P, Pose, kPoseSize } from "./pose";
 
-export const kRunTime: f32 = 1.05;   // from the release of the finger to the strike
+export const kRunTime: f32 = 1.10;   // from the release of the finger to the strike
 const kWallMen: i32 = 4;
 const kGravity: f32 = 9.81;
 const kKeeperX: f32 = 0.42;
 const kKeeperZ: f32 = 0.42;
 
-// Poses at moments, joined by smooth curves.
+// Poses at moments, joined by a natural cubic spline: speed and acceleration
+// both run on through every key, so no key can be seen going by.
 class Clip {
     times: Array<f32> = [];
     poses: Array<Pose> = [];
+    private curve: Array<Pose> = []; // second derivatives at the keys
 
     key(time: f32, pose: Pose): void {
         this.times.push(time);
         this.poses.push(pose);
     }
 
-    sample(t: f32, out: Pose): void {
+    // After the last key.
+    finish(): void {
         let n = this.times.length;
-        if (t <= this.times[0]) {
-            out.copy(this.poses[0]);
-            return;
+        for (let i = 0; i < n; i++) {
+            this.curve.push(new Pose());
         }
-        if (t >= this.times[n - 1]) {
-            out.copy(this.poses[n - 1]);
-            return;
-        }
-        let i = 0;
-        while (t > this.times[i + 1]) {
-            i++;
-        }
-        let t0 = this.times[i];
-        let t1 = this.times[i + 1];
-        let u = (t - t0) / (t1 - t0);
-        let a = this.poses[i].v;
-        let b = this.poses[i + 1].v;
-        let before = this.poses[i > 0 ? i - 1 : 0].v;
-        let after = this.poses[i + 2 < n ? i + 2 : n - 1].v;
-        let tb = i > 0 ? this.times[i - 1] : t0 - (t1 - t0);
-        let ta = i + 2 < n ? this.times[i + 2] : t1 + (t1 - t0);
-        let u2 = u * u;
-        let u3 = u2 * u;
-        for (let k = 0; k < out.v.length; k++) {
-            let m0 = (b[k] - before[k]) / (t1 - tb) * (t1 - t0);
-            let m1 = (after[k] - a[k]) / (ta - t0) * (t1 - t0);
-            out.v[k] = (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * m1;
+        let t = this.times;
+        let c = new StaticArray<f32>(n);
+        let d = new StaticArray<f32>(n);
+        for (let k = 0; k < kPoseSize; k++) {
+            // The motion starts and ends at rest.
+            for (let i = 0; i < n; i++) {
+                let left: f32 = i > 0 ? t[i] - t[i - 1] : 0;
+                let right: f32 = i < n - 1 ? t[i + 1] - t[i] : 0;
+                let into: f32 = i > 0 ? (this.poses[i].v[k] - this.poses[i - 1].v[k]) / left : 0;
+                let out: f32 = i < n - 1 ? (this.poses[i + 1].v[k] - this.poses[i].v[k]) / right : 0;
+                let m = 2 * (left + right) - (i > 0 ? left * c[i - 1] : 0);
+                c[i] = right / m;
+                d[i] = (6 * (out - into) - (i > 0 ? left * d[i - 1] : 0)) / m;
+            }
+            let next: f32 = 0;
+            for (let i = n - 1; i >= 0; i--) {
+                next = d[i] - c[i] * next;
+                this.curve[i].v[k] = next;
+            }
         }
     }
+
+    sample(at: f32, out: Pose): void {
+        let n = this.times.length;
+        let t = clampf(at, this.times[0], this.times[n - 1]);
+        let i = 0;
+        while (i < n - 2 && t > this.times[i + 1]) {
+            i++;
+        }
+        let h = this.times[i + 1] - this.times[i];
+        let b = (t - this.times[i]) / h;
+        let a = 1 - b;
+        let p = this.poses[i].v;
+        let q = this.poses[i + 1].v;
+        let pc = this.curve[i].v;
+        let qc = this.curve[i + 1].v;
+        for (let k = 0; k < kPoseSize; k++) {
+            out.v[k] = a * p[k] + b * q[k] + ((a * a * a - a) * pc[k] + (b * b * b - b) * qc[k]) * h * h / 6;
+        }
+        // Joints that only fold one way.
+        out.v[P.kneeL] = soft(out.v[P.kneeL]);
+        out.v[P.kneeR] = soft(out.v[P.kneeR]);
+        out.v[P.elbowL] = soft(out.v[P.elbowL]);
+        out.v[P.elbowR] = soft(out.v[P.elbowR]);
+    }
+}
+
+// Like max(0, v), but round at the corner.
+function soft(v: f32): f32 {
+    return 0.5 * (v + Mathf.sqrt(v * v + 0.012));
+}
+
+// From 0 to 1 with no kink in speed or in acceleration at either end.
+function ease(v: f32): f32 {
+    let t = clampf(v, 0, 1);
+    return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 // The strike of a right footed player: 0 is the touch. Each shot has its own
@@ -77,23 +110,26 @@ function strikeClip(shot: Shot): Clip {
     }
     let c = new Clip();
     // Last long stride onto the left foot.
-    c.key(-0.34, new Pose().hips(0, 0.10, -0.15).chest(0.10, 0.20).head(0.30)
-        .armL(-0.35, 0.35, 1.0).armR(0.55, 0.25, 1.1).legL(0.55, 0.02, 0.55, 0.25).legR(-0.55, 0.02, 0.75, -0.3));
-    c.key(-0.17, new Pose().hips(0, -0.10, open - 0.35).set(P.roll, roll * 0.7).chest(-0.06, -0.30).head(0.42, 0.25)
-        .armL(0.55, 1.15, 0.45).armR(-0.75, 0.55, 0.7).legL(0.62, 0.04, 0.25, 0.20).legR(back, 0.10, fold * 0.72, -0.7));
-    c.key(-0.07, new Pose().hips(0, -0.02, open - 0.10).set(P.roll, roll).chest(lean * 0.5, -0.20).head(0.45, 0.15)
-        .armL(0.35, 1.45, 0.35).armR(-0.60, 0.80, 0.6).legL(0.32, 0.05, 0.42, 0).legR(back * 0.42, 0.12, fold, -0.8));
+    c.key(-0.44, new Pose().hips(0, 0.10, open * 0.5 - 0.10).chest(0.10, 0.20).head(0.30)
+        .armL(-0.35, 0.35, 1.0).armR(0.55, 0.25, 1.1).legL(0.45, 0.02, 0.75, 0.25).legR(-0.45, 0.02, 0.65, -0.3));
+    // Drawn like a bow: leg back, opposite arm out, chest open.
+    c.key(-0.20, new Pose().hips(0, -0.10, open - 0.35).set(P.roll, roll * 0.7).chest(-0.08, -0.34).head(0.42, 0.25)
+        .armL(0.55, 1.20, 0.40).armR(-0.75, 0.55, 0.7).legL(0.60, 0.04, 0.25, 0.20).legR(back, 0.10, fold * 0.75, -0.7));
+    c.key(-0.09, new Pose().hips(0, -0.03, open - 0.14).set(P.roll, roll).chest(lean * 0.4, -0.22).head(0.45, 0.15)
+        .armL(0.36, 1.45, 0.35).armR(-0.62, 0.80, 0.6).legL(0.34, 0.05, 0.40, 0).legR(back * 0.48, 0.12, fold, -0.8));
     c.key(0, new Pose().hips(0, 0.02, open + 0.12).set(P.roll, roll).chest(lean + 0.12, 0.02).head(0.42, 0.05)
-        .armL(-0.10, 1.40, 0.40).armR(-0.15, 0.95, 0.5).legL(0.08, 0.05, 0.34, 0).legR(0.46, 0.10 + across * 0.3, 0.30, toe));
-    c.key(0.09, new Pose().hips(0, 0.02, open + 0.42).set(P.roll, roll * 0.8).chest(lean + 0.20, 0.20).head(0.24)
-        .armL(-0.45, 1.15, 0.55).armR(0.30, 0.95, 0.5).legL(-0.08, 0.05, 0.20, 0).legR(end * 0.78 + 0.1, 0.05 + across * 0.8, 0.12, toe * 0.8));
-    c.key(0.20, new Pose().hips(0, 0.02, open + 0.62).set(P.roll, roll * 0.5).chest(lean + 0.16, 0.30).head(0.05)
-        .armL(-0.60, 0.85, 0.75).armR(0.45, 0.80, 0.6).legL(-0.20, 0.05, 0.12, -0.35).legR(end, across, 0.28, toe * 0.5));
-    c.key(0.40, new Pose().hips(0, 0.12, open * 0.3 + 0.20).chest(0.14, 0.10).head(-0.08)
-        .armL(-0.25, 0.55, 0.85).armR(0.20, 0.55, 0.8).legL(-0.30, 0.05, 0.45, -0.3).legR(0.50, across * 0.3, 0.70, 0.1));
-    c.key(0.62, new Pose().hips(0, 0.12).chest(0.12).head(-0.12)
-        .armL(0.10, 0.40, 0.80).armR(-0.10, 0.40, 0.75).legL(0.15, 0.08, 0.40, 0.1).legR(0.10, 0.10, 0.25, 0));
-    c.key(0.85, watching());
+        .armL(-0.08, 1.38, 0.40).armR(-0.18, 0.95, 0.5).legL(0.08, 0.05, 0.34, 0).legR(0.46, 0.10 + across * 0.3, 0.34, toe));
+    c.key(0.11, new Pose().hips(0, 0.02, open + 0.42).set(P.roll, roll * 0.8).chest(lean + 0.20, 0.20).head(0.24)
+        .armL(-0.44, 1.12, 0.55).armR(0.28, 0.92, 0.5).legL(-0.08, 0.05, 0.22, 0).legR(end * 0.82 + 0.08, 0.05 + across * 0.7, 0.14, toe * 0.8));
+    // The leg floats at the top of its swing, then comes down in front of him.
+    c.key(0.26, new Pose().hips(0, 0.03, open + 0.60).set(P.roll, roll * 0.5).chest(lean + 0.16, 0.30).head(0.05)
+        .armL(-0.60, 0.85, 0.75).armR(0.45, 0.80, 0.6).legL(-0.20, 0.05, 0.16, -0.30).legR(end, across, 0.26, toe * 0.5));
+    c.key(0.52, new Pose().hips(0, 0.10, open * 0.3 + 0.24).set(P.roll, roll * 0.15).chest(0.16, 0.14).head(-0.06)
+        .armL(-0.28, 0.56, 0.85).armR(0.22, 0.56, 0.8).legL(-0.22, 0.05, 0.34, -0.25).legR(0.50, across * 0.35, 0.58, 0.05));
+    c.key(0.82, new Pose().hips(0, 0.12, 0.04).chest(0.12, 0.02).head(-0.12)
+        .armL(0.06, 0.41, 0.80).armR(-0.04, 0.41, 0.75).legL(0.06, 0.10, 0.34, 0.02).legR(0.10, 0.12, 0.28, 0));
+    c.key(1.15, watching());
+    c.finish();
     return c;
 }
 
@@ -185,6 +221,8 @@ export class Cast {
     private clip: Clip;
     private right: bool = true;
     private stride: f32 = 0;
+    private before: Pose = new Pose();  // as he stood when the run began
+    private faced: f32 = 0;
     private mood: Mood = Mood.none;
     private moodAge: f32 = 0;
     private moodMix: f32 = 0;
@@ -218,6 +256,7 @@ export class Cast {
         for (let i = 0; i < kWallMen; i++) {
             this.wall.push(new Actor(2 + i));
         }
+        this.kicker.springy = 24;
         this.dress();
         this.reset(true);
     }
@@ -311,6 +350,8 @@ export class Cast {
         this.aimed = Mathf.atan2(dx, dz);
         this.from = Vector.xyz(this.kicker.x, 0, this.kicker.z);
         this.stride = 0;
+        this.before.copy(this.kicker.pose);
+        this.faced = this.kicker.facing;
         // Try the touch on the spot to learn where the feet will be, then
         // place the run's end so that the boot meets the ball.
         let k = this.kicker;
@@ -334,7 +375,8 @@ export class Cast {
         k.facing = facing;
         k.x = this.from.x;
         k.z = this.from.z;
-        k.settle();
+        k.pose.copy(this.before);
+        k.solve(0);
     }
 
     // The ball has just been hit.
@@ -412,33 +454,37 @@ export class Cast {
             let t = this.since;
             let u = clampf(1 + t / kRunTime, 0, 1);
             // Slow off the mark, quick, then a brake onto the standing foot.
-            let s = Mathf.pow(u, 1.5) * (1.5 - 0.5 * u);
+            let s = u * u * (2 - u);
             let way = this.to - this.from;
             let length = way.length();
-            let past: f32 = t > 0 ? 0.34 * (1 - Mathf.exp(-t / 0.13)) : 0;
-            let at = this.from + way * s + way * (past / length);
+            // He arrives with this speed and rolls on through the ball with it.
+            let pace = length / kRunTime;
+            let past: f32 = t > 0 ? pace * 0.22 * (1 - Mathf.exp(-t / 0.22)) : 0;
+            let at = this.from + way * s + way * (past / Mathf.max(length, 0.01));
             k.x = at.x;
             k.z = at.z;
             let heading = Mathf.atan2(way.x, way.z);
-            let turn = smooth01((t + 0.42) / 0.36);
-            k.facing = heading + wrap(this.aimed - heading) * turn;
+            let run = this.faced + wrap(heading - this.faced) * ease((t + kRunTime) / 0.35);
+            k.facing = run + wrap(this.aimed - run) * ease((t + 0.70) / 0.62);
             this.clip.sample(t, pose);
             if (!this.right) {
                 pose.mirror();
             }
-            let fromRun = 1 - smooth01((t + 0.36) / 0.16);
+            let fromRun = 1 - ease((t + 0.60) / 0.46);
             if (fromRun > 0) {
                 // Strides are counted back from the plant, so the last one fits.
                 let left = length * (1 - s) - 0.34;
                 let phase = (this.right ? <f32>0.5 : 1.5) * Mathf.PI - left / 0.78 * Mathf.PI;
-                this.running(phase, clampf((t + kRunTime) * 5, 0, 1));
+                this.running(phase, ease((t + kRunTime) / 0.45));
                 pose.blend(this.mix, fromRun);
             }
-            let planted = smooth01((t + 0.13) / 0.06) * (1 - smooth01((t - 0.10) / 0.12));
+            pose.blend(this.before, 1 - ease((t + kRunTime) / 0.32));
+            let planted = ease((t + 0.24) / 0.18) * (1 - ease((t - 0.10) / 0.34));
             k.plantL = this.right ? planted : 0;
             k.plantR = this.right ? 0 : planted;
             // A hard shot takes him off the ground.
-            k.lift = this.clip == this.strikes[2] ? 0.16 * Mathf.max(0, Mathf.sin(clampf((t - 0.10) / 0.30, 0, 1) * Mathf.PI)) : 0;
+            let hop = Mathf.sin(clampf((t - 0.10) / 0.42, 0, 1) * Mathf.PI);
+            k.lift = this.clip == this.strikes[2] ? 0.15 * hop * hop : 0;
         }
         if (this.moodMix > 0) {
             let w = smooth01(this.moodMix);
@@ -463,8 +509,8 @@ export class Cast {
         let e = 0.35 + 0.65 * effort;
         this.mix.hips(0, 0.05 + 0.13 * e, -0.10 * s * e).set(P.roll, 0).chest(0.05 + 0.07 * e, 0.26 * s * e).head(0.08)
             .armL((-0.15 - 0.85 * s) * e, 0.20, 0.35 + 1.15 * e).armR((-0.15 + 0.85 * s) * e, 0.20, 0.35 + 1.15 * e)
-            .legL((0.22 + 0.74 * s) * e, 0.03, (0.32 + 1.25 * Mathf.max(0, c)) * e + 0.06, (0.10 - 0.45 * Mathf.max(0, -s)) * e)
-            .legR((0.22 - 0.74 * s) * e, 0.03, (0.32 + 1.25 * Mathf.max(0, -c)) * e + 0.06, (0.10 - 0.45 * Mathf.max(0, s)) * e);
+            .legL((0.22 + 0.74 * s) * e, 0.03, (0.32 + 1.25 * soft(c)) * e + 0.02, (0.10 - 0.45 * soft(-s)) * e)
+            .legR((0.22 - 0.74 * s) * e, 0.03, (0.32 + 1.25 * soft(-c)) * e + 0.02, (0.10 - 0.45 * soft(s)) * e);
         this.mix.v[P.x] = 0;
         this.mix.v[P.z] = 0;
         this.mix.v[P.chestRoll] = 0;
@@ -530,7 +576,7 @@ export class Cast {
         let probe = new Ball();
         probe.pos = ball.pos;
         probe.vel = ball.vel;
-        probe.spin = ball.spin * 0.78;
+        probe.spin = ball.spin * 0.84;
         let t: f32 = 0;
         while (probe.pos.z > kKeeperZ && t < 2.5 && probe.vel.z < -1) {
             probe.fly(kStep * 2);

@@ -19,6 +19,9 @@ export class Actor {
     facing: f32 = 0;
     lift: f32 = 0;           // feet off the grass
     grounded: bool = true;   // rest the lower foot on the grass
+    springy: f32 = 0;        // how fast the height follows the feet, 0 for at once
+    private ride: f32 = 0;
+    private rideSpeed: f32 = 0;
     number: f32 = 0;
     pattern: f32 = 0;
     face: f32 = 0;
@@ -93,7 +96,25 @@ export class Actor {
             this.hang(thigh + 2, Mat4.fromRotationX(-v[l + 3]));
         }
         if (this.grounded) {
-            let low = Mathf.min(this.sole(Bone.footL), this.sole(Bone.footR));
+            // The lower foot carries him; the change of foot is rounded off.
+            let left = this.sole(Bone.footL);
+            let right = this.sole(Bone.footR);
+            let near = Mathf.max(0.06 - Mathf.abs(left - right), 0);
+            let low = Mathf.min(left, right) - near * near * 4;
+            if (this.springy > 0) {
+                // The weight rides on the legs like on a spring.
+                if (this.fresh || dt <= 0) {
+                    this.ride = low;
+                    this.rideSpeed = 0;
+                }
+                let h = dt * 0.25;
+                for (let n = 0; n < 4; n++) {
+                    let w = this.springy;
+                    this.rideSpeed += ((low - this.ride) * w * w - this.rideSpeed * 2 * w) * h;
+                    this.ride += this.rideSpeed * h;
+                }
+                low = this.ride;
+            }
             for (let i = 0; i < kBones; i++) {
                 this.joints[i].m[13] -= low - this.lift;
             }
@@ -130,21 +151,20 @@ export class Actor {
 
     private plant(thigh: i32, at: Vector, amount: f32, forward: Vector): void {
         let foot = thigh + 2;
-        let target = Vector.lerp(this.joint(foot), Vector.xyz(at.x, kAnkle + at.y, at.z), amount);
-        this.bend(thigh, target, kThigh, kShin, forward);
-        this.joints[foot] = basis(target, Vector.xyz(0, 1, 0), forward);
+        let was = this.joints[foot];
+        let end = this.bend(thigh, Vector.xyz(at.x, kAnkle + at.y, at.z), kThigh, kShin, forward, amount);
+        this.joints[foot] = between(was, Vector.xyz(0, 1, 0), forward, amount, end);
     }
 
     private grasp(arm: i32, at: Vector, amount: f32): void {
-        let palm = this.joints[arm + 1].transformPoint(0, -kForeArm, 0);
-        let target = Vector.lerp(palm, at, amount);
         // Elbows point back and down.
         let m = this.joints[Bone.chest].m;
-        this.bend(arm, target, kUpperArm, kForeArm, Vector.xyz(m[8], m[9], m[10]) * -1);
+        this.bend(arm, at, kUpperArm, kForeArm, Vector.xyz(m[8], m[9], m[10]) * -1, amount);
     }
 
     // Two bones from joint `a` to `target`; the middle bends towards `pole`.
-    private bend(a: i32, target: Vector, l1: f32, l2: f32, pole: Vector): void {
+    // `amount` turns both bones part of the way there. Returns the far end.
+    private bend(a: i32, target: Vector, l1: f32, l2: f32, pole: Vector, amount: f32): Vector {
         let from = this.joint(a);
         let d = target - from;
         let len = clampf(d.length(), 0.05, l1 + l2 - 0.002);
@@ -156,8 +176,12 @@ export class Actor {
         // At rest a limb hangs along -y with the body's front at +z.
         let isArm = a == Bone.armL || a == Bone.armR;
         let front = isArm ? pole * -1 : pole;
-        this.joints[a] = basis(from, (from - mid).normalized(), front);
-        this.joints[a + 1] = basis(mid, (mid - end).normalized(), front);
+        let upper = between(this.joints[a], (from - mid).normalized(), front, amount, from);
+        let elbow = upper.transformPoint(0, -l1, 0);
+        let lower = between(this.joints[a + 1], (mid - end).normalized(), front, amount, elbow);
+        this.joints[a] = upper;
+        this.joints[a + 1] = lower;
+        return lower.transformPoint(0, -l2, 0);
     }
 
     private trackCloth(dt: f32): void {
@@ -266,4 +290,12 @@ function basis(p: Vector, up: Vector, front: Vector): Mat4 {
     let x = Vector.cross3(up, front).normalized();
     let z = Vector.cross3(x, up);
     return Mat4.values(x.x, x.y, x.z, 0, up.x, up.y, up.z, 0, z.x, z.y, z.z, 0, p.x, p.y, p.z, 1);
+}
+
+// The frame `was`, turned by `amount` towards `basis(p, up, front)` and put at `p`.
+function between(was: Mat4, up: Vector, front: Vector, amount: f32, p: Vector): Mat4 {
+    let to = basis(p, up, front);
+    let y = Vector.lerp(Vector.xyz(was.m[4], was.m[5], was.m[6]), up, amount).normalized();
+    let z = Vector.lerp(Vector.xyz(was.m[8], was.m[9], was.m[10]), Vector.xyz(to.m[8], to.m[9], to.m[10]), amount);
+    return basis(p, y, z);
 }

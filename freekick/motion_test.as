@@ -1,0 +1,111 @@
+// The kicker must move without pops: no joint may change speed too suddenly.
+import { Expect, Tests } from "rive/test";
+import { Vector } from "rive/vector";
+import { Bone } from "./body";
+import { Cast } from "./cast";
+import { Ball, Shot, kShotDistance } from "./physics";
+
+const kFrame: f32 = 1.0 / 60.0;
+
+class Jolt {
+    worst: f32 = 0;
+    at: f32 = 0;
+    bone: i32 = 0;
+}
+
+enum Part { trunk = 0, standing = 1, kicking = 2 }
+
+// The sharpest change of speed of a joint from one frame to the next, m/s.
+// The legs swing by nature, the kicking one most of all.
+@editTime
+function jolt(shot: Shot, right: bool, part: Part): Jolt {
+    let cast = new Cast(-2.6, kShotDistance);
+    let ball = new Ball();
+    ball.place(-2.6, kShotDistance);
+    for (let i = 0; i < 90; i++) {
+        cast.advance(kFrame, right, ball, i > 60 ? 0.7 : 0);
+    }
+    let thigh = (part == Part.kicking) == right ? Bone.thighR : Bone.thighL;
+    let parts: Array<i32> = part == Part.trunk
+        ? [0, Bone.chest, Bone.head, Bone.foreL, Bone.foreR]
+        : [thigh + 1, thigh + 2];
+    let last: Array<Vector> = [];
+    let speed: Array<Vector> = [];
+    for (let i = 0; i < parts.length; i++) {
+        last.push(cast.kicker.joint(parts[i]));
+        speed.push(Vector.xyz(0, 0, 0));
+    }
+    cast.run(shot, right, 0.12, -0.993);
+    let out = new Jolt();
+    let struck = false;
+    for (let n = 0; n < 150; n++) {
+        cast.advance(kFrame, right, ball, 0);
+        if (!struck && cast.since >= 0) {
+            struck = true;
+            ball.vel = Vector.xyz(2, 5, -22);
+            cast.struck(ball);
+        }
+        for (let i = 0; i < parts.length; i++) {
+            let now = cast.kicker.joint(parts[i]);
+            let v = (now - last[i]) * 60;
+            let j = (v - speed[i]).length();
+            if (j > out.worst) {
+                out.worst = j;
+                out.at = cast.since;
+                out.bone = parts[i];
+            }
+            last[i] = now;
+            speed[i] = v;
+        }
+    }
+    return out;
+}
+
+// One case for each shot and foot: a case may only run for two seconds.
+@editTime
+function smooth(expect: Expect, shot: Shot, right: bool): void {
+    let most: StaticArray<f32> = [1.4, 3, 9];
+    for (let p = 0; p < 3; p++) {
+        let j = jolt(shot, right, <Part>p);
+        console.log("jolt shot " + (<i32>shot).toString() + " part " + p.toString() + " " + j.worst.toString()
+            + " bone " + j.bone.toString() + " at " + j.at.toString());
+        expect.that(j.worst).lessThan(most[p]);
+    }
+}
+
+export class MotionTests extends Tests {
+    override run(): void {
+        group("the strike has no pops", () => {
+            test("curve, right foot", (expect) => {
+                smooth(expect, Shot.curve, true);
+            });
+            test("curve, left foot", (expect) => {
+                smooth(expect, Shot.curve, false);
+            });
+            test("knuckle, right foot", (expect) => {
+                smooth(expect, Shot.knuckle, true);
+            });
+            test("knuckle, left foot", (expect) => {
+                smooth(expect, Shot.knuckle, false);
+            });
+            test("power, right foot", (expect) => {
+                smooth(expect, Shot.power, true);
+            });
+            test("power, left foot", (expect) => {
+                smooth(expect, Shot.power, false);
+            });
+            test("chip, right foot", (expect) => {
+                smooth(expect, Shot.chip, true);
+            });
+            test("chip, left foot", (expect) => {
+                smooth(expect, Shot.chip, false);
+            });
+            test("trivela, right foot", (expect) => {
+                smooth(expect, Shot.trivela, true);
+            });
+            test("trivela, left foot", (expect) => {
+                smooth(expect, Shot.trivela, false);
+            });
+        });
+    }
+}

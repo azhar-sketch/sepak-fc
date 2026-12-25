@@ -1,7 +1,7 @@
 import { Tests } from "rive/test";
 import { Vector } from "rive/vector";
 import {
-    Ball, Shot, kick, shotBend, kStep, kBallRadius, kGoalHalf, kGoalHeight, kPostRadius,
+    Ball, Shot, kick, shotBend, shotHeight, kStep, kBallRadius, kGoalHalf, kGoalHeight, kPostRadius,
     kShotDistance, kWallDistance, kHitGround, kHitPost, kHitNet,
 } from "./physics";
 
@@ -9,7 +9,7 @@ class Flight {
     x: f32 = 0;      // where it meets the goal line
     y: f32 = 0;
     wallY: f32 = 0;  // height over the wall
-    bow: f32 = 0;    // widest gap from the straight line, start to goal
+    bow: f32 = 0;    // widest gap from the straight line, start to goal; right is positive
     time: f32 = 0;
 }
 
@@ -34,7 +34,9 @@ function fly(shot: Shot, right: bool, power: f32, phase: f32 = 1): Flight {
     out.time = ball.time;
     for (let i = 0; i < xs.length; i++) {
         let line = out.x * (1 - zs[i] / kShotDistance);
-        out.bow = Mathf.max(out.bow, Mathf.abs(xs[i] - line));
+        if (Mathf.abs(xs[i] - line) > Mathf.abs(out.bow)) {
+            out.bow = xs[i] - line;
+        }
     }
     return out;
 }
@@ -56,19 +58,28 @@ export class PhysicsTests extends Tests {
             test("curve and trivela bend opposite ways, clearly", (expect) => {
                 let curve = fly(Shot.curve, true, 0.6);
                 let trivela = fly(Shot.trivela, true, 0.6);
-                expect.that(curve.x).lessThan(-1.8);
-                expect.that(trivela.x).greaterThan(1.8);
-                expect.that(curve.bow).greaterThan(0.5);
+                expect.that(curve.bow).greaterThan(1.9);
+                expect.that(trivela.bow).lessThan(-1.6);
+            });
+            test("every shot but the knuckle ends where it is aimed", (expect) => {
+                let shots: Array<Shot> = [Shot.curve, Shot.power, Shot.chip, Shot.trivela];
+                for (let i = 0; i < shots.length; i++) {
+                    for (let p = 0; p <= 10; p += 5) {
+                        let f = fly(shots[i], true, <f32>p / 10);
+                        expect.that(Mathf.abs(f.x)).lessThan(0.25);
+                        expect.that(Mathf.abs(f.y - shotHeight(<f32>p / 10))).lessThan(0.25);
+                    }
+                }
             });
             test("the left foot mirrors the right", (expect) => {
                 let right = fly(Shot.curve, true, 0.6);
                 let left = fly(Shot.curve, false, 0.6);
-                expect.that(Mathf.abs(right.x + left.x)).lessThan(0.05);
+                expect.that(Mathf.abs(right.bow + left.bow)).lessThan(0.05);
                 expect.that(shotBend(Shot.curve, true)).is(-1);
                 expect.that(shotBend(Shot.trivela, true)).is(1);
             });
             test("power is the straightest and fastest, chip the slowest", (expect) => {
-                expect.that(Mathf.abs(fly(Shot.power, true, 0.6).x)).lessThan(0.6);
+                expect.that(Mathf.abs(fly(Shot.power, true, 0.6).bow)).lessThan(0.3);
                 expect.that(fly(Shot.power, true, 0.6).time).lessThan(fly(Shot.curve, true, 0.6).time);
                 expect.that(fly(Shot.chip, true, 0.6).time).greaterThan(fly(Shot.curve, true, 0.6).time);
             });
