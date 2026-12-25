@@ -1,4 +1,5 @@
 name: freekick
+workspace: 1775040
 main: main
 scripting: wasm
 artboard:
@@ -15,3 +16,5 @@ logs:
   problems: build/problems.log
 output:
   dir: build
+pages:
+  name: "sepak-fc"
