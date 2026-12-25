@@ -8,6 +8,7 @@ import { Renderer } from "rive/renderer";
 import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
 import { DuelHud } from "./duelhud";
+import { MatchHud } from "./matchhud";
 import { Look } from "./kit";
 import { Locker } from "./locker";
 import { Shot, clampf, shotBend } from "./physics";
@@ -102,6 +103,7 @@ export class Hud {
     hintText: string = "Pull back anywhere, let go to shoot";
     choosing: bool = true; // wheel and foot are of use
     duel: DuelHud;
+    match: MatchHud;
     locker: Locker;
     kit: i32 = 0;
     look: Look = new Look();
@@ -137,6 +139,7 @@ export class Hud {
         this.playTitle = new Label(font, 17);
         this.playTitle.set("Scene");
         this.duel = new DuelHud(font);
+        this.match = new MatchHud(font, bold);
         this.locker = new Locker(font);
         this.moveName = new Label(font, 34);
         this.ten = new Label(bold, 40);

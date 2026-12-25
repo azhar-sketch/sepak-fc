@@ -48,10 +48,16 @@ export class Camera {
         this.set(half);
     }
 
+    // How far it sees; a full stadium needs more than the backdrop.
+    reach(near: f32, far: f32): void {
+        this.near = near;
+        this.far = far;
+    }
+
     private set(half: f32): void {
         this.lens = 1 / half;
         let t = this.eye + this.forward;
-        this.vp = Mat4.perspective(Mathf.atan(half) * 2, this.width / this.height, kNear, kFar)
+        this.vp = Mat4.perspective(Mathf.atan(half) * 2, this.width / this.height, this.near, this.far)
             * Mat4.lookAt(this.eye.x, this.eye.y, this.eye.z, t.x, t.y, t.z, 0, 1, 0);
     }
 

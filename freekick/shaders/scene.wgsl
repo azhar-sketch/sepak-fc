@@ -81,8 +81,81 @@ fn paintingUv(world: vec3<f32>) -> vec2<f32> {
     return 1.0 - abs(1.0 - abs(uv));
 }
 
+// ---- The grass of a full pitch, seen from the stands ----
+const HALF_W: f32 = 23.0;
+const LONG: f32 = 72.0;
+
+// A chalk line `d` metres away, never thinner than the picture can show.
+fn chalk(d: f32, px: f32) -> f32 {
+    let w = max(0.060, px * 0.75);
+    return (1.0 - smoothstep(w - px * 0.5, w + px * 0.7, abs(d))) * min(0.060 / w * 1.5, 1.0);
+}
+
+fn span(v: f32, half: f32, px: f32) -> f32 { return 1.0 - smoothstep(half, half + px, abs(v)); }
+
+fn lines(p: vec2<f32>, px: f32) -> f32 {
+    let z = min(p.y, LONG - p.y);   // from the nearer goal line
+    let x = abs(p.x);
+    let on = step(-0.06, z) * step(x, HALF_W + 0.06);
+    var k = chalk(x - HALF_W, px) * step(-0.06, z);
+    k = max(k, chalk(z, px));
+    k = max(k, chalk(p.y - LONG * 0.5, px));
+    let c = vec2<f32>(p.x, p.y - LONG * 0.5);
+    k = max(k, chalk(length(c) - 6.3, px));
+    k = max(k, 1.0 - smoothstep(0.13, 0.13 + px, length(c)));
+    k = max(k, max(chalk(x - 13.5, px) * step(z, 11.5), chalk(z - 11.5, px) * step(x, 13.5)));
+    k = max(k, max(chalk(x - 6.6, px) * step(z, 3.9), chalk(z - 3.9, px) * step(x, 6.6)));
+    k = max(k, 1.0 - smoothstep(0.13, 0.13 + px, length(vec2<f32>(x, z - 8.0))));
+    k = max(k, chalk(length(vec2<f32>(x, z - 8.0)) - 6.3, px) * step(11.5, z));
+    k = max(k, chalk(length(vec2<f32>(x - HALF_W, z)) - 0.9, px));
+    return k * on;
+}
+
+fn pitch(p: vec2<f32>, reach: f32) -> vec3<f32> {
+    let px = reach / F.bake.z;
+    // Two sizes of the same strokes, so that the eye finds no repeat.
+    let a = textureSampleLevel(fieldTex, smp, p / 12.0, 0.0).rgb;
+    let b = textureSampleLevel(fieldTex, smp, vec2<f32>(p.y, -p.x) / 31.0 + 0.37, 0.0).rgb;
+    var c = mix(a, a * b * 1.75, 0.55);
+    // Mown in bands across, with ragged edges.
+    let band = p.y / 6.0 + (a.g - 0.55) * 0.10 + sin(p.x * 1.7) * 0.008;
+    let light = smoothstep(-0.10, 0.10, sin(band * 3.14159));
+    c *= mix(vec3<f32>(0.80, 0.84, 0.76), vec3<f32>(1.08, 1.05, 0.92), light);
+    // Worn in front of the goals.
+    let z = min(p.y, LONG - p.y);
+    let worn = smoothstep(5.0, 0.5, length(vec2<f32>(p.x * 0.8, z - 0.8))) + smoothstep(1.6, 0.2, length(vec2<f32>(p.x, z - 8.0))) * 0.6;
+    c = mix(c, vec3<f32>(0.72, 0.62, 0.36) * (0.6 + 0.7 * a.g), clamp(worn * (0.15 + 0.9 * smoothstep(0.62, 0.40, a.g)), 0.0, 0.7));
+    // Clouds pass over it.
+    let t = F.params.x;
+    let cloud = sin(p.x * 0.085 + p.y * 0.050 + t * 0.10 + sin(p.y * 0.07 + 1.0) * 1.4) + sin(p.y * 0.105 - p.x * 0.045 - t * 0.07) * 0.8;
+    c *= mix(vec3<f32>(1.0), vec3<f32>(0.62, 0.74, 0.86), smoothstep(0.75, 1.0, cloud));
+    let k = lines(p, px) * (0.70 + 0.45 * smoothstep(0.42, 0.70, a.g));
+    c = mix(c, vec3<f32>(0.99, 0.98, 0.91), clamp(k, 0.0, 0.95));
+    // Off the grass: a path of warm stone.
+    let off = max(abs(p.x) - 25.2, max(-p.y - 2.9, p.y - LONG - 2.9)) + (a.g - 0.55) * 0.12;
+    let stone = vec3<f32>(0.80, 0.68, 0.55) * (0.82 + 0.35 * b.g);
+    return mix(c, stone, smoothstep(0.0, 0.05, off));
+}
+
+fn matchBack(ray: vec3<f32>) -> vec4<f32> {
+    if (ray.y > -0.0001) {
+        // The sky, wrapped round.
+        let t = F.params.x;
+        let turn = atan2(ray.x, -ray.z);
+        let high = ray.y / length(ray.xz);
+        let sky = textureSampleLevel(skyTex, smp, vec2<f32>(0.5 + turn * 0.42 + t * 0.0004, clamp(0.92 - high * 1.15, 0.02, 0.98)), 0.0).rgb;
+        return vec4<f32>(sky, 0.0);
+    }
+    let reach = -F.cam.y / ray.y;
+    let spot = F.cam.xz + ray.xz * reach;
+    var c = pitch(spot, reach);
+    c *= mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.50, 0.60), groundShadow(spot + vec2<f32>(sin(spot.y * 19.0 + spot.x * 31.0) * 0.035, 0.0)));
+    return vec4<f32>(c, 0.0);
+}
+
 @fragment fn fsBack(i: BOut) -> @location(0) vec4<f32> {
     let t = F.params.x;
+    if (F.light.w > 0.5) { return matchBack(F.fwd.xyz + F.right.xyz * i.ndc.x + F.up.xyz * i.ndc.y); }
     // The painting lies on the grass and stands up where the town begins, so
     // that it holds when the camera moves.
     let ray = F.fwd.xyz + F.right.xyz * i.ndc.x + F.up.xyz * i.ndc.y;
@@ -152,7 +225,7 @@ struct SOut {
     @location(0) world: vec3<f32>,
     @location(1) n: vec3<f32>,
     @location(2) col: vec4<f32>,
-    @location(3) mat: vec2<f32>, // kind, id
+    @location(3) mat: vec3<f32>, // kind, id, variant
 };
 
 @vertex fn vsSet(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -162,12 +235,42 @@ struct SOut {
     o.world = pos;
     o.n = nrm;
     o.col = col;
-    o.mat = vec2<f32>(f32(data.x), f32(data.y));
+    o.mat = vec3<f32>(f32(data.x), f32(data.y), f32(data.z));
     return o;
 }
 
+// Shapes on the boards round the pitch: no words, no brands.
+fn board(p: vec3<f32>, c: vec3<f32>, which: i32, ends: bool) -> vec3<f32> {
+    let u = select(p.z, p.x, ends);
+    let v = p.y / 0.92;
+    let other = select(vec3<f32>(1.0, 0.97, 0.88), vec3<f32>(0.12, 0.16, 0.32), dot(c, vec3<f32>(0.33)) > 0.55);
+    let cell = fract(u / 0.92) - 0.5;
+    var on = false;
+    if (which == 0) { on = abs(fract(u * 0.75 + v * 0.6) - 0.5) < 0.13; }
+    else if (which == 1) { on = length(vec2<f32>(cell, v - 0.5)) < 0.28; }
+    else if (which == 2) { on = abs(v - 0.5 - 0.16 * sin(u * 4.2)) < 0.13; }
+    else if (which == 3) { on = abs(cell) + abs(v - 0.5) < 0.34; }
+    else { on = v < 0.24 || (abs(cell) < 0.13 && v < 0.62); }
+    return select(c, other, on);
+}
+
 @fragment fn fsSet(i: SOut) -> @location(0) vec4<f32> {
-    let lit = dot(normalize(i.n), F.light.xyz);
+    var n = normalize(i.n);
+    let kind = i32(i.mat.x + 0.5);
+    if (kind > 0) {
+        // Things of the stadium are seen from both sides.
+        n = select(n, -n, dot(n, F.cam.xyz - i.world) < 0.0);
+        var c = i.col.rgb;
+        if (kind == 2) { c = board(i.world, c, i32(i.mat.z + 0.5), abs(n.z) > abs(n.x)); }
+        if (kind == 3) {
+            // Hangings on the back wall.
+            let u = fract((i.world.x + i.world.z) / 5.0);
+            if (abs(u - 0.5) < 0.16 && i.world.y > 6.6 + abs(u - 0.5) * 3.0) { c = mix(vec3<f32>(0.94, 0.35, 0.23), vec3<f32>(0.12, 0.60, 0.58), step(0.5, fract((i.world.x + i.world.z) / 10.0))); }
+        }
+        let sun = smoothstep(-0.05, 0.10, dot(n, F.light.xyz));
+        return vec4<f32>(mix(c * vec3<f32>(0.62, 0.64, 0.80), c, max(sun, select(0.0, 0.8, kind == 2))), i.mat.y / 255.0);
+    }
+    let lit = dot(n, F.light.xyz);
     return vec4<f32>(mix(i.col.rgb * vec3<f32>(0.66, 0.70, 0.84), i.col.rgb, smoothstep(-0.05, 0.10, lit)), i.mat.y / 255.0);
 }
 
@@ -222,6 +325,38 @@ fn ten(p: vec2<f32>, grow: f32) -> f32 {
     let q = (p - vec2<f32>(0.036, 0.0)) / vec2<f32>(0.040, 0.066);
     let zero = abs(length(q) - 1.0) * 0.046;
     return step(min(one, zero), 0.0145 + grow);
+}
+
+fn bar(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 { return segment(p, a, b).x; }
+
+// One digit in broad strokes, 0.05 to either side and 0.07 up and down.
+fn digit(p: vec2<f32>, n: i32) -> f32 {
+    let l = -0.034;
+    let r = 0.034;
+    let t = 0.066;
+    var d = 9.0;
+    // The seven strokes of a clock's digits, a little softened.
+    var on = array<i32, 10>(119, 36, 93, 109, 46, 107, 123, 37, 127, 111);
+    let m = on[n];
+    if (n == 1) { return min(bar(p, vec2<f32>(0.004, t), vec2<f32>(0.004, -t)), bar(p, vec2<f32>(0.004, t), vec2<f32>(-0.022, 0.044))); }
+    if (n == 7) { return min(bar(p, vec2<f32>(l, t), vec2<f32>(r, t)), bar(p, vec2<f32>(r, t), vec2<f32>(-0.012, -t))); }
+    if (n == 4) { return min(min(bar(p, vec2<f32>(0.010, t), vec2<f32>(l, -0.022)), bar(p, vec2<f32>(l, -0.022), vec2<f32>(r + 0.006, -0.022))), bar(p, vec2<f32>(0.016, 0.020), vec2<f32>(0.016, -t))); }
+    if ((m & 1) != 0) { d = min(d, bar(p, vec2<f32>(l + 0.008, t), vec2<f32>(r - 0.008, t))); }
+    if ((m & 2) != 0) { d = min(d, bar(p, vec2<f32>(l, t - 0.010), vec2<f32>(l, 0.008))); }
+    if ((m & 4) != 0) { d = min(d, bar(p, vec2<f32>(r, t - 0.010), vec2<f32>(r, 0.008))); }
+    if ((m & 8) != 0) { d = min(d, bar(p, vec2<f32>(l + 0.008, 0.0), vec2<f32>(r - 0.008, 0.0))); }
+    if ((m & 16) != 0) { d = min(d, bar(p, vec2<f32>(l, -0.008), vec2<f32>(l, 0.010 - t))); }
+    if ((m & 32) != 0) { d = min(d, bar(p, vec2<f32>(r, -0.008), vec2<f32>(r, 0.010 - t))); }
+    if ((m & 64) != 0) { d = min(d, bar(p, vec2<f32>(l + 0.008, -t), vec2<f32>(r - 0.008, -t))); }
+    return d;
+}
+
+fn numberAt(p: vec2<f32>, n: i32, grow: f32) -> f32 {
+    if (n == 10) { return ten(p, grow); }
+    var d = 9.0;
+    if (n < 10) { d = digit(p, n); }
+    else { d = min(digit(p + vec2<f32>(0.050, 0.0), n / 10), digit(p - vec2<f32>(0.050, 0.0), n % 10)); }
+    return step(d, 0.0145 + grow);
 }
 
 // Inside a shield one unit wide to either side.
@@ -295,8 +430,9 @@ fn shirt(i: AOut) -> vec3<f32> {
     }
     if (A.info.y > 0.5 && i.restN.z < -0.1) {
         let q = vec2<f32>(-p.x, p.y - 1.13);
-        if (ten(q, 0.007) > 0.5) { c = base * 0.42; }
-        if (ten(q, 0.0) > 0.5) { c = A.pal[9].rgb; }
+        let n = i32(A.info.y + 0.5);
+        if (numberAt(q, n, 0.007) > 0.5) { c = base * 0.42; }
+        if (numberAt(q, n, 0.0) > 0.5) { c = A.pal[9].rgb; }
     }
     return c;
 }
@@ -538,10 +674,14 @@ struct COut {
     p.x += arm * up * (sin(t * 6.0 + seed * 20.0) * 0.10 - sign(pos.x) * 0.03);
     p.x += sin(t * 1.1 + seed * 6.283) * 0.020 * pos.y;
     p.y = p.y * tall + hop * (0.010 + joy * 0.26);
-    let world = p + at.xyz;
+    // The way he faces.
+    let turn = shirtCol.w * 6.2831853;
+    let sn = sin(turn);
+    let cs = cos(turn);
+    let world = vec3<f32>(p.x * cs + p.z * sn, p.y, p.z * cs - p.x * sn) + at.xyz;
     var o: COut;
     o.clip = F.vp * vec4<f32>(world, 1.0);
-    o.n = nrm;
+    o.n = vec3<f32>(nrm.x * cs + nrm.z * sn, nrm.y, nrm.z * cs - nrm.x * sn);
     o.rest = pos;
     var c = shirtCol.rgb;
     if (data.x == 0u) { c = skinCol.rgb; }

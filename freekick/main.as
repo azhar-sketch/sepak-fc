@@ -1,5 +1,6 @@
-// Five scenes on one pitch: a free kick 22 m out, and duels, one against one or
-// three, on the ball or against it. Then see what happens, and again.
+// Six scenes. A whole match, eleven against eleven; and on a painted pitch, a
+// free kick 22 m out, and duels, one against one or three, on the ball or
+// against it. Then see what happens, and again.
 import { Context, Layout } from "rive/host";
 import { PointerEvent } from "rive/events";
 import { ImageFilter, ImageSampler, ImageWrap } from "rive/image";
@@ -12,12 +13,14 @@ import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
 import { Cine } from "./cine";
 import { Fx } from "./fx";
+import { Game } from "./game";
 import { Ghosts, kShotColors } from "./ghost";
 import { Gfx, MeshBuffers, kInfo, kSway, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
 import { Hud, kCoral, kTeal } from "./hud";
 import { Sleeve, Socks, Wrap } from "./kit";
 import { Rack } from "./locker";
+import { Stage } from "./match";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
@@ -26,13 +29,14 @@ import {
 import { Act, Duel, News } from "./duel";
 import { kRunNames } from "./runup";
 
-enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5 }
+enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6 }
 
 const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
 const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
-const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3"];
+const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3", "Full match"];
+const kMatch: i32 = 5;
 const kBurst: f32 = 0.32; // seconds the burst of a strike lasts
 
 export class Main extends Layout {
@@ -52,8 +56,9 @@ export class Main extends Layout {
     cast: Cast = new Cast(kSpotX, Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX));
     sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.bilinear);
     spotZ: f32 = 0;
-    scene: i32 = 0;    // of kScenes
+    scene: i32 = kMatch; // of kScenes
     duel: Duel;
+    game: Game;
     next: bool = false; // the wipe hides the turn to your own goal
     waves: i32 = 0;    // duels finished, to know when to stop helping
     finger: Vector = Vector.xy(0, 0);
@@ -97,6 +102,7 @@ export class Main extends Layout {
     constructor() {
         super();
         this.duel = new Duel(this.cast);
+        this.game = new Game(this.cast);
     }
 
     override init(context: Context): bool {
@@ -136,6 +142,7 @@ export class Main extends Layout {
         this.camera.resize(<f32>width, <f32>height);
         this.cine.camera.resize(<f32>width, <f32>height);
         this.duel.camera.resize(<f32>width, <f32>height);
+        this.game.resize(<f32>width, <f32>height);
         let gfx = this.gfx;
         let hud = this.hud;
         if (gfx != null && hud != null) {
@@ -146,17 +153,22 @@ export class Main extends Layout {
 
     reset(): void {
         let cast = this.cast;
+        this.game.view.release();
         this.ball.place(kSpotX, this.spotZ);
         cast.open = this.scene > 0;
-        cast.men = this.scene == 0 ? 4 : this.scene % 2 == 1 ? 1 : 3;
+        cast.men = this.scene == 0 || this.scene == kMatch ? 4 : this.scene % 2 == 1 ? 1 : 3;
         cast.spot = Vector.xyz(kSpotX, 0, this.spotZ);
         cast.reset(false);
         this.next = false;
         this.phase = Phase.aim;
-        if (this.scene > 0) {
+        if (this.scene == kMatch) {
+            this.phase = Phase.match;
+            this.game.enter(this.gfx!, this.hud!.kit);
+        } else if (this.scene > 0) {
             this.duel.start(this.scene <= 2, cast.men);
             this.phase = Phase.duel;
         }
+        this.gfx!.match = this.scene == kMatch;
         this.ghosts.clear(cast.me);
         this.burst = 9;
         this.power = 0;
@@ -182,13 +194,13 @@ export class Main extends Layout {
             hud.duel.over = -1;
             hud.duel.tip = this.waves == 0;
             hud.hint = this.scene > 0 || this.kicks == 0;
-            hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
+            hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene == kMatch ? this.game.fresh ? "Tap to kick off" : "Tap to play on" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
         }
     }
 
     // The camera that is on now, but for a celebration.
     get eye(): Camera {
-        return this.scene == 0 ? this.camera : this.duel.camera;
+        return this.scene == 0 || this.scene == kMatch ? this.camera : this.duel.camera;
     }
 
     // ---- Input: touch and mouse arrive the same way ----
@@ -204,6 +216,26 @@ export class Main extends Layout {
             this.pointer = event.id;
             this.finger = event.position;
             this.choose(hud, hud.locker.at(hud, event.position));
+            return;
+        }
+        if (this.phase == Phase.match && this.game.playing) {
+            if (this.dragging) {
+                return;
+            }
+            let g = this.game;
+            if (g.match.stage == Stage.over) {
+                g.start(this.gfx!, hud.kit);
+                this.idleMatch(hud);
+            } else if (g.skip(hud)) {
+                return;
+            } else if (hud.match.pauseAt(hud, event.position)) {
+                g.pause();
+                this.idleMatch(hud);
+            } else {
+                this.dragging = true;
+                this.pointer = event.id;
+                g.pilot.press(event.position);
+            }
             return;
         }
         if (this.phase == Phase.done && this.age > 0.25) {
@@ -225,7 +257,7 @@ export class Main extends Layout {
             }
             return;
         }
-        if ((this.phase != Phase.aim && this.phase != Phase.duel) || this.dragging) {
+        if ((this.phase != Phase.aim && this.phase != Phase.duel && this.phase != Phase.match) || this.dragging) {
             return;
         }
         this.dragging = true;
@@ -253,6 +285,12 @@ export class Main extends Layout {
             }
             return;
         }
+        if (this.phase == Phase.match) {
+            if (this.game.playing) {
+                this.game.pilot.move(event.position);
+            }
+            return;
+        }
         if (this.phase == Phase.duel) {
             if (this.duel.act == Act.read) {
                 this.hud!.duel.over = this.hud!.duel.at(this.hud!, event.position);
@@ -273,7 +311,14 @@ export class Main extends Layout {
         if (this.phase == Phase.dress) {
             return;
         }
-        if (this.phase == Phase.duel) {
+        if (this.phase == Phase.match) {
+            if (this.game.playing) {
+                if (this.game.pilot.down) {
+                    this.game.pilot.lift(event.position, this.game.view.camera);
+                }
+                return;
+            }
+        } else if (this.phase == Phase.duel) {
             if (this.duel.act == Act.read) {
                 let i = hud.duel.at(hud, event.position);
                 hud.duel.over = i;
@@ -298,6 +343,10 @@ export class Main extends Layout {
                 this.age = 0;
                 this.turn = this.cast.me.facing;
                 this.turning = 0;
+            } else if (this.phase == Phase.match && this.tag == 0) {
+                hud.hint = false;
+                hud.tags = false;
+                this.game.start(this.gfx!, hud.kit);
             } else if (this.phase == Phase.duel && this.duel.act == Act.wait && this.tag == 0) {
                 hud.hint = false;
                 hud.tags = false;
@@ -309,6 +358,9 @@ export class Main extends Layout {
             } else if (this.tag == 1 || this.tag == -1) {
                 this.cut = (this.cut + this.tag + kHairNames.length) % kHairNames.length;
                 this.cast.cut(this.gfx!, <Hair>this.cut);
+                if (this.phase == Phase.match) {
+                    this.game.wear(this.gfx!, hud.kit);
+                }
                 hud.hair.set(kHairNames[this.cut]);
             } else if (this.tag == 3 || this.tag == -3) {
                 // One more than there are: the surprise comes before the first.
@@ -334,7 +386,15 @@ export class Main extends Layout {
             this.dragging = false;
             hud.aiming = false;
             hud.duel.over = -1;
+            this.game.pilot.cancel();
         }
+    }
+
+    // The tags are back, and a tap goes on with the match.
+    idleMatch(hud: Hud): void {
+        hud.tags = true;
+        hud.hint = true;
+        hud.hintText = this.game.fresh ? "Tap to kick off" : "Tap to play on";
     }
 
     // Something in the locker was touched.
@@ -513,6 +573,10 @@ export class Main extends Layout {
             this.dress(dt, hud);
             return true;
         }
+        if (this.phase == Phase.match) {
+            this.play(dt, hud);
+            return true;
+        }
         // The best moment of a celebration runs slowly, for all that moves.
         let real = dt;
         dt *= this.cast.pace;
@@ -585,6 +649,47 @@ export class Main extends Layout {
         return true;
     }
 
+    // A match: game.as does the work, the effects are shared with the rest.
+    play(real: f32, hud: Hud): void {
+        let g = this.game;
+        let dt = g.advance(real, hud, this.fx, this.net, this.ghosts);
+        this.clock += g.playing ? dt : real;
+        this.age += dt;
+        this.burst += real;
+        if (g.burst) {
+            g.burst = false;
+            this.burst = 0;
+            this.shotAt = g.shotAt;
+            this.power = 0;
+            this.trailCount = 0;
+            this.trailFade = 1;
+        }
+        this.flash = Mathf.max(Mathf.max(0, this.flash - real * 2.4), g.flash);
+        g.flash = 0;
+        this.ball.pos = g.match.ball.pos;
+        if (g.tracing) {
+            this.mark(this.ball.pos);
+        } else {
+            this.trailFade = Mathf.max(0, this.trailFade - dt * 2.5);
+        }
+        let party = g.view.filming;
+        this.joyWant = g.match.stage == Stage.goal ? <f32>1 : g.playing && g.high > 52 ? <f32>0.35 : 0;
+        this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 4);
+        if (party) {
+            this.enjoy(dt, hud);
+        } else {
+            this.papered = false;
+            hud.move = "";
+        }
+        if (g.match.stage != Stage.goal && hud.resultAge > 1.6) {
+            hud.result = "";
+        }
+        this.fx.advance(dt);
+        hud.cinema = g.view.cine.mix;
+        hud.advance(real, !g.playing);
+        hud.match.advance(real, g);
+    }
+
     // Paper, torn grass, the name of the move and the wipe that ends it.
     enjoy(dt: f32, hud: Hud): void {
         let cast = this.cast;
@@ -605,7 +710,7 @@ export class Main extends Layout {
             }
         }
         hud.move = cast.partyAge > 0.9 ? cast.party.name : "";
-        if (cast.partyAge > cast.party.long - 0.24 && hud.wipe <= 0) {
+        if (this.scene != kMatch && cast.partyAge > cast.party.long - 0.24 && hud.wipe <= 0) {
             hud.wipe = 2;
         }
     }
@@ -719,7 +824,12 @@ export class Main extends Layout {
             return;
         }
         gfx.fxCount = 0;
-        this.placeBall(gfx);
+        gfx.match = this.phase == Phase.match;
+        if (gfx.match) {
+            this.drawMatch(renderer, gfx, hud);
+            return;
+        }
+        this.placeBall(gfx, this.ball);
         this.cast.write(gfx);
         gfx.shown = 0x43 | ((1 << this.cast.men) - 1) << 2;
         if (this.phase == Phase.dress) {
@@ -736,7 +846,7 @@ export class Main extends Layout {
         }
         gfx.ghostSlot = this.cast.kicker.slot;
         this.ghosts.draw(gfx, this.cine.camera, this.cast.kicker);
-        this.placeBurst(gfx, <i32>hud.shot);
+        this.placeBurst(gfx, <i32>hud.shot, this.cine.camera);
         this.drawTrail(gfx);
         this.fx.draw(gfx);
         gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, 
@@ -751,8 +861,37 @@ export class Main extends Layout {
         }
     }
 
-    placeBall(gfx: Gfx): void {
-        let b = this.ball;
+    drawMatch(renderer: Renderer, gfx: Gfx, hud: Hud): void {
+        let g = this.game;
+        let v = g.view;
+        this.placeBall(gfx, g.match.ball);
+        gfx.shown = <i32>v.shown;
+        for (let i = 0; i < v.actors.length; i++) {
+            if ((gfx.shown >> (i + 1) & 1) != 0) {
+                v.actors[i].write(gfx.actors);
+            }
+        }
+        gfx.ghostCount = 0;
+        if (g.shadow >= 0) {
+            let a = v.actors[g.shadow];
+            gfx.ghostSlot = a.slot;
+            this.ghosts.draw(gfx, g.camera, a);
+        }
+        gfx.shadowX = v.focusX;
+        gfx.shadowZ = v.focusZ;
+        this.placeBurst(gfx, g.shot, g.camera);
+        this.drawTrail(gfx);
+        this.fx.draw(gfx);
+        gfx.draw(g.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, v.focus, 0.35 + 0.5 * v.cine.mix);
+        renderer.save();
+        renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
+        renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
+        renderer.restore();
+        hud.match.draw(renderer, hud, g);
+        hud.draw(renderer);
+    }
+
+    placeBall(gfx: Gfx, b: Ball): void {
         let at = changetype<usize>(gfx.actors);
         vec4(at, b.ax.x, b.ax.y, b.ax.z, 0);
         vec4(at + 16, b.ay.x, b.ay.y, b.ay.z, 0);
@@ -763,13 +902,13 @@ export class Main extends Layout {
     }
 
     // The burst starts where the ball lay, harder for a harder shot.
-    placeBurst(gfx: Gfx, shot: i32): void {
+    placeBurst(gfx: Gfx, shot: i32, camera: Camera): void {
         let t = this.burst / kBurst;
         gfx.burst = t < 1 ? 0.34 + 0.16 * this.power : 0;
         if (t >= 1) {
             return;
         }
-        let at = this.cine.camera.project(this.shotAt);
+        let at = camera.project(this.shotAt);
         gfx.burstX = at.x / gfx.pixel;
         gfx.burstY = at.y / gfx.pixel;
         gfx.burstAge = t;

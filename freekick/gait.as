@@ -60,6 +60,7 @@ export class Mover {
     vz: f32 = 0;
     spin: f32 = 0;         // turned on top of where he looks
     groove: f32 = 0;       // how much he sways and rolls his shoulders over the ball
+    stretch: f32 = 0;      // how much longer his strides get at full speed
     private grooveNow: f32 = 0;
     private ahead: Pose = new Pose();
     private act: Flow? = null;
@@ -176,7 +177,8 @@ export class Mover {
         this.speed += (now - this.speed) * Mathf.min(1, dt * 14);
         let reach = clampf(this.speed / 2.5, 0.42, 1.05);
         let back: f32 = ahead < -0.15 * now ? -1 : 1;
-        this.steps += this.speed * dt / (0.78 * reach) * Mathf.PI * back;
+        let long = 1 + this.stretch * clampf((this.speed - 3) / 4.5, 0, 1);
+        this.steps += this.speed * dt / (0.78 * reach * long) * Mathf.PI * back;
         this.time += dt;
         this.guardNow += (this.guard - this.guardNow) * Mathf.min(1, dt * 7);
         this.grooveNow += (this.groove - this.grooveNow) * Mathf.min(1, dt * 6);
@@ -185,7 +187,7 @@ export class Mover {
         if (this.actAge >= 0) {
             this.actAge += dt;
         }
-        this.shape(this.speed);
+        this.shape(this.speed, long);
         this.soft.step(this.want, dt, a.pose, 1 + 0.45 * this.actMix);
         let blink = (this.time + 0.6) / 3.1;
         a.loose.drawn = this.actMix;
@@ -193,9 +195,9 @@ export class Mover {
         a.solve(dt);
     }
 
-    private shape(speed: f32): void {
+    private shape(speed: f32, long: f32 = 1): void {
         let v = this.want;
-        running(v, this.steps, clampf(speed / 2.8, 0, 1), clampf(speed / 2.5, 0.42, 1.05));
+        running(v, this.steps, clampf(speed / 2.8, 0, 1), clampf(speed / 2.5, 0.42, 1.05) * (0.7 + 0.3 * long));
         // Standing still he breathes and shifts his weight.
         let still = 1 - ease(speed / 1.1);
         if (still > 0) {

@@ -10,8 +10,9 @@ const kFanRows: i32 = 4;
 const kFansAcross: i32 = 58;
 const kTufts: i32 = 7000;
 
-// Returns how many indices to draw into the shadow map.
-export function buildSet(m: Mesh): u32 {
+// One goal, on the line z = 0 or turned round at the far end of a full pitch.
+export function buildGoal(m: Mesh, other: bool, long: f32 = 72): void {
+    let first = m.verts.length;
     let white = rgb(0xFBFAF2);
     let grey = rgb(0xB9C2CF);
     let frame = pack(0, 3, 0, 0);
@@ -27,6 +28,19 @@ export function buildSet(m: Mesh): u32 {
         m.bar(Vector.xyz(sx, 0.03, 0), Vector.xyz(sx, 0.03, -kNetDepth), 0.028, 7, grey, frame);
     }
     m.bar(Vector.xyz(-x, 0.03, -kNetDepth), Vector.xyz(x, 0.03, -kNetDepth), 0.028, 7, grey, frame);
+    if (other) {
+        for (let i = first; i < m.verts.length; i += 8) {
+            m.verts[i] = reinterpret<u32>(-reinterpret<f32>(m.verts[i]));
+            m.verts[i + 2] = reinterpret<u32>(long - reinterpret<f32>(m.verts[i + 2]));
+            m.verts[i + 3] = reinterpret<u32>(-reinterpret<f32>(m.verts[i + 3]));
+            m.verts[i + 5] = reinterpret<u32>(-reinterpret<f32>(m.verts[i + 5]));
+        }
+    }
+}
+
+// Returns how many indices to draw into the shadow map.
+export function buildSet(m: Mesh): u32 {
+    buildGoal(m, false);
     let goal = <u32>m.index.length;
     // The benches the back rows stand on.
     for (let r = 1; r < kFanRows; r++) {

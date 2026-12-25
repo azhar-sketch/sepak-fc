@@ -332,7 +332,7 @@ export class Actor {
             let c = this.palette[i];
             vec4(at + 1024 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
         }
-        vec4(at + kInfo, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
+        vec4(at + kInfo, <f32>(40 + ((this.slot + 11) % 12 + 1) * 16), this.number, this.pattern, this.face);
         vec4(at + kSway, this.sway.x, this.sway.y, this.sway.z, this.blink);
     }
 }
