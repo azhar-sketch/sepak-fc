@@ -7,16 +7,17 @@ import { Path } from "rive/path";
 import { Renderer } from "rive/renderer";
 import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
+import { DuelHud } from "./duelhud";
 import { Shot, clampf, shotBend } from "./physics";
 
-const kInk: Color = 0xFF2A1B2E;
-const kNavy: Color = 0xFF1E2A52;
-const kPaper: Color = 0xFFFFF7E2;
-const kPaperLow: Color = 0xFFF3E4C0;
-const kShade: Color = 0x4D1A1230;
-const kTeal: Color = 0xFF1E9A95;
-const kCoral: Color = 0xFFF0593A;
-const kGold: Color = 0xFFFFC93C;
+export const kInk: Color = 0xFF2A1B2E;
+export const kNavy: Color = 0xFF1E2A52;
+export const kPaper: Color = 0xFFFFF7E2;
+export const kPaperLow: Color = 0xFFF3E4C0;
+export const kShade: Color = 0x4D1A1230;
+export const kTeal: Color = 0xFF1E9A95;
+export const kCoral: Color = 0xFFF0593A;
+export const kGold: Color = 0xFFFFC93C;
 const kShots: i32 = 5;
 const kNames: Array<string> = ["Curve", "Knuckle", "Power", "Chip", "Trivela"];
 
@@ -94,6 +95,11 @@ export class Hud {
     hair: Label;
     run: Label;
     party: Label;
+    play: Label;         // the scene
+    tags: bool = true;
+    hintText: string = "Pull back anywhere, let go to shoot";
+    choosing: bool = true; // wheel and foot are of use
+    duel: DuelHud;
     cinema: f32 = 0;     // 0 to 1: bars like in a film
     wipe: f32 = 0;       // 2 coming in, 1 over everything, 0 gone
     move: string = "";   // the celebration now on
@@ -101,10 +107,11 @@ export class Hud {
     private moveName: Label;
     private ten: Label;
     private partyTitle: Label;
+    private playTitle: Label;
     private hairTitle: Label;
     private runTitle: Label;
     private pop: f32 = 1;
-    private k: f32 = 1; // size of the controls
+    k: f32 = 1; // size of the controls
 
     constructor(font: Font, bold: Font) {
         this.big = new Label(bold, 104);
@@ -121,6 +128,10 @@ export class Hud {
         this.party = new Label(font, 23);
         this.partyTitle = new Label(font, 17);
         this.partyTitle.set("Celebration");
+        this.play = new Label(font, 23);
+        this.playTitle = new Label(font, 17);
+        this.playTitle.set("Scene");
+        this.duel = new DuelHud(font);
         this.moveName = new Label(font, 34);
         this.ten = new Label(bold, 40);
         this.ten.set("10");
@@ -208,11 +219,11 @@ export class Hud {
         return p.x < 158 * k && p.x > 6 * k && p.y > this.height - 78 * k && p.y < this.height - 14 * k;
     }
 
-    // The paper tag under a point: 1 hair, 2 run-up, 3 celebration, negative on its left
+    // The paper tag under a point: 1 hair, 2 run-up, 3 celebration, 4 scene, negative on its left
     // half, which goes back; 0 for none.
     tagAt(p: Vector): i32 {
         let k = this.k;
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
             let x = p.x - this.tagX(i);
             let y = p.y - this.tagY(i);
             if (Mathf.abs(x) < 88 * k && y > -34 * k && y < 23 * k) {
@@ -223,7 +234,7 @@ export class Hud {
     }
 
     private tagX(i: i32): f32 {
-        return this.width * 0.5 + (i == 0 ? <f32>-92 : i == 1 ? 92 : 0) * this.k;
+        return this.width * 0.5 + (i % 2 == 0 ? <f32>-92 : 92) * this.k;
     }
 
     private tagY(i: i32): f32 {
@@ -261,18 +272,23 @@ export class Hud {
         if (this.controls > 0.01) {
             r.save();
             r.transform(Mat2D.withTranslation(0, (1 - this.controls) * 210 * this.k));
-            this.drawWheel(r);
-            this.drawFoot(r);
+            if (this.choosing) {
+                this.drawWheel(r);
+                this.drawFoot(r);
+            }
             r.restore();
             r.save();
             r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 150 * this.k));
-            this.drawTag(r, 0, this.hairTitle, this.hair);
-            this.drawTag(r, 1, this.runTitle, this.run);
-            this.drawTag(r, 2, this.partyTitle, this.party);
+            if (this.tags) {
+                this.drawTag(r, 0, this.hairTitle, this.hair);
+                this.drawTag(r, 1, this.runTitle, this.run);
+                this.drawTag(r, 2, this.partyTitle, this.party);
+                this.drawTag(r, 3, this.playTitle, this.play, kGold);
+            }
             r.restore();
         }
         if (this.hint && !this.aiming && this.result.length == 0) {
-            this.small.set("Pull back anywhere, let go to shoot");
+            this.small.set(this.hintText);
             let w = this.small.width + 34;
             let y = 166 * this.k + Mathf.sin(this.time * 2.4) * 2;
             this.slip(r, this.width * 0.5, y, w, 36);
@@ -342,12 +358,12 @@ export class Hud {
     }
 
     // What he wears or does, with an arrow to either side to change it.
-    private drawTag(r: Renderer, i: i32, title: Label, value: Label): void {
+    private drawTag(r: Renderer, i: i32, title: Label, value: Label, color: Color = kPaper): void {
         let k = this.k;
         r.save();
         r.transform(Mat2D.withTranslation(this.tagX(i), this.tagY(i)));
         r.transform(Mat2D.withScale(k, k));
-        this.slip(r, 0, 0, 172, 36);
+        this.slip(r, 0, 0, 172, 36, color);
         let path = this.path;
         path.reset();
         for (let s = -1; s <= 1; s += 2) {
@@ -368,7 +384,7 @@ export class Hud {
     }
 
     // A slip of torn paper with its shadow.
-    private slip(r: Renderer, cx: f32, cy: f32, w: f32, h: f32, color: Color = kPaper): void {
+    slip(r: Renderer, cx: f32, cy: f32, w: f32, h: f32, color: Color = kPaper): void {
         let path = this.path;
         path.reset();
         paper(path, cx - w * 0.5, cy - h * 0.5 + 3, w, h);
@@ -624,7 +640,7 @@ export class Hud {
     }
 }
 
-function smooth(t: f32): f32 {
+export function smooth(t: f32): f32 {
     return t * t * (3 - 2 * t);
 }
 
@@ -657,7 +673,7 @@ function tear(k: i32): f32 {
     return Mathf.sin(<f32>k * 2.7) * 0.9 + Mathf.sin(<f32>k * 7.3 + 1) * 0.7;
 }
 
-function dot(p: Path, x: f32, y: f32, radius: f32): void {
+export function dot(p: Path, x: f32, y: f32, radius: f32): void {
     for (let i = 0; i < 12; i++) {
         let a = <f32>i * Mathf.PI / 6;
         let v = Vector.xy(x + Mathf.cos(a) * radius, y + Mathf.sin(a) * radius);
@@ -670,7 +686,7 @@ function dot(p: Path, x: f32, y: f32, radius: f32): void {
     p.close();
 }
 
-function torn(radius: f32, sides: i32, depth: f32): Path {
+export function torn(radius: f32, sides: i32, depth: f32): Path {
     let p = new Path();
     for (let i = 0; i < sides; i++) {
         let a = <f32>i * Mathf.PI * 2 / <f32>sides;
@@ -694,7 +710,7 @@ function box(p: Path, x: f32, y: f32, half: f32): void {
     rect(p, x - half, y - half, half * 2, half * 2);
 }
 
-function rect(p: Path, x: f32, y: f32, w: f32, h: f32): void {
+export function rect(p: Path, x: f32, y: f32, w: f32, h: f32): void {
     p.moveTo(Vector.xy(x, y));
     p.lineTo(Vector.xy(x + w, y));
     p.lineTo(Vector.xy(x + w, y + h));
@@ -702,7 +718,7 @@ function rect(p: Path, x: f32, y: f32, w: f32, h: f32): void {
     p.close();
 }
 
-function polygon(radius: f32, sides: i32): Path {
+export function polygon(radius: f32, sides: i32): Path {
     let p = new Path();
     for (let i = 0; i < sides; i++) {
         let a = <f32>i * Mathf.PI * 2 / <f32>sides;

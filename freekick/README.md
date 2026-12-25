@@ -1,6 +1,7 @@
-# Free kick
+# Free kick and duels
 
-One playable free kick, 22 m out, made with the Rive CLI. All code is
+A free kick 22 m out, and duels one against one or three, on the ball or
+against it, made with the Rive CLI. All code is
 AnimaScript and WGSL; there is no `.riv` file to open in the editor.
 
 ## Run it on Windows
@@ -20,6 +21,8 @@ The window shows the FPS in its stats strip. Make it phone shaped with
   longer pull is a harder shot.
 - The ball ends up where the arrow points. Curve and trivela swing out wide
   first and bend back onto that line.
+- The gold tag changes the scene: free kick, attack 1 v 1 or 1 v 3, defend
+  1 v 1 or 1 v 3.
 - The wheel picks curve, knuckle, power, chip or trivela. Each has its own
   colour for the shapes the kicker leaves behind and the flash of the strike.
 - Left / Right switches the kicking foot, which also flips the bend.
@@ -28,6 +31,22 @@ The window shows the FPS in its stats strip. Make it phone shaped with
   the left half for the one before.
 - A goal ends in a short film with a camera of its own. Tap after any result,
   also during the film, to go again at once.
+
+### Duels
+
+1. Tap to start. You run at each other, then time slows down.
+2. Read the sign and the other man's body, and pick one of eight moves on the
+   wheel. Each sign has one best answer, and a few that may work. The first
+   time, the best one is lit.
+3. A ring closes on the ball. Tap when it gets there: a perfect or good tap
+   saves a move that could have failed, but not a wrong one.
+4. On the ball: get past, then pull back and shoot before the time is up. In
+   1 v 3 you must beat all three, with less time for each.
+5. Against it: win the ball. In 1 v 3 it breaks to the next attacker until you
+   have stopped all three. One mistake and he is through on your goal, and only
+   the keeper can help.
+
+After a mistake the result says what would have been right.
 
 ## Check it
 
@@ -44,6 +63,10 @@ The window shows the FPS in its stats strip. Make it phone shaped with
 | `cast.as`, `actor.as`, `pose.as`, `body.as` | Players and their moves (`motion_test.as` checks the kick for jerks) |
 | `runup.as` | The run-ups: pace, steps, bends, hops, habits |
 | `party.as` | The celebrations: way, poses, slow motion, camera (`party_test.as` checks them) |
+| `duel.as` | The duels: rules, who runs where, their camera (`duel_test.as` plays every sign) |
+| `moves.as` | Signs, tricks and tackles: what beats what, poses, the way of the ball |
+| `gait.as` | Running, standing off, and going smoothly from one to the other |
+| `duelhud.as` | The wheel of eight, the sign, the closing ring |
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |

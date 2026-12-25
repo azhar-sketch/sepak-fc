@@ -96,6 +96,18 @@ export class Flow {
         return this;
     }
 
+    // The same with left and right swapped.
+    mirror(): Flow {
+        let f = new Flow();
+        for (let i = 0; i < this.times.length; i++) {
+            let p = this.poses[i].clone();
+            p.mirror();
+            f.key(this.times[i], p);
+        }
+        f.finish();
+        return f;
+    }
+
     // After the last key.
     finish(): void {
         let n = this.times.length;

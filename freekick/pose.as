@@ -84,6 +84,12 @@ export class Pose {
         }
     }
 
+    clone(): Pose {
+        let p = new Pose();
+        p.copy(this);
+        return p;
+    }
+
     // Moves this pose towards `to`; t = 1 lands on it.
     blend(to: Pose, t: f32): void {
         for (let i = 0; i < kPoseSize; i++) {

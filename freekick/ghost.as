@@ -36,6 +36,11 @@ export class Ghosts {
         this.z = k.z;
     }
 
+    // Lets go of what is left, without new ones.
+    fade(dt: f32, k: Actor): void {
+        this.advance(dt, k, 9, 0);
+    }
+
     // `since` is the time from the strike, below 0 before it.
     advance(dt: f32, k: Actor, since: f32, shot: i32): void {
         this.count = 0;

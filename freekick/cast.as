@@ -4,13 +4,14 @@ import { Vector } from "rive/vector";
 import { Actor } from "./actor";
 import { Bone, buildBody, kHips } from "./body";
 import { Gfx, MeshBuffers } from "./gfx";
-import { Clip, Follow, Spring, ease, lobe } from "./clip";
+import { Clip, Follow, Spring, ease } from "./clip";
+import { running, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
 import { Beat, Party, parties } from "./party";
 import { P, Pose } from "./pose";
-import { Flair, RunUp, runUps } from "./runup";
+import { Flair, RunUp, runUps, snapShot } from "./runup";
 
 const kWallMen: i32 = 4;
 // The kicker's first cut, the wall's from the left, the keeper's.
@@ -131,13 +132,16 @@ function slumped(): Pose {
 export enum Mood { none = 0, goal = 1, saved = 2, missed = 3 }
 
 export class Cast {
-    kicker: Actor = new Actor(1);
+    me: Actor = new Actor(1);
+    kicker: Actor;         // who shoots: me, but for an attacker who got past
     wall: Array<Actor> = [];
     keeper: Actor = new Actor(6);
     spot: Vector;
     time: f32 = 0;
     since: f32 = -100;     // the strike: negative while running up
     held: bool = false;    // the keeper has the ball
+    open: bool = false;    // open play: duel.as moves everyone until a shot
+    men: i32 = kWallMen;   // how many of the wall are in play
     kickedFrom: Vector = Vector.xyz(0, 0, 0);
 
     private leap: f32 = 0;
@@ -148,6 +152,10 @@ export class Cast {
     private joy: Pose = cheering();
     private runs: Array<RunUp> = runUps();
     private runUp: RunUp;
+    private rush: RunUp;        // the one now on
+    private quick: RunUp = snapShot();
+    private stood: Vector = Vector.xyz(0, 0, 0); // where he was when he was glad
+    private stance: Pose = new Pose();
     private bodies: Array<MeshBuffers?> = []; // the kicker in each haircut
     private cover: Pose = covered();
     private brace: Pose = braced();
@@ -206,9 +214,11 @@ export class Cast {
     private standUp: f32 = 0;
 
     constructor(spotX: f32, spotZ: f32) {
+        this.kicker = this.me;
         this.spot = Vector.xyz(spotX, 0, spotZ);
         this.party = this.parties[0];
         this.runUp = this.runs[0];
+        this.rush = this.runUp;
         this.clip = strikeClip(Shot.curve, this.runUp.flair);
         for (let i = 0; i < kWallMen; i++) {
             this.wall.push(new Actor(2 + i));
@@ -270,8 +280,8 @@ export class Cast {
             this.bodies[i] = new MeshBuffers(m);
         }
         gfx.meshes[1] = this.bodies[i];
-        this.kicker.palette[6] = kHairColors[i];
-        this.kicker.palette[10] = kHairLights[i];
+        this.me.palette[6] = kHairColors[i];
+        this.me.palette[10] = kHairLights[i];
     }
 
     // How the kicker comes to the ball from now on.
@@ -281,6 +291,7 @@ export class Cast {
 
     // Everyone back to his place. The kicker walks there unless `now`.
     reset(now: bool): void {
+        this.kicker = this.me;
         this.since = -100;
         this.mood = Mood.none;
         this.moodMix = 0;
@@ -310,6 +321,10 @@ export class Cast {
             a.lift = 0;
             a.settle();
         }
+        if (this.open) {
+            this.keeper.settle();
+            return;
+        }
         let start = this.waiting();
         this.kicker.x = start.x;
         this.kicker.z = start.z;
@@ -327,6 +342,7 @@ export class Cast {
     // Starts the run-up. The ball goes when `since` reaches 0.
     run(shot: Shot, rightFoot: bool, dx: f32, dz: f32): void {
         this.since = -this.runUp.time;
+        this.rush = this.runUp;
         this.right = rightFoot;
         this.side = rightFoot ? -1 : 1;
         this.clip = strikeClip(shot, this.runUp.flair);
@@ -364,6 +380,22 @@ export class Cast {
         k.solve(0);
     }
 
+    // A shot in open play by `who`, from where the ball is, in a stride or two.
+    snap(who: Actor, at: Vector, shot: Shot, rightFoot: bool, dx: f32, dz: f32): void {
+        this.kicker = who;
+        this.spot = Vector.xyz(at.x, 0, at.z);
+        let own = this.runUp;
+        this.runUp = this.quick;
+        who.springy = 24;
+        this.run(shot, rightFoot, dx, dz);
+        this.runUp = own;
+        this.rush = this.quick;
+    }
+
+    get partying(): bool {
+        return this.partyAge >= 0;
+    }
+
     // The ball has just been hit.
     struck(ball: Ball): void {
         this.kickedFrom = ball.pos;
@@ -378,6 +410,11 @@ export class Cast {
     feel(mood: Mood): void {
         this.mood = mood;
         this.moodAge = 0;
+        this.stood = Vector.xyz(this.kicker.x, 0, this.kicker.z);
+        this.stance.copy(this.kicker.pose);
+        if (this.open && this.since < -50) {
+            this.last.copy(this.kicker.pose);
+        }
         if (mood == Mood.goal) {
             let i = this.chosen;
             if (i < 0) {
@@ -401,7 +438,9 @@ export class Cast {
             this.moodMix = Mathf.min(1, this.moodMix + dt * 3.2);
         }
         this.moveKicker(dt, rightFoot, power);
-        this.moveWall(dt);
+        if (!this.open) {
+            this.moveWall(dt);
+        }
         this.moveKeeper(dt, ball);
     }
 
@@ -410,7 +449,15 @@ export class Cast {
     private moveKicker(dt: f32, rightFoot: bool, power: f32): void {
         let k = this.kicker;
         let pose = k.pose;
-        if (this.since < -50) {
+        if (this.since < -50 && this.open) {
+            if (this.mood != Mood.goal) {
+                return;
+            }
+            k.x = this.stood.x;
+            k.z = this.stood.z;
+            k.lift = 0;
+            pose.copy(this.stance);
+        } else if (this.since < -50) {
             // Waiting; he walks over when the foot is switched.
             this.side = rightFoot ? -1 : 1;
             let goal = this.waiting();
@@ -453,12 +500,12 @@ export class Cast {
             pose.v[P.elbowR] += power * 0.6;
             if (moving > 0.02) {
                 this.stride += go * 5.2;
-                this.running(this.stride, 0.55, 1);
+                running(this.mix, this.stride, 0.55, 1);
                 pose.blend(this.mix, moving);
             }
         } else {
             let t = this.since;
-            let r = this.runUp;
+            let r = this.rush;
             let gone = t + r.time;
             let s = r.way.at(t);
             let way = this.to - this.from;
@@ -490,7 +537,7 @@ export class Cast {
                 let phase = (this.right ? <f32>0.5 : 1.5) * Mathf.PI - r.steps.at(t) * Mathf.PI;
                 let beat = Mathf.abs(r.steps.slope(t));
                 let reach = clampf((speed + 0.25) / (beat * 0.78 + 0.25), 0.30, 1.15);
-                this.running(phase, clampf(speed / 3, 0, 1) * ease(gone / 0.45), reach);
+                running(this.mix, phase, clampf(speed / 3, 0, 1) * ease(gone / 0.45), reach);
                 // Up in the air: a knee high, arms wide.
                 this.mix.v[P.armLOut] += hop * 0.45;
                 this.mix.v[P.armROut] += hop * 0.45;
@@ -564,7 +611,7 @@ export class Cast {
         // Legs from the run, arms from the run until the piece wants them.
         let reach = clampf(speed / 2.5, 0.42, 1.05);
         this.steps += speed * dt / (0.78 * reach) * Mathf.PI;
-        this.running(this.steps, clampf(speed / 2.8, 0, 1), reach);
+        running(this.mix, this.steps, clampf(speed / 2.8, 0, 1), reach);
         p.flow.sample(t, this.act);
         let arms = going * (1 - ease((t - p.arms) / 0.32));
         for (let i = 0; i < this.act.v.length; i++) {
@@ -655,26 +702,6 @@ export class Cast {
             v[P.chestRoll] += Mathf.sin(t * 3.2 - 0.5) * 0.10 * w;
             v[P.headRoll] += Mathf.sin(t * 3.2 - 0.9) * 0.10 * w;
         }
-    }
-
-    // A running figure into `mix`; at half a turn the left leg is in front.
-    // `reach` is the length of his steps, 1 for a full stride.
-    private running(phase: f32, effort: f32, reach: f32): void {
-        let s = Mathf.sin(phase);
-        let c = Mathf.cos(phase);
-        let e = 0.35 + 0.65 * effort;
-        this.mix.hips(0, 0.05 + 0.13 * e, -0.10 * s * e).set(P.roll, 0).chest(0.05 + 0.07 * e, 0.26 * s * e).head(0.08)
-            .armL((-0.15 - 0.85 * s) * e, 0.20, 0.35 + 1.15 * e).armR((-0.15 + 0.85 * s) * e, 0.20, 0.35 + 1.15 * e)
-            .legL((0.22 + 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(c)) * e + 0.02, (0.10 - 0.45 * lobe(-s) * reach) * e)
-            .legR((0.22 - 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(-c)) * e + 0.02, (0.10 - 0.45 * lobe(s) * reach) * e);
-        for (let i = <i32>P.gripL; i < this.mix.v.length; i++) {
-            this.mix.v[i] = 0;
-        }
-        this.mix.v[P.x] = 0;
-        this.mix.v[P.z] = 0;
-        this.mix.v[P.chestRoll] = 0;
-        this.mix.v[P.headRoll] = 0;
-        this.mix.v[P.headYaw] = 0;
     }
 
     // ---- Wall ----
@@ -922,8 +949,8 @@ export class Cast {
     // The ball against everybody. Bits: 4 the wall, 8 the keeper.
     touch(ball: Ball): i32 {
         let hits = 0;
-        for (let i = 0; i < kWallMen; i++) {
-            if (this.wall[i].collide(ball, 0.05, 0.42) != 0) {
+        for (let i = 0; i < this.men; i++) {
+            if (this.wall[i] !== this.kicker && this.wall[i].collide(ball, 0.05, 0.42) != 0) {
                 hits |= 4;
             }
         }
@@ -948,7 +975,7 @@ export class Cast {
     }
 
     write(gfx: Gfx): void {
-        this.kicker.write(gfx.actors);
+        this.me.write(gfx.actors);
         for (let i = 0; i < kWallMen; i++) {
             this.wall[i].write(gfx.actors);
         }
@@ -963,10 +990,6 @@ function kit(p: StaticArray<u32>, shirt: u32, trim: u32, shorts: u32, sock: u32,
     p[4] = sock;
     p[5] = boot;
     p[9] = number;
-}
-
-function wrap(a: f32): f32 {
-    return a - Mathf.floor(a / (2 * Mathf.PI) + 0.5) * 2 * Mathf.PI;
 }
 
 function turnTo(from: f32, to: f32, most: f32): f32 {

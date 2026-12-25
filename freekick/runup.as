@@ -114,6 +114,11 @@ export class RunUp {
     }
 }
 
+// No run-up at all: he is on the ball already and hits it in his stride.
+export function snapShot(): RunUp {
+    return new RunUp(0.9, 0.3, [-0.44, -0.22, 0], [0, 0.36, 1], [0.95, 0.40, -0.42], easy(), new Flair(0.85, 0, 0, 0, 0, 0));
+}
+
 export function runUps(): Array<RunUp> {
     let all: Array<RunUp> = [];
     all.push(new RunUp(2.45, 1.02, [-1.10, -0.825, -0.55, -0.275, 0], [0, 0.109, 0.375, 0.703, 1],

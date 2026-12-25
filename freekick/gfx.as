@@ -70,6 +70,8 @@ export class Gfx {
     pixel: f32 = 0.5; // points a drawn pixel covers
     actors: ArrayBuffer = new ArrayBuffer(kActorBytes * (kSlots + kGhosts));
     ghostCount: i32 = 0;
+    shown: i32 = -1;       // one bit a slot
+    ghostSlot: i32 = 1;    // whose shape the ghosts have
     // The burst behind a strike: its middle in pixels, how strong, how old.
     burstX: f32 = 0;
     burstY: f32 = 0;
@@ -407,14 +409,14 @@ export class Gfx {
         pass.setBindGroup(0, this.frameGroup!);
         for (let i = 0; i < this.ghostCount; i++) {
             pass.setBindGroup(1, this.actorGroup, this.offsets[kSlots + i]);
-            this.meshes[1]!.draw(pass);
+            this.meshes[this.ghostSlot]!.draw(pass);
         }
     }
 
     private drawActors(pass: GPURenderPass, group: GPUBindGroup): void {
         for (let i = 0; i < kSlots; i++) {
             let mesh = this.meshes[i];
-            if (mesh != null) {
+            if (mesh != null && (this.shown >> i & 1) != 0) {
                 pass.setBindGroup(1, group, this.offsets[i]);
                 mesh.draw(pass);
             }

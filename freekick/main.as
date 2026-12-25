@@ -1,4 +1,5 @@
-// One free kick, 22 m out. Pull back anywhere, let go, see what happens, again.
+// Five scenes on one pitch: a free kick 22 m out, and duels, one against one or
+// three, on the ball or against it. Then see what happens, and again.
 import { Context, Layout } from "rive/host";
 import { PointerEvent } from "rive/events";
 import { ImageFilter, ImageSampler, ImageWrap } from "rive/image";
@@ -14,38 +15,46 @@ import { Fx } from "./fx";
 import { Ghosts, kShotColors } from "./ghost";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
-import { Hud } from "./hud";
+import { Hud, kCoral, kTeal } from "./hud";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
-    Ball, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitKeeper, kHitPost, kHitWall,
+    Ball, Shot, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitKeeper, kHitPost, kHitWall,
 } from "./physics";
+import { Act, Duel, News } from "./duel";
 import { kRunNames } from "./runup";
 
-enum Phase { aim = 0, run = 1, fly = 2, done = 3 }
+enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4 }
 
 const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
 const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
+const kScenes: Array<string> = ["Free kick", "Attack 1 v 1", "Attack 1 v 3", "Defend 1 v 1", "Defend 1 v 3"];
 const kBurst: f32 = 0.32; // seconds the burst of a strike lasts
 
 export class Main extends Layout {
     gfx: Gfx? = null;
     hud: Hud? = null;
-    camera: Camera = new Camera(); // of play: it never moves
+    camera: Camera = new Camera(); // of the free kick and the painting: it never moves
     cine: Cine = new Cine();       // what is seen
     papered: bool = false;
     dug: f32 = 0;
     fx: Fx = new Fx();
     ghosts: Ghosts = new Ghosts();
     burst: f32 = 9;    // since the strike, in seconds
+    shotAt: Vector = Vector.xyz(0, 0, 0);
     ball: Ball = new Ball();
     coming: Ball = new Ball(); // the flight worked out before the run-up
     net: Net = new Net();
     cast: Cast = new Cast(kSpotX, Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX));
     sampler: ImageSampler = ImageSampler(ImageWrap.clamp, ImageWrap.clamp, ImageFilter.bilinear);
     spotZ: f32 = 0;
+    scene: i32 = 0;    // of kScenes
+    duel: Duel;
+    next: bool = false; // the wipe hides the turn to your own goal
+    waves: i32 = 0;    // duels finished, to know when to stop helping
+    finger: Vector = Vector.xy(0, 0);
 
     phase: Phase = Phase.aim;
     clock: f32 = 0;
@@ -80,6 +89,11 @@ export class Main extends Layout {
     trailCount: i32 = 0;
     trailFade: f32 = 1;
 
+    constructor() {
+        super();
+        this.duel = new Duel(this.cast);
+    }
+
     override init(context: Context): bool {
         this.spotZ = Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX);
         let gfx = Gfx.create(context, this.net);
@@ -98,6 +112,7 @@ export class Main extends Layout {
         hud.hair.set(kHairNames[this.cut]);
         hud.run.set(kRunNames[this.style]);
         hud.party.set("Surprise");
+        hud.play.set(kScenes[this.scene]);
 
         // Behind the ball on its line to the goal; tools/paint.py has the same.
         let to = Vector.xyz(-kSpotX, 0, -this.spotZ).normalized();
@@ -113,6 +128,7 @@ export class Main extends Layout {
         }
         this.camera.resize(<f32>width, <f32>height);
         this.cine.camera.resize(<f32>width, <f32>height);
+        this.duel.camera.resize(<f32>width, <f32>height);
         let gfx = this.gfx;
         let hud = this.hud;
         if (gfx != null && hud != null) {
@@ -122,11 +138,20 @@ export class Main extends Layout {
     }
 
     reset(): void {
+        let cast = this.cast;
         this.ball.place(kSpotX, this.spotZ);
-        this.cast.reset(false);
-        this.ghosts.clear(this.cast.kicker);
-        this.burst = 9;
+        cast.open = this.scene > 0;
+        cast.men = this.scene == 0 ? 4 : this.scene % 2 == 1 ? 1 : 3;
+        cast.spot = Vector.xyz(kSpotX, 0, this.spotZ);
+        cast.reset(false);
+        this.next = false;
         this.phase = Phase.aim;
+        if (this.scene > 0) {
+            this.duel.start(this.scene <= 2, cast.men);
+            this.phase = Phase.duel;
+        }
+        this.ghosts.clear(cast.me);
+        this.burst = 9;
         this.power = 0;
         this.age = 0;
         this.rest = 0;
@@ -144,7 +169,18 @@ export class Main extends Layout {
             hud.result = "";
             hud.move = "";
             hud.aiming = false;
+            hud.tags = true;
+            hud.choosing = this.scene == 0;
+            hud.duel.over = -1;
+            hud.duel.tip = this.waves == 0;
+            hud.hint = this.scene > 0 || this.kicks == 0;
+            hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
         }
+    }
+
+    // The camera that is on now, but for a celebration.
+    get eye(): Camera {
+        return this.scene == 0 ? this.camera : this.duel.camera;
     }
 
     // ---- Input: touch and mouse arrive the same way ----
@@ -161,15 +197,29 @@ export class Main extends Layout {
             }
             this.reset();
         }
-        if (this.phase != Phase.aim || this.dragging) {
+        if (this.phase == Phase.duel && this.duel.act != Act.wait) {
+            if (this.duel.act == Act.read) {
+                this.dragging = true;
+                this.pointer = event.id;
+                hud.duel.over = hud.duel.at(hud, event.position);
+            } else {
+                this.duel.beat();
+                if (this.duel.tap == 1) {
+                    this.sting();
+                }
+            }
+            return;
+        }
+        if ((this.phase != Phase.aim && this.phase != Phase.duel) || this.dragging) {
             return;
         }
         this.dragging = true;
         this.pointer = event.id;
         this.grab = event.position;
-        this.slice = hud.wheelAt(event.position);
-        this.onFoot = hud.footAt(event.position);
-        this.tag = hud.tagAt(event.position);
+        this.finger = event.position;
+        this.slice = hud.choosing ? hud.wheelAt(event.position) : -1;
+        this.onFoot = hud.choosing && hud.footAt(event.position);
+        this.tag = hud.tags ? hud.tagAt(event.position) : 0;
     }
 
     override pointerMove(event: PointerEvent): void {
@@ -177,6 +227,13 @@ export class Main extends Layout {
             return;
         }
         event.hit();
+        this.finger = event.position;
+        if (this.phase == Phase.duel) {
+            if (this.duel.act == Act.read) {
+                this.hud!.duel.over = this.hud!.duel.at(this.hud!, event.position);
+            }
+            return;
+        }
         this.pull(event.position);
     }
 
@@ -186,8 +243,20 @@ export class Main extends Layout {
             return;
         }
         event.hit();
-        this.pull(event.position);
+        this.finger = event.position;
         this.dragging = false;
+        if (this.phase == Phase.duel) {
+            if (this.duel.act == Act.read) {
+                let i = hud.duel.at(hud, event.position);
+                hud.duel.over = i;
+                if (i >= 0) {
+                    this.duel.pick(i);
+                }
+                return;
+            }
+        } else {
+            this.pull(event.position);
+        }
         if (hud.aiming) {
             hud.aiming = false;
             hud.hint = false;
@@ -196,7 +265,11 @@ export class Main extends Layout {
         }
         // Not a pull, so a press on a control counts.
         if ((event.position - this.grab).length() < kPullMin) {
-            if (this.slice >= 0) {
+            if (this.phase == Phase.duel && this.duel.act == Act.wait && this.tag == 0) {
+                hud.hint = false;
+                hud.tags = false;
+                this.duel.begin();
+            } else if (this.slice >= 0) {
                 hud.pick(this.slice);
             } else if (this.onFoot) {
                 hud.rightFoot = !hud.rightFoot;
@@ -209,6 +282,11 @@ export class Main extends Layout {
                 let n = this.cast.parties.length + 1;
                 this.cast.chosen = (this.cast.chosen + 1 + this.tag / 3 + n) % n - 1;
                 hud.party.set(this.cast.chosen < 0 ? "Surprise" : this.cast.parties[this.cast.chosen].name);
+            } else if (this.tag == 4 || this.tag == -4) {
+                this.scene = (this.scene + this.tag / 4 + kScenes.length) % kScenes.length;
+                this.waves = 0;
+                hud.play.set(kScenes[this.scene]);
+                this.reset();
             } else if (this.tag != 0) {
                 this.style = (this.style + this.tag / 2 + kRunNames.length) % kRunNames.length;
                 this.cast.style(this.style);
@@ -222,6 +300,7 @@ export class Main extends Layout {
         if (this.dragging && event.id == this.pointer && hud != null) {
             this.dragging = false;
             hud.aiming = false;
+            hud.duel.over = -1;
         }
     }
 
@@ -239,9 +318,9 @@ export class Main extends Layout {
             return;
         }
         this.power = clampf((length - kPullMin) / (kPullMax - kPullMin), 0, 1);
-        let foot = Vector.xyz(kSpotX, kBallRadius, this.spotZ);
-        let root = this.camera.project(foot);
-        let far = this.camera.floorAt(root.x + dir.x * 60, root.y + dir.y * 60, kBallRadius);
+        let foot = Vector.xyz(this.ball.pos.x, kBallRadius, this.ball.pos.z);
+        let root = this.eye.project(foot);
+        let far = this.eye.floorAt(root.x + dir.x * 60, root.y + dir.y * 60, kBallRadius);
         let flat = Vector.xyz(far.x - foot.x, 0, far.z - foot.z).normalized();
         this.aimX = flat.x;
         this.aimZ = flat.z;
@@ -257,12 +336,78 @@ export class Main extends Layout {
         kick(this.coming, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
         // He strikes through the line the ball leaves on.
         let out = Vector.xyz(this.coming.vel.x, 0, this.coming.vel.z).normalized();
-        this.cast.run(hud.shot, hud.rightFoot, out.x, out.z);
+        if (this.scene == 0) {
+            this.cast.run(hud.shot, hud.rightFoot, out.x, out.z);
+        } else {
+            this.duel.act = Act.over;
+            hud.choosing = false;
+            this.cast.snap(this.cast.me, this.ball.pos, hud.shot, hud.rightFoot, out.x, out.z);
+        }
         this.phase = Phase.run;
         this.age = 0;
     }
 
+    // The attacker who got past you shoots. He picks a corner, but not always well.
+    theyShoot(): void {
+        let ball = this.ball;
+        let side: f32 = Math.random() < 0.5 ? -1 : 1;
+        let x = side * (0.9 + 2.9 * <f32>Math.random());
+        let to = Vector.xyz(x - ball.pos.x, 0, -ball.pos.z).normalized();
+        let shot = Math.random() < 0.5 ? Shot.curve : Shot.power;
+        this.power = 0.12 + 0.50 * <f32>Math.random();
+        this.coming.pos = Vector.xyz(ball.pos.x, kBallRadius, ball.pos.z);
+        ball.pos = this.coming.pos;
+        ball.vel = Vector.xyz(0, 0, 0);
+        kick(this.coming, shot, true, this.power, to.x, to.z, 0);
+        let out = Vector.xyz(this.coming.vel.x, 0, this.coming.vel.z).normalized();
+        this.cast.snap(this.duel.foe.a, ball.pos, shot, true, out.x, out.z);
+        this.phase = Phase.run;
+        this.age = 0;
+    }
+
+    // What the duel has to say, once.
+    hear(hud: Hud): void {
+        let d = this.duel;
+        let news = d.news;
+        if (d.clash) {
+            this.fx.knock(d.ball);
+        }
+        if (d.dug || d.clash) {
+            this.fx.turf(d.ball, Vector.xyz(0, 0, d.forward) * 0.8, d.clash ? 16 : 8);
+        }
+        if (d.act == Act.over && news == News.none) {
+            return;
+        }
+        d.news = News.none;
+        if (news == News.shoot) {
+            this.phase = Phase.aim;
+            this.age = 0;
+            hud.choosing = true;
+        } else if (news == News.lost) {
+            this.end("TAKEN", d.choice < 0 ? "Too slow" : "Try: " + d.advice, kCoral);
+        } else if (news == News.late) {
+            this.end("TAKEN", "Shoot sooner", kCoral);
+        } else if (news == News.won) {
+            this.end("WON IT", d.men > 1 ? "All three stopped" : "Clean tackle", kTeal);
+        } else if (news == News.beaten) {
+            hud.wipe = 2;
+            this.next = true;
+        } else if (news == News.strike) {
+            this.theyShoot();
+        }
+        if (news != News.none) {
+            d.told = news;
+        }
+    }
+
+    // A small flash for a tap right on the beat.
+    sting(): void {
+        this.flash = 0.20;
+        this.fx.knock(this.duel.ball);
+    }
+
     strike(): void {
+        this.shotAt = this.ball.pos;
         this.ball.launch(this.coming);
         this.cast.struck(this.ball);
         this.fx.turf(this.ball.pos, Vector.xyz(this.ball.vel.x, 0, this.ball.vel.z).normalized(), 26);
@@ -283,6 +428,21 @@ export class Main extends Layout {
         // The best moment of a celebration runs slowly, for all that moves.
         let real = dt;
         dt *= this.cast.pace;
+        if (this.scene > 0) {
+            // The duel sets the pace, and moves whoever is not shooting.
+            dt = this.duel.advance(dt, this.ball);
+            this.hear(hud);
+            if (this.next && hud.wipe <= 1) {
+                this.next = false;
+                this.duel.cut(this.ball);
+            }
+            if (this.phase == Phase.aim) {
+                this.cast.spot = Vector.xyz(this.ball.pos.x, 0, this.ball.pos.z);
+                if (hud.aiming) {
+                    this.pull(this.finger);
+                }
+            }
+        }
         this.clock += dt;
         this.age += dt;
         let held = this.cast.held;
@@ -291,13 +451,24 @@ export class Main extends Layout {
         if (this.phase == Phase.aim) {
             // Another foot or run-up puts him elsewhere: that is no run.
             this.ghosts.clear(this.cast.kicker);
+        } else if (this.phase == Phase.duel) {
+            // Only a trick that comes off leaves them.
+            let d = this.duel;
+            if (d.attack && d.act == Act.move && d.ok && d.u > 0.5) {
+                this.ghosts.advance(dt, this.cast.me, -100, 0);
+            } else {
+                this.ghosts.fade(dt, this.cast.me);
+            }
         } else {
             this.ghosts.advance(dt, this.cast.kicker, this.cast.since, <i32>hud.shot);
         }
         if (this.phase == Phase.run && this.cast.since >= 0) {
             this.strike();
         }
-        if ((this.phase == Phase.fly || this.phase == Phase.done) && !held) {
+        if (this.phase == Phase.duel || this.phase == Phase.aim) {
+            this.ball.turn(dt);
+        }
+        if ((this.phase == Phase.fly || (this.phase == Phase.done && this.cast.since > -50)) && !held) {
             this.rest += dt;
             while (this.rest >= kStep) {
                 this.rest -= kStep;
@@ -315,13 +486,14 @@ export class Main extends Layout {
             }
         }
         let k = this.cast.kicker;
-        this.cine.advance(dt, this.cast.partyAge, this.cast.party, Vector.xyz(k.x, k.lift, k.z), this.camera);
+        this.cine.advance(dt, this.cast.partyAge, this.cast.party, Vector.xyz(k.x, k.lift, k.z), this.eye);
         this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 5);
         this.fx.advance(dt);
         this.flash = Mathf.max(0, this.flash - dt * 2.4);
         this.net.advance(dt, this.ball.pos, this.inside);
         hud.cinema = this.cine.mix;
-        hud.advance(real, this.phase == Phase.aim);
+        hud.advance(real, this.phase == Phase.aim || (this.phase == Phase.duel && this.duel.act == Act.wait));
+        hud.duel.advance(real, this.duel);
         return true;
     }
 
@@ -405,7 +577,11 @@ export class Main extends Layout {
     judge(dt: f32): void {
         let ball = this.ball;
         if (this.inside && ball.pos.z < -kBallRadius) {
-            this.end("GOAL", "", 0xFF1E9A95);
+            if (this.scene > 2) {
+                this.end("CONCEDED", "Try: " + this.duel.advice, kCoral);
+                return;
+            }
+            this.end("GOAL", "", kTeal);
             this.joyWant = 1;
             this.flash = 0.45;
             this.fx.goal(ball.pos);
@@ -432,13 +608,15 @@ export class Main extends Layout {
             } else if (this.past) {
                 detail = Mathf.abs(ball.pos.x) > kGoalHalf ? "Wide" : "Over the bar";
             }
-            this.end("MISSED", detail, 0xFFF0593A);
+            this.end("MISSED", this.scene > 2 ? "Lucky! " + detail : detail, kCoral);
         }
     }
 
     end(result: string, detail: string, color: u32): void {
         this.phase = Phase.done;
-        this.cast.feel(result == "GOAL" ? Mood.goal : result == "SAVED" ? Mood.saved : Mood.missed);
+        this.waves++;
+        this.cast.feel(result == "GOAL" || result == "WON IT" ? Mood.goal : result == "SAVED" ? Mood.saved
+            : result == "CONCEDED" ? Mood.none : Mood.missed);
         this.age = 0;
         this.hud!.show(result, detail, color);
         console.log("result " + result + " " + detail + " x " + this.ball.pos.x.toString() + " y " + this.ball.pos.y.toString());
@@ -455,16 +633,32 @@ export class Main extends Layout {
         gfx.fxCount = 0;
         this.placeBall(gfx);
         this.cast.write(gfx);
+        gfx.shown = 0x43 | ((1 << this.cast.men) - 1) << 2;
+        if (this.scene > 0) {
+            // No one walks into a celebration, or stands right at the lens.
+            for (let i = 0; i < this.cast.men; i++) {
+                let a = this.cast.wall[i];
+                let off = (Vector.xyz(a.x, 1.2, a.z) - this.eye.eye).length();
+                if (off < 2.3 || (this.cine.mix > 0 && a !== this.cast.kicker)) {
+                    gfx.shown &= ~(1 << a.slot);
+                }
+            }
+        }
+        gfx.ghostSlot = this.cast.kicker.slot;
         this.ghosts.draw(gfx, this.cine.camera, this.cast.kicker);
         this.placeBurst(gfx, <i32>hud.shot);
         this.drawTrail(gfx);
         this.fx.draw(gfx);
-        gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, this.cine.focus, this.cine.mix);
+        gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, 
+            this.cine.mix > 0 || this.scene == 0 ? this.cine.focus : this.duel.focus, this.scene == 0 ? this.cine.mix : Mathf.max(this.cine.mix, 0.35));
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
         renderer.restore();
         hud.draw(renderer);
+        if (this.scene > 0 && hud.wipe <= 0 && this.phase != Phase.done) {
+            hud.duel.draw(renderer, hud, this.duel, this.eye.project(this.duel.ball));
+        }
     }
 
     placeBall(gfx: Gfx): void {
@@ -485,7 +679,7 @@ export class Main extends Layout {
         if (t >= 1) {
             return;
         }
-        let at = this.cine.camera.project(Vector.xyz(kSpotX, kBallRadius, this.spotZ));
+        let at = this.cine.camera.project(this.shotAt);
         gfx.burstX = at.x / gfx.pixel;
         gfx.burstY = at.y / gfx.pixel;
         gfx.burstAge = t;
