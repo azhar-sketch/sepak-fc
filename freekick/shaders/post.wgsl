@@ -1,5 +1,6 @@
 // Ink lines round people and things, from ids and depth.
-struct Post { size: vec4<f32>, depth: vec4<f32> };  // w, h, flash, line scale / near, far, focus, blur
+// w, h, flash, line scale / near, far, focus, blur / burst: x, y, strength, age / its colour
+struct Post { size: vec4<f32>, depth: vec4<f32>, burst: vec4<f32>, tint: vec4<f32> };
 @group(0) @binding(0) var<uniform> P: Post;
 @group(0) @binding(1) var colorTex: texture_2d<f32>;
 @group(0) @binding(2) var depthTex: texture_depth_2d;
@@ -59,6 +60,52 @@ fn melt(p: vec2<i32>, hi: vec2<i32>, amount: f32, own: vec3<f32>) -> vec3<f32> {
     return sum / n;
 }
 
+fn chance(k: f32) -> f32 { return fract(sin(k * 91.345 + 7.13) * 47453.55); }
+
+// Wedges of light that shoot in from the edge of the picture, `n` round the
+// circle. `t` is 0 at the strike and 1 at the edge.
+fn rays(a: f32, t: f32, r: f32, n: f32, seed: f32, age: f32) -> f32 {
+    let k = a / 6.28318 * n;
+    let i = floor(k);
+    let own = chance(i + seed);
+    let begin = 0.30 + 0.42 * chance(i + seed + 31.0) + age * 0.75;
+    let wide = (0.12 + 0.36 * own) * smoothstep(begin, begin + 0.60, t) * step(0.30, own);
+    let off = abs(fract(k) - 0.5);
+    let soft = n / (6.28318 * max(r, 0.02) * P.size.y);
+    return smoothstep(wide + soft, wide - soft, off) * step(0.001, wide);
+}
+
+// The flash of a strike, painted behind the kicker and the ball.
+// The last number is how much of what was there is covered.
+fn strike(c: vec3<f32>, at: vec2<f32>, amount: f32) -> vec4<f32> {
+    let v = at - P.burst.xy;
+    let d = v / P.size.y;
+    let r = length(d);
+    let a = atan2(d.y, d.x) + 3.14159;
+    // How far along the way to the edge of the picture.
+    let room = select(P.burst.xy, P.size.xy - P.burst.xy, v > vec2<f32>(0.0));
+    let part = abs(v) / max(room, vec2<f32>(1.0));
+    let t = max(part.x, part.y);
+    let age = P.burst.w;            // 0 at the strike, 1 when it is over
+    let s = P.burst.z * amount;
+    let tint = P.tint.rgb;
+    // The world sinks into the dark for a blink.
+    var o = mix(c, c * mix(vec3<f32>(0.14, 0.11, 0.28), tint, 0.14), s * smoothstep(0.9, 0.15, age) * smoothstep(0.02, 0.22, r) * 0.85);
+    let tinted = rays(a, t, r, 44.0, 3.0, age) * s * (1.0 - age) * 0.90;
+    let white = rays(a, t, r, 67.0, 17.0, age) * s * (1.0 - age * age) * 0.95;
+    o = mix(o, tint, tinted);
+    o = mix(o, vec3<f32>(1.0, 0.99, 0.94), white);
+    // A star of sharp spikes round the ball, and a ring that runs outwards.
+    let k = a / 6.28318 * 19.0;
+    let long = 0.30 + 0.70 * chance(floor(k) + 53.0);
+    let tip = 1.0 - 2.0 * abs(fract(k) - 0.5);
+    let star = r / ((0.055 + 0.26 * sqrt(age)) * (0.24 + long * tip * tip));
+    o = mix(o, mix(vec3<f32>(1.0, 0.99, 0.92), tint, smoothstep(0.45, 0.95, star)), smoothstep(1.03, 0.95, star) * s * (1.0 - smoothstep(0.20, 0.60, age)));
+    let ring = abs(r - 0.06 - 0.42 * (1.0 - (1.0 - age) * (1.0 - age)));
+    o = mix(o, mix(tint, vec3<f32>(1.0), 0.6), smoothstep(0.0080 * (1.0 - age), 0.0, ring) * s);
+    return vec4<f32>(o, max(tinted, white));
+}
+
 fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
 
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
@@ -71,6 +118,14 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
         let soft = hazeAt(p);
         if (soft > 0.02) { c = melt(p, hi, soft, c); }
     }
+    var covered = 0.0;
+    if (P.burst.z > 0.0 && (id < 39.5 || id > 72.5)) {
+        // The shapes he left keep their colour: no id, but a depth.
+        let left = id < 0.5 && textureLoad(depthTex, p, 0) < 0.99999;
+        let lit = strike(c, at.xy, select(1.0, 0.25, left));
+        c = lit.rgb;
+        covered = lit.a;
+    }
     let r = P.size.w;   // half the widest line, in pixels
     // Most of the picture is painting with nobody near it.
     let q0 = textureLoad(colorTex, clamp(p + vec2<i32>(vec2<f32>(r, r)), vec2<i32>(0), hi), 0).a * 255.0;
@@ -82,6 +137,7 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
         let z = far(p);
         var hard = 0.0;
         var soft = 0.0;
+        var near = 0.0; // 1 next to the kicker or the ball
         var dirs = array<vec2<f32>, 8>(
             vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0),
             vec2<f32>(0.71, 0.71), vec2<f32>(-0.71, 0.71), vec2<f32>(0.71, -0.71), vec2<f32>(-0.71, -0.71));
@@ -99,6 +155,7 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
                 let wide = r * clamp(12.5 / zN, 0.34, 1.0) * press;
                 if (far1 > wide + 0.5) { continue; }
                 let ink = clamp(wide - far1 + 0.9, 0.0, 1.0) * (1.0 - min(haze(zN) * 1.15, 1.0));
+                if (idN > 39.5 && idN < 72.5) { near = 1.0; }
                 if (idN > 39.5) {
                     if (id > 39.5 && body(id) == body(idN)) {
                         if (zN < z - 0.004 && far1 <= wide * 0.75 + 0.2) { soft = max(soft, ink); }
@@ -108,6 +165,7 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
                 } else if (zN < z - 0.05) { hard = max(hard, ink * 0.8); }
             }
         }
+        hard *= 1.0 - covered * (1.0 - near);
         c = mix(c, c * vec3<f32>(0.24, 0.17, 0.24), soft * 0.92);
         c = mix(c, vec3<f32>(0.115, 0.065, 0.105), hard * 0.94);
     }

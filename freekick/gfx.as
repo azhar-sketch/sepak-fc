@@ -19,6 +19,7 @@ import { Net } from "./net";
 import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
 
 export const kSlots: i32 = 7;      // the ball, the kicker, four in the wall, the keeper
+export const kGhosts: i32 = 9;     // shapes the kicker leaves behind, after the slots
 export const kBones: i32 = 13;
 export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
 const kActorUsed: u32 = 1056;
@@ -67,7 +68,14 @@ function layout(stride: u32, formats: Array<VertexFormat>, sizes: Array<u32>, fi
 export class Gfx {
     canvas: GPUCanvas;
     pixel: f32 = 0.5; // points a drawn pixel covers
-    actors: ArrayBuffer = new ArrayBuffer(kActorBytes * kSlots);
+    actors: ArrayBuffer = new ArrayBuffer(kActorBytes * (kSlots + kGhosts));
+    ghostCount: i32 = 0;
+    // The burst behind a strike: its middle in pixels, how strong, how old.
+    burstX: f32 = 0;
+    burstY: f32 = 0;
+    burst: f32 = 0;
+    burstAge: f32 = 0;
+    burstColor: u32 = 0; // 0xRRGGBB
     meshes: Array<MeshBuffers?> = [];
     fxCount: i32 = 0;
 
@@ -92,6 +100,8 @@ export class Gfx {
     private tuftPipe: GPUPipeline;
     private setPipe: GPUPipeline;
     private actorPipe: GPUPipeline;
+    private ghostDepthPipe: GPUPipeline;
+    private ghostPipe: GPUPipeline;
     private crowdPipe: GPUPipeline;
     private netPipe: GPUPipeline;
     private fxPipe: GPUPipeline;
@@ -138,7 +148,7 @@ export class Gfx {
 
         this.frameBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
         this.postBuffer = new GPUBuffer(BufferUsage.uniform, kFrameBytes);
-        this.actorBuffer = new GPUBuffer(BufferUsage.uniform, kActorBytes * kSlots);
+        this.actorBuffer = new GPUBuffer(BufferUsage.uniform, kActorBytes * (kSlots + kGhosts));
         this.netBuffer = new GPUBuffer(BufferUsage.vertex, <u32>net.lines.byteLength, net.lines);
         this.netCount = <u32>(net.lines.byteLength / 32);
         this.fxBuffer = new GPUBuffer(BufferUsage.vertex, kFxMax * kFxStride);
@@ -170,6 +180,9 @@ export class Gfx {
         this.tuftPipe = pipe(scene, "vsTuft", "fsTuft", [tuft], [g0], true, false);
         this.setPipe = pipe(scene, "vsSet", "fsSet", [thing], [g0], true, false);
         this.actorPipe = pipe(scene, "vsActor", "fsActor", [person], [g0, g1], true, false);
+        // Depth first, so that only the nearest side of a ghost gets its colour.
+        this.ghostDepthPipe = pipe(scene, "vsGhost", "fsGhost", [person], [g0, g1], true, false, false);
+        this.ghostPipe = pipe(scene, "vsGhost", "fsGhost", [person], [g0, g1], false, true);
         this.crowdPipe = pipe(scene, "vsCrowd", "fsCrowd", [person, fanAt], [g0], true, false);
         this.netPipe = pipe(scene, "vsNet", "fsNet", [cord], [g0], false, true);
         this.actorGroup = new GPUBindGroup(g1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
@@ -188,6 +201,8 @@ export class Gfx {
 
         for (let i = 0; i < kSlots; i++) {
             this.meshes.push(null);
+        }
+        for (let i = 0; i < kSlots + kGhosts; i++) {
             this.offsets.push([<u32>(i * kActorBytes)]);
         }
         let shadowColor = new GPUColorAttachment();
@@ -310,7 +325,7 @@ export class Gfx {
         vec4(f + 112, 0, 12.5, 8.5, 16.5);
         let lens = camera.lens;
         let rows = <f32>this.canvas.height;
-        vec4(f + 128, 0, 0, lens * rows * 0.5, 0);
+        vec4(f + 128, camera.near, camera.far, lens * rows * 0.5, 0);
         let wide = camera.width / camera.height / lens;
         vec4(f + 144, camera.right.x * wide, camera.right.y * wide, camera.right.z * wide, 0);
         vec4(f + 160, camera.up.x / lens, camera.up.y / lens, camera.up.z / lens, 0);
@@ -324,6 +339,9 @@ export class Gfx {
         let p = changetype<usize>(this.post);
         vec4(p, <f32>this.canvas.width, rows, flash, Mathf.max(rows / 1688 * 3.0, 1));
         vec4(p + 16, camera.near, camera.far, focus, blur);
+        vec4(p + 32, this.burstX, this.burstY, this.burst, this.burstAge);
+        let c = this.burstColor;
+        vec4(p + 48, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 0);
         this.postBuffer.update(0, this.post);
         this.actorBuffer.update(0, this.actors);
         this.netBuffer.update(0, net.lines);
@@ -361,6 +379,10 @@ export class Gfx {
         pass.setPipeline(this.backPipe);
         pass.setBindGroup(0, this.frameGroup!);
         pass.draw(3);
+        if (this.ghostCount > 0) {
+            this.drawGhosts(pass, this.ghostDepthPipe);
+            this.drawGhosts(pass, this.ghostPipe);
+        }
         pass.setPipeline(this.netPipe);
         pass.setBindGroup(0, this.frameGroup!);
         pass.setVertexBuffer(0, this.netBuffer);
@@ -378,6 +400,15 @@ export class Gfx {
             pass.draw(6, <u32>this.fxCount);
         }
         pass.finish();
+    }
+
+    private drawGhosts(pass: GPURenderPass, pipe: GPUPipeline): void {
+        pass.setPipeline(pipe);
+        pass.setBindGroup(0, this.frameGroup!);
+        for (let i = 0; i < this.ghostCount; i++) {
+            pass.setBindGroup(1, this.actorGroup, this.offsets[kSlots + i]);
+            this.meshes[1]!.draw(pass);
+        }
     }
 
     private drawActors(pass: GPURenderPass, group: GPUBindGroup): void {
@@ -400,7 +431,7 @@ export function vec4(at: usize, x: f32, y: f32, z: f32, w: f32): void {
 
 // A pipeline of the scene pass. See-through ones leave depth and ids alone.
 function pipe(shader: GPUShaderModule, vs: string, fs: string, buffers: Array<GPUVertexBufferLayout>,
-              groups: Array<GPUBindGroupLayout?>, solid: bool, blend: bool): GPUPipeline {
+              groups: Array<GPUBindGroupLayout?>, solid: bool, blend: bool, paint: bool = true): GPUPipeline {
     let desc = new GPUPipelineDesc();
     desc.vertexModule = shader;
     desc.vertexEntryPoint = vs;
@@ -415,6 +446,9 @@ function pipe(shader: GPUShaderModule, vs: string, fs: string, buffers: Array<GP
         state.dstColor = BlendFactor.oneMinusSrcAlpha;
         target.blend = state;
         target.writeMask = <u32>ColorWriteMask.red | <u32>ColorWriteMask.green | <u32>ColorWriteMask.blue;
+    }
+    if (!paint) {
+        target.writeMask = 0;
     }
     desc.colorTargets = [target];
     let depth = new GPUDepthStencilDesc();

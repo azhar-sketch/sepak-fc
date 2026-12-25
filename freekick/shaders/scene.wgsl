@@ -6,7 +6,7 @@ struct Frame {
     cam: vec4<f32>,     // xyz eye
     params: vec4<f32>,  // time, crowd excitement, canvas w, canvas h
     region: vec4<f32>,  // shadow map: centre x, centre z, half x, half z
-    bake: vec4<f32>,    // z: pixels a metre covers at 1 m
+    bake: vec4<f32>,    // near, far; pixels a metre covers at 1 m
     right: vec4<f32>,   // camera axes, scaled by the lens
     up: vec4<f32>,
     fwd: vec4<f32>,
@@ -402,6 +402,44 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     o += vec3<f32>(0.02, 0.05, 0.01) * smoothstep(0.1, -0.8, n.y);
     o = mix(o, o * vec3<f32>(0.30, 0.22, 0.30), ink);
     return vec4<f32>(o, i.mat.y / 255.0);
+}
+
+// ---- What the kicker leaves behind ----
+struct GOut { @invariant @builtin(position) clip: vec4<f32>, @location(0) world: vec3<f32>, @location(1) n: vec3<f32>, @location(2) @interpolate(flat) slot: f32 };
+
+@vertex fn vsGhost(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
+                   @location(2) skin: vec4<u32>, @location(3) data: vec4<u32>) -> GOut {
+    let w = f32(skin.z) / 255.0;
+    let b0 = A.bones[skin.x];
+    let b1 = A.bones[skin.y];
+    var world = (b0 * vec4<f32>(pos, 1.0)).xyz * w + (b1 * vec4<f32>(pos, 1.0)).xyz * (1.0 - w);
+    world += A.sway.xyz * f32(skin.w) / 255.0;
+    // It falls behind a little more than he really left it.
+    world += A.pal[10].xyz * (A.info.z * 0.75);
+    var o: GOut;
+    o.clip = F.vp * vec4<f32>(world, 1.0);
+    // It stays where it is on the screen, but its depth is moved behind him:
+    // info holds its own distance and the one to be drawn at.
+    let d = A.info.y + (o.clip.w - A.info.x) * 0.08;
+    o.clip.z = (F.bake.y - F.bake.x * F.bake.y / d) / (F.bake.y - F.bake.x) * o.clip.w;
+    o.world = world;
+    o.n = (b0 * vec4<f32>(nrm, 0.0)).xyz * w + (b1 * vec4<f32>(nrm, 0.0)).xyz * (1.0 - w);
+    o.slot = f32(data.x);
+    return o;
+}
+
+@fragment fn fsGhost(i: GOut) -> @location(0) vec4<f32> {
+    if (i.world.y < 0.0) { discard; }
+    let n = normalize(i.n);
+    let view = normalize(F.cam.xyz - i.world);
+    let tint = A.pal[11].rgb;
+    let slot = i32(i.slot + 0.5);
+    // Two flat tones and a bright rim. A little of the kit stays while it is new.
+    var c = tint * select(0.74, 1.08, dot(n, F.light.xyz) > 0.05);
+    if (slot > 0 && slot < 10) { c = mix(c, A.pal[slot].rgb, 0.22 * (1.0 - A.info.z)); }
+    let rim = smoothstep(0.45, 0.80, 1.0 - abs(dot(n, view)));
+    c = mix(c, mix(tint, vec3<f32>(1.0), 0.75), rim);
+    return vec4<f32>(c, A.sway.w * mix(0.80, 0.95, rim));
 }
 
 // ---- The crowd ----

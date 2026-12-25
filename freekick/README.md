@@ -20,7 +20,8 @@ The window shows the FPS in its stats strip. Make it phone shaped with
   longer pull is a harder shot.
 - The ball ends up where the arrow points. Curve and trivela swing out wide
   first and bend back onto that line.
-- The wheel picks curve, knuckle, power, chip or trivela.
+- The wheel picks curve, knuckle, power, chip or trivela. Each has its own
+  colour for the shapes the kicker leaves behind and the flash of the strike.
 - Left / Right switches the kicking foot, which also flips the bend.
 - The tags at the top change the taker's hair (10 cuts), run-up (8, each with
   its own stance and strike) and celebration (16, or a surprise). Tap the right half for the next one,
@@ -46,6 +47,7 @@ The window shows the FPS in its stats strip. Make it phone shaped with
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
+| `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |
 | `gfx.as`, `camera.as`, `shaders/` | 3D drawing, cel shading, ink lines, soft focus |
 | `cine.as` | The camera of a celebration |
 | `hud.as` | Wheel, foot switch, arrow, titles |

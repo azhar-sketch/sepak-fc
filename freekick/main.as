@@ -11,6 +11,7 @@ import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
 import { Cine } from "./cine";
 import { Fx } from "./fx";
+import { Ghosts, kShotColors } from "./ghost";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
 import { Hud } from "./hud";
@@ -27,6 +28,7 @@ const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
 const kPullMax: f32 = 170;
 const kTrail: i32 = 150;
+const kBurst: f32 = 0.42; // seconds the burst of a strike lasts
 
 export class Main extends Layout {
     gfx: Gfx? = null;
@@ -36,6 +38,8 @@ export class Main extends Layout {
     papered: bool = false;
     dug: f32 = 0;
     fx: Fx = new Fx();
+    ghosts: Ghosts = new Ghosts();
+    burst: f32 = 9;    // since the strike, in seconds
     ball: Ball = new Ball();
     coming: Ball = new Ball(); // the flight worked out before the run-up
     net: Net = new Net();
@@ -120,6 +124,8 @@ export class Main extends Layout {
     reset(): void {
         this.ball.place(kSpotX, this.spotZ);
         this.cast.reset(false);
+        this.ghosts.clear(this.cast.kicker);
+        this.burst = 9;
         this.phase = Phase.aim;
         this.power = 0;
         this.age = 0;
@@ -262,6 +268,7 @@ export class Main extends Layout {
         this.fx.turf(this.ball.pos, Vector.xyz(this.ball.vel.x, 0, this.ball.vel.z).normalized(), 26);
         this.phase = Phase.fly;
         this.age = 0;
+        this.burst = 0;
     }
 
     // ---- Time ----
@@ -280,6 +287,13 @@ export class Main extends Layout {
         this.age += dt;
         let held = this.cast.held;
         this.cast.advance(dt, hud.rightFoot, this.ball, hud.aiming ? this.power : 0);
+        this.burst += real;
+        if (this.phase == Phase.aim) {
+            // Another foot or run-up puts him elsewhere: that is no run.
+            this.ghosts.clear(this.cast.kicker);
+        } else {
+            this.ghosts.advance(dt, this.cast.kicker, this.cast.since, <i32>hud.shot);
+        }
         if (this.phase == Phase.run && this.cast.since >= 0) {
             this.strike();
         }
@@ -441,6 +455,8 @@ export class Main extends Layout {
         gfx.fxCount = 0;
         this.placeBall(gfx);
         this.cast.write(gfx);
+        this.ghosts.draw(gfx, this.cine.camera, this.cast.kicker);
+        this.placeBurst(gfx, <i32>hud.shot);
         this.drawTrail(gfx);
         this.fx.draw(gfx);
         gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, this.cine.focus, this.cine.mix);
@@ -460,6 +476,20 @@ export class Main extends Layout {
         vec4(at + 48, b.pos.x, b.pos.y, b.pos.z, 1);
         vec4(at + 1024, 40, 0, 0, 0);
         vec4(at + 1040, 0, 0, 0, 0);
+    }
+
+    // The burst starts where the ball lay, harder for a harder shot.
+    placeBurst(gfx: Gfx, shot: i32): void {
+        let t = this.burst / kBurst;
+        gfx.burst = t < 1 ? 0.70 + 0.30 * this.power : 0;
+        if (t >= 1) {
+            return;
+        }
+        let at = this.cine.camera.project(Vector.xyz(kSpotX, kBallRadius, this.spotZ));
+        gfx.burstX = at.x / gfx.pixel;
+        gfx.burstY = at.y / gfx.pixel;
+        gfx.burstAge = t;
+        gfx.burstColor = kShotColors[shot];
     }
 
     // One brush streak that thins out and turns from white to sea green.
