@@ -265,7 +265,8 @@ export function buildGround(m: Mesh, g: Ground, club: i32): Counts {
     buildGoal(m, false);
     buildGoal(m, true);
     c.goals = <u32>m.index.length;
-    boards(m, g.colors, g.chants);
+    let door = spot(g, g.tunnel, 0.5 + g.tunnelAt / length(g, g.tunnel), 0, 0);
+    boards(m, g.colors, g.chants, g.tunnel == 2 ? 3 : 2, door.z);
     buildFlags(m, g.colors[0]);
     tunnel(m, g, club);
     let order: Array<i32> = [6, 7, 0, 1, 2, 3, 4, 5];
@@ -318,11 +319,19 @@ function part(m: Mesh, g: Ground, part: i32, club: i32): void {
             let t = <f32>b / <f32>blocks;
             let rows = rowsAt(g, s, i, part, t);
             let half = 0.36 / (bent ? 12 + tier.out : length(g, part));
+            let first = 0;
+            if (i == 0 && part == g.tunnel && Mathf.abs((t - 0.5) * length(g, part) - g.tunnelAt) < 2.6) { // over the tunnel
+                while (first < rows - 1 && tier.out + <f32>first * tier.deep < 5.4 && tier.y + <f32>first * tier.high < 4.0) {
+                    first++;
+                }
+            }
+            let near = tier.out + <f32>first * tier.deep;
+            let low = tier.y + <f32>first * tier.high + 0.03;
             let far = tier.out + <f32>(rows - 1) * tier.deep;
             let high = tier.y + <f32>(rows - 1) * tier.high + 0.03;
             let a = clamp01(t - half);
             let z = clamp01(t + half);
-            m.quad(spot(g, part, a, tier.out, tier.y + 0.03), spot(g, part, z, tier.out, tier.y + 0.03), spot(g, part, z, far, high), spot(g, part, a, far, high), concrete, pack(Stuff.stairs, 4, 0, shade));
+            m.quad(spot(g, part, a, near, low), spot(g, part, z, near, low), spot(g, part, z, far, high), spot(g, part, a, far, high), concrete, pack(Stuff.stairs, 4, 0, shade));
         }
     }
     if (s.sign != Sign.none && s.tiers.length > 1) {
@@ -713,6 +722,7 @@ export class Block {
     at: Vector = Vector.xyz(0, 0, 0);
     wide: f32 = 0;        // everybody is within this many metres of its middle
     near: bool = false;   // in the end behind the camera of a match
+    legs: bool = false;   // seen down to their feet
 }
 
 function blocksIn(g: Ground, part: i32): i32 {

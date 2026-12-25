@@ -40,7 +40,7 @@ export class Event {
 }
 
 // x from -1 to 1, and how far up the pitch from 0 to 1, at rest.
-const kShape: Array<f32> = [
+export const kShape: Array<f32> = [
     0, 0.02, -0.74, 0.22, -0.26, 0.17, 0.26, 0.17, 0.74, 0.22, -0.50, 0.40, 0, 0.35, 0.50, 0.40, -0.66, 0.60, 0, 0.64, 0.66, 0.60,
 ];
 export const kNumbers: Array<i32> = [1, 2, 5, 4, 3, 8, 6, 7, 11, 10, 9];

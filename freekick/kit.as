@@ -9,6 +9,7 @@ export class Look {
     sleeve: Sleeve;
     wrap: Wrap;
     socks: Socks;
+    trousers: bool = false; // long ones, for a day off the pitch
 
     constructor(sleeve: Sleeve = Sleeve.short, wrap: Wrap = Wrap.none, socks: Socks = Socks.full) {
         this.sleeve = sleeve;

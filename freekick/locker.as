@@ -186,7 +186,7 @@ export class Locker {
         r.restore();
     }
 
-    private badge(r: Renderer, i: i32, x: f32, y: f32, size: f32): void {
+    badge(r: Renderer, i: i32, x: f32, y: f32, size: f32): void {
         let image = this.badges;
         if (image == null || image.width == 0) {
             return;
@@ -204,7 +204,7 @@ export class Locker {
     }
 
     // A small shirt with its shorts.
-    private shirt(r: Renderer, kit: Kit, x: f32, y: f32): void {
+    shirt(r: Renderer, kit: Kit, x: f32, y: f32): void {
         r.save();
         r.transform(Mat2D.withTranslation(x, y));
         let p = this.path;

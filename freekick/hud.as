@@ -8,6 +8,7 @@ import { Renderer } from "rive/renderer";
 import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
 import { DuelHud } from "./duelhud";
+import { FilmHud } from "./filmhud";
 import { MatchHud } from "./matchhud";
 import { Look } from "./kit";
 import { Locker } from "./locker";
@@ -106,6 +107,8 @@ export class Hud {
     duel: DuelHud;
     match: MatchHud;
     locker: Locker;
+    film: FilmHud;
+    before: bool = false; // the screen before a match: of the tags only the scene
     kit: i32 = 0;
     look: Look = new Look();
     cinema: f32 = 0;     // 0 to 1: bars like in a film
@@ -142,6 +145,7 @@ export class Hud {
         this.duel = new DuelHud(font);
         this.match = new MatchHud(font, bold);
         this.locker = new Locker(font);
+        this.film = new FilmHud(font, bold);
         this.moveName = new Label(font, 34);
         this.ten = new Label(bold, 40);
         this.ten.set("10");
@@ -233,7 +237,7 @@ export class Hud {
     // half, which goes back; 0 for none.
     tagAt(p: Vector): i32 {
         let k = this.k;
-        for (let i = 0; i < 4; i++) {
+        for (let i = this.before ? 3 : 0; i < 4; i++) {
             let x = p.x - this.tagX(i);
             let y = p.y - this.tagY(i);
             if (Mathf.abs(x) < 88 * k && y > -34 * k && y < 23 * k) {
@@ -334,16 +338,18 @@ export class Hud {
                 this.drawWheel(r);
                 this.drawFoot(r);
             }
-            if (this.tags) {
+            if (this.tags && !this.before) {
                 this.locker.drawDoor(r, this, this.ink, this.kit);
             }
             r.restore();
             r.save();
             r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 150 * this.k));
             if (this.tags) {
-                this.drawTag(r, 0, this.hairTitle, this.hair);
-                this.drawTag(r, 1, this.runTitle, this.run);
-                this.drawTag(r, 2, this.partyTitle, this.party);
+                if (!this.before) {
+                    this.drawTag(r, 0, this.hairTitle, this.hair);
+                    this.drawTag(r, 1, this.runTitle, this.run);
+                    this.drawTag(r, 2, this.partyTitle, this.party);
+                }
                 this.drawTag(r, 3, this.playTitle, this.play, kGold);
                 this.drawSound(r);
             }

@@ -133,6 +133,9 @@ After a mistake the result says what would have been right.
 | `officials.as` | Where the referee and his assistants run, and what they signal (`rules_test.as` tests offside, cards and the three of them) |
 | `refview.as` | Their black kit, flags, cards and signals |
 | `matchview.as` | The twenty-two bodies, the camera over the play, the film of a goal |
+| `film.as`, `filmhud.as` | The screen before a match, the film of a match day (bus, police, fly-over, team sheets, tunnel) and the film of a new signing (old locker, airport, press, contract signed with a finger, tunnel, cups, giant shirt); the second file writes on top (`film_test.as` tests shots, odds and grounds) |
+| `sets.as`, `props.as` | Where the films are shot: street, airport, press room, locker, boards; and the bus, police car, cups, trolley and shirt in them |
+| `grounds.as`, `signs.as`, `tools/signs.py` | The home of each club, modelled after the real one: Stamford Bridge, Etihad Stadium, Anfield, Old Trafford, Emirates Stadium, and a home ground of our own; and every word on their walls |
 | `game.as`, `matchhud.as` | A match from kick-off to the last card; score, arrows, map, statistics |
 | `arena.as`, `tools/turf.py` | Stadium and crowd of the match, and its painted grass |
 | `physics.as` | Ball flight, spin, bounces (`physics_test.as` tests it) |

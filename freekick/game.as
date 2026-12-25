@@ -115,6 +115,12 @@ export class Game {
         this.view.advance(0);
     }
 
+    // The next club you can play against.
+    against(gfx: Gfx, kit: i32): void {
+        this.other = rival(kit, this.other);
+        this.wear(gfx, kit);
+    }
+
     // Shirts, and your own number ten as he left the locker.
     wear(gfx: Gfx, kit: i32): void {
         let v = this.view;

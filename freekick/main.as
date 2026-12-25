@@ -12,14 +12,17 @@ import { Bone } from "./body";
 import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
 import { Cine } from "./cine";
+import { Film, Reel, Day, Deal } from "./film";
+import { Tap } from "./filmhud";
 import { Fx } from "./fx";
 import { Game } from "./game";
 import { Ghosts, kShotColors } from "./ghost";
 import { Gfx, MeshBuffers, kInfo, kSway, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
 import { Hud, kCoral, kTeal } from "./hud";
-import { Sleeve, Socks, Wrap } from "./kit";
+import { Sleeve, Socks, Wrap, kKits } from "./kit";
 import { Rack } from "./locker";
+import { playerOf } from "./roster";
 import { Chance, Ending, Stage } from "./match";
 import { Actor } from "./actor";
 import { Mesh, pack } from "./mesh";
@@ -31,7 +34,7 @@ import { Act, Duel, News } from "./duel";
 import { Sound } from "./sound";
 import { kRunNames } from "./runup";
 
-enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6 }
+enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5, match = 6, film = 7 }
 
 const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
@@ -62,6 +65,11 @@ export class Main extends Layout {
     scene: i32 = kMatch; // of kScenes
     duel: Duel;
     game: Game;
+    film: Film;
+    tapped: Tap = Tap.none;  // the button under the finger, of a film or before a match
+    was: i32 = 0;            // the kit when the locker was opened
+    met: Array<i32> = [];    // who has signed already
+    counted: bool = false;   // the match is in the club's record
     sound: Sound? = null;
     onSound: bool = false;
     next: bool = false; // the wipe hides the turn to your own goal
@@ -112,6 +120,8 @@ export class Main extends Layout {
         super();
         this.duel = new Duel(this.cast);
         this.game = new Game(this.cast);
+        this.film = new Film(this.game, this.cast);
+        this.film.fx = this.fx;
     }
 
     override init(context: Context): bool {
@@ -126,6 +136,7 @@ export class Main extends Layout {
         this.hud = hud;
         this.sound = new Sound(context);
         this.game.sound = this.sound;
+        this.film.sound = this.sound;
         hud.locker.badges = gfx.badges;
         let ball = new Mesh();
         ball.egg(Vector.xyz(0, 0, 0), kBallRadius, kBallRadius, kBallRadius, 28, 18, pack(0, 0, 255, 0), pack(11, 0, 0, 0));
@@ -154,6 +165,7 @@ export class Main extends Layout {
         this.cine.camera.resize(<f32>width, <f32>height);
         this.duel.camera.resize(<f32>width, <f32>height);
         this.game.resize(<f32>width, <f32>height);
+        this.film.camera.resize(<f32>width, <f32>height);
         let gfx = this.gfx;
         let hud = this.hud;
         if (gfx != null && hud != null) {
@@ -224,6 +236,7 @@ export class Main extends Layout {
             this.phase = Phase.duel;
         }
         this.gfx!.match = this.scene == kMatch;
+        this.setUp();
         this.ghosts.clear(cast.me);
         this.burst = 9;
         this.power = 0;
@@ -249,9 +262,107 @@ export class Main extends Layout {
             hud.duel.over = -1;
             hud.duel.guest = this.visit != Chance.none;
             hud.duel.tip = this.waves == 0;
-            hud.hint = !back && (this.scene > 0 || this.kicks == 0);
+            hud.hint = !back && !hud.before && (this.scene > 0 || this.kicks == 0);
             hud.hintText = this.scene == 0 ? "Pull back anywhere, let go to shoot" : this.scene == kMatch ? this.game.fresh ? "Tap to kick off" : "Tap to play on" : this.scene <= 2 ? "Tap to run at them" : "Tap when you are ready";
         }
+    }
+
+    // The screen before a match: both teams, the cup and the buttons.
+    setUp(): void {
+        let gfx = this.gfx!;
+        let hud = this.hud!;
+        hud.before = this.phase == Phase.match && this.game.fresh && !this.game.playing;
+        if (hud.before) {
+            this.counted = false;
+            this.film.show(gfx, Reel.hub);
+        } else if (this.film.reel != Reel.none) {
+            this.film.stop(gfx);
+        }
+    }
+
+    // One of its buttons.
+    choice(hud: Hud, tap: Tap): void {
+        let gfx = this.gfx!;
+        if (tap == Tap.kit) {
+            this.open();
+        } else if (tap == Tap.rival) {
+            this.game.against(gfx, hud.kit);
+            this.film.show(gfx, Reel.hub);
+        } else if (tap == Tap.sheets || tap == Tap.start) {
+            hud.tags = false;
+            hud.before = false;
+            this.phase = Phase.film;
+            this.film.show(gfx, Reel.day, tap == Tap.sheets ? Day.ours : 0, tap == Tap.sheets ? <i32>Day.both : -1);
+        }
+    }
+
+    // The locker.
+    open(): void {
+        this.was = this.hud!.kit;
+        this.phase = Phase.dress;
+        this.age = 0;
+        this.turn = this.cast.me.facing;
+        this.turning = 0;
+        this.hud!.before = false;
+        this.hud!.tags = false;
+        this.film.stop(this.gfx!);
+    }
+
+    // Out of the locker: into the game, or, for someone new, to his signing.
+    leaveLocker(hud: Hud): void {
+        let id = hud.kit * 100 + this.cast.star;
+        let man = playerOf(hud.kit, this.cast.star);
+        if (man == null || hud.kit == this.was || this.met.includes(id)) {
+            this.reset();
+            return;
+        }
+        this.met.push(id);
+        this.film.star = man;
+        this.film.from = this.was;
+        this.film.club = hud.kit;
+        hud.film.clear();
+        hud.locker.open = 0;
+        hud.tags = false;
+        hud.hint = false;
+        this.phase = Phase.film;
+        this.film.show(this.gfx!, Reel.deal);
+    }
+
+    // A finger on a film: a button, the contract, or on to the next shot.
+    touch(hud: Hud, tap: Tap): void {
+        let f = this.film;
+        if (tap == Tap.skip) {
+            f.skip();
+        } else if (tap == Tap.wipe) {
+            hud.film.clear();
+        } else if (f.reel == Reel.deal && f.shot == Deal.contract) {
+            if (tap == Tap.go && hud.film.named) {
+                this.sound!.cheer();
+                f.next();
+            }
+        } else if (tap == Tap.go || !f.waits) {
+            f.next();
+        }
+        this.sound!.tick();
+    }
+
+    // The film is over.
+    after(hud: Hud): void {
+        let f = this.film;
+        let day = f.reel == Reel.day;
+        let brief = f.brief;
+        f.stop(this.gfx!);
+        hud.wipe = 1;
+        if (!day || brief) {
+            this.reset();
+            return;
+        }
+        this.phase = Phase.match;
+        this.game.wear(this.gfx!, hud.kit);
+        this.game.view.cut();
+        hud.hint = false;
+        hud.tags = false;
+        this.game.start(this.gfx!, hud.kit);
     }
 
     // The camera that is on now, but for a celebration.
@@ -275,6 +386,17 @@ export class Main extends Layout {
             this.choose(hud, hud.locker.at(hud, event.position));
             return;
         }
+        if (this.phase == Phase.film) {
+            if (!this.dragging) {
+                this.dragging = true;
+                this.pointer = event.id;
+                this.tapped = hud.film.under(hud, event.position);
+                if (this.tapped == Tap.paper) {
+                    hud.film.press(event.position * (1 / hud.k));
+                }
+            }
+            return;
+        }
         if (this.phase == Phase.match && this.game.playing) {
             if (this.dragging || this.visit != Chance.none) {
                 return;
@@ -283,6 +405,8 @@ export class Main extends Layout {
             if (g.match.stage == Stage.over) {
                 g.start(this.gfx!, hud.kit);
                 this.idleMatch(hud);
+                this.setUp();
+                hud.hint = false;
             } else if (g.skip(hud)) {
                 return;
             } else if (hud.match.pauseAt(hud, event.position)) {
@@ -330,7 +454,8 @@ export class Main extends Layout {
         this.slice = hud.choosing ? hud.wheelAt(event.position) : -1;
         this.onFoot = hud.choosing && hud.footAt(event.position);
         this.tag = hud.tags ? hud.tagAt(event.position) : 0;
-        this.door = hud.tags && hud.locker.doorAt(hud, event.position);
+        this.door = hud.tags && !hud.before && hud.locker.doorAt(hud, event.position);
+        this.tapped = hud.before ? hud.film.under(hud, event.position) : Tap.none;
         this.onSound = hud.tags && hud.soundAt(event.position);
     }
 
@@ -346,6 +471,12 @@ export class Main extends Layout {
             if (hud.locker.at(hud, event.position) == Rack.none) {
                 this.turn += moved * 0.012;
                 this.turning = clampf(moved * 0.35, -5, 5);
+            }
+            return;
+        }
+        if (this.phase == Phase.film) {
+            if (this.tapped == Tap.paper) {
+                hud.film.drag(event.position * (1 / hud.k));
             }
             return;
         }
@@ -373,6 +504,14 @@ export class Main extends Layout {
         this.finger = event.position;
         this.dragging = false;
         if (this.phase == Phase.dress) {
+            return;
+        }
+        if (this.phase == Phase.film) {
+            if (this.tapped == Tap.paper) {
+                hud.film.lift();
+            } else if (hud.film.under(hud, event.position) == this.tapped) {
+                this.touch(hud, this.tapped);
+            }
             return;
         }
         if (this.phase == Phase.match) {
@@ -413,10 +552,12 @@ export class Main extends Layout {
                 return;
             }
             if (this.door) {
-                this.phase = Phase.dress;
-                this.age = 0;
-                this.turn = this.cast.me.facing;
-                this.turning = 0;
+                this.open();
+            } else if (hud.before && this.tag == 0) {
+                if (this.tapped != Tap.none) {
+                    sound.tick();
+                    this.choice(hud, this.tapped);
+                }
             } else if (this.phase == Phase.match && this.tag == 0) {
                 hud.hint = false;
                 hud.tags = false;
@@ -544,7 +685,7 @@ export class Main extends Layout {
         this.ghosts.clear(k);
         hud.advance(dt, false);
         if (hud.wipe > 0 && hud.wipe <= 1) {
-            this.reset();
+            this.leaveLocker(hud);
         }
     }
 
@@ -684,6 +825,10 @@ export class Main extends Layout {
             this.dress(dt, hud);
             return true;
         }
+        if (this.phase == Phase.film || hud.before) {
+            this.roll(dt, hud, gfx);
+            return true;
+        }
         if (this.phase == Phase.match) {
             this.play(dt, hud);
             return true;
@@ -767,6 +912,23 @@ export class Main extends Layout {
         return true;
     }
 
+    // A film, or the teams before a match.
+    roll(dt: f32, hud: Hud, gfx: Gfx): void {
+        let f = this.film;
+        this.clock += dt;
+        f.advance(dt, gfx);
+        this.joy += (f.joy - this.joy) * Mathf.min(1, dt * 4);
+        this.flash = Mathf.max(0, this.flash - dt * 2.4);
+        this.fx.advance(dt);
+        this.net.advance(dt, Vector.xyz(0, 0, -400), false);
+        hud.cinema = 0;
+        hud.advance(dt, true);
+        hud.match.advance(dt, this.game);
+        if (f.done && this.phase == Phase.film) {
+            this.after(hud);
+        }
+    }
+
     // A match: game.as does the work, the effects are shared with the rest.
     play(real: f32, hud: Hud): void {
         let g = this.game;
@@ -818,6 +980,12 @@ export class Main extends Layout {
         }
         if (g.match.stage != Stage.goal && hud.resultAge > 1.6) {
             hud.result = "";
+        }
+        if (g.match.stage == Stage.over && !this.counted) {
+            this.counted = true;
+            let goals = g.match.goals;
+            hud.film.records[g.view.kits[0]].add(goals[0], goals[1]);
+            hud.film.records[g.view.kits[1]].add(goals[1], goals[0]);
         }
         this.fx.advance(dt);
         hud.cinema = g.view.cine.mix;
@@ -986,6 +1154,10 @@ export class Main extends Layout {
         gfx.fxCount = 0;
         gfx.match = this.phase == Phase.match;
         gfx.whole = false;
+        if (this.phase == Phase.film || hud.before) {
+            this.drawFilm(renderer, gfx, hud);
+            return;
+        }
         // At home on the painted field; every club has a ground of its own.
         gfx.ground = gfx.match || hud.kit > 0;
         if (gfx.ground) {
@@ -1032,6 +1204,30 @@ export class Main extends Layout {
         if (this.scene > 0 && hud.wipe <= 0 && this.phase != Phase.done && this.phase != Phase.dress) {
             hud.duel.draw(renderer, hud, this.duel, this.eye.project(this.duel.ball));
         }
+    }
+
+    drawFilm(renderer: Renderer, gfx: Gfx, hud: Hud): void {
+        let f = this.film;
+        gfx.ground = true;
+        gfx.raise(f.home);
+        gfx.guests = f.reel == Reel.deal ? kKits[f.club].shirt : kKits[this.game.view.kits[1]].shirt;
+        this.placeBall(gfx, f.ball);
+        f.write(gfx);
+        gfx.ghostCount = 0;
+        gfx.burst = 0;
+        gfx.line = 0;
+        this.fx.draw(gfx);
+        gfx.draw(f.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, f.focus, f.blur);
+        renderer.save();
+        renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
+        renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
+        renderer.restore();
+        if (hud.before) {
+            hud.film.drawHub(renderer, hud, this.game);
+        } else {
+            hud.film.draw(renderer, hud, f);
+        }
+        hud.draw(renderer);
     }
 
     drawMatch(renderer: Renderer, gfx: Gfx, hud: Hud): void {

@@ -18,8 +18,11 @@ export function buildFlags(m: Mesh, color: u32): void {
     }
 }
 
+const kDoor: f32 = 2.1;
+
 // Boards round the grass in flat colours; the shader paints shapes on them.
-export function boards(m: Mesh, colors: Array<u32>, chants: Array<Sign>): void {
+// They leave a way open in front of the tunnel: on side `way`, round `door`.
+export function boards(m: Mesh, colors: Array<u32>, chants: Array<Sign>, way: i32 = -1, door: f32 = 0): void {
     let long: f32 = 5.6;
     let high: f32 = 0.92;
     for (let side = 0; side < 4; side++) {
@@ -33,6 +36,18 @@ export function boards(m: Mesh, colors: Array<u32>, chants: Array<Sign>): void {
             let a = from + <f32>i * w;
             let b = a + w - 0.05;
             let color = rgb(colors[(i * 5 + side * 2) % colors.length]);
+            if (side == way && b > door - kDoor && a < door + kDoor) {
+                let bit = pack(1, 7 + i % 2, 0, 0);
+                let lean = (side == 2 ? <f32>-0.14 : 0.14);
+                for (let e = 0; e < 2; e++) {
+                    let p = e == 0 ? a : door + kDoor;
+                    let q = e == 0 ? door - kDoor : b;
+                    if (q - p > 0.4) {
+                        m.quad(Vector.xyz(at, 0, p), Vector.xyz(at, 0, q), Vector.xyz(at + lean, high, q), Vector.xyz(at + lean, high, p), color, bit);
+                    }
+                }
+                continue;
+            }
             let kind = pack(2, 7 + i % 2, (i * 7 + side * 3) % 5, 0);
             // They lean back a little.
             let lean: f32 = 0.14;

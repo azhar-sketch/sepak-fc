@@ -257,8 +257,13 @@ struct SOut {
 @vertex fn vsSet(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
                  @location(2) col: vec4<f32>, @location(3) data: vec4<u32>) -> SOut {
     var o: SOut;
-    o.clip = F.vp * vec4<f32>(pos, 1.0);
-    o.world = pos;
+    var at = pos;
+    if (data.x == 13u && data.w > 0u) {   // cloth in the wind
+        let loose = f32(data.w) / 255.0;
+        at += vec3<f32>(sin(F.params.x * 5.2 + pos.z * 1.9 + loose * 4.0), 0.5 * sin(F.params.x * 4.1 + pos.x * 2.3 + loose * 5.0), sin(F.params.x * 6.0 + pos.x * 1.7 + loose * 4.6)) * 0.13 * loose;
+    }
+    o.clip = F.vp * vec4<f32>(at, 1.0);
+    o.world = at;
     o.n = nrm;
     o.col = col;
     o.mat = vec4<f32>(data);
@@ -420,6 +425,19 @@ fn clock(q: vec2<f32>) -> vec3<f32> {
         if (q.x < 0.27 && q.y < 0.30) {
             c = mix(vec3<f32>(0.96, 0.95, 0.90), vec3<f32>(0.36, 0.48, 0.64), step(q.x, 0.21) * step(q.y, 0.25));
         }
+    } else if (kind == 11) {
+        // Floors: 0 slabs, 1 carpet, 2 flat colour.
+        let g = hash(floor(p.xz / 1.2));
+        if (way == 0) {
+            c *= 0.95 + 0.07 * g;
+            c = mix(c, c * 0.80, max(seam(p.x / 1.2, 0.012, px / 1.2), seam(p.z / 1.2, 0.012, px / 1.2)));
+            let shine = fract((p.x * 0.8 + p.z * 0.35 - F.cam.x) / 3.0);
+            c = mix(c, c * 1.06 + 0.03, step(0.62, shine));
+        } else if (way == 1) {
+            c *= 0.94 + 0.10 * hash(floor(p.xz * 26.0));
+        }
+        c *= mix(vec3<f32>(1.0), vec3<f32>(0.52, 0.50, 0.68), groundShadow(p.xz));
+        return vec4<f32>(c, id);
     } else if (kind == 13) {
         return vec4<f32>(c * (0.80 + 0.30 * smoothstep(-0.4, 0.4, sin(p.x * 3.0 + p.z * 3.0 + F.params.x * 5.0))), id);
     } else if (kind == 14) {
@@ -451,6 +469,7 @@ struct AOut {
     @location(2) rest: vec3<f32>,
     @location(3) restN: vec3<f32>,
     @location(4) @interpolate(flat) mat: vec2<f32>, // slot, id
+    @location(5) uv: vec2<f32>,  // of a picture on a thing
 };
 
 @vertex fn vsActor(@location(0) pos: vec3<f32>, @location(1) nrm: vec3<f32>,
@@ -472,6 +491,7 @@ struct AOut {
     o.rest = pos;
     o.restN = nrm;
     o.mat = vec2<f32>(f32(data.x), A.info.x + f32(data.y));
+    o.uv = vec2<f32>(data.zw) / 255.0;
     return o;
 }
 
@@ -554,7 +574,40 @@ fn shirt(i: AOut) -> vec3<f32> {
     let part = i32(i.mat.y - A.info.x + 0.5);
     if (part > 1) {         // sleeves
         c = A.pal[11].rgb;
+        if (kind == 11 && abs(p.z) < 0.014) { return trim; }
         if (kind > 1) { return c; }
+    }
+    if (kind >= 9) {
+        let ax = abs(p.x);
+        let front = i.restN.z > -0.15 && p.z > -0.02;
+        if (kind == 9 && front) {        // a suit: lapels, a shirt and a tie
+            let v = (p.y - 1.08) * 0.36;
+            if (p.y > 1.08 && ax < v) {
+                c = vec3<f32>(0.97, 0.96, 0.93);
+                if (ax < 0.013 + (1.40 - p.y) * 0.030 || (p.y > 1.375 && ax < 0.022)) { c = trim; }
+            } else if (p.y > 1.08 && ax < v + 0.042 && ax < 0.115) { c = base * 0.72; }
+            else if (ax < 0.004 && p.y < 1.08) { c = base * 0.55; }
+            else if (abs(p.x) < 0.012 && (abs(p.y - 1.03) < 0.010 || abs(p.y - 0.95) < 0.010)) { c = base * 0.45; }
+            else if (p.y > 1.225 && p.y < 1.245 && p.x > 0.075 && p.x < 0.135) { c = vec3<f32>(0.97, 0.96, 0.93); }
+        }
+        if (kind == 10) {                // a vest that is seen from afar
+            if (abs(p.y - 1.00) < 0.028 || abs(p.y - 0.90) < 0.028 || (abs(ax - 0.10) < 0.022 && p.y > 1.0)) { c = vec3<f32>(0.88, 0.90, 0.92); }
+            if (front && ax < 0.005) { c = base * 0.6; }
+            if (p.y > 1.37) { c = trim; }
+        }
+        if (kind == 11 && front) {       // a training top
+            if (ax < 0.006) { c = trim; }
+            if (p.y > 1.255 - ax * 0.55 && p.y < 1.285 - ax * 0.55) { c = trim; }
+        }
+        if (kind == 11 && !front && abs(p.y - 1.20) < 0.018) { c = trim; }
+        if (kind == 11 && front) {
+            let q = (p.xy - vec2<f32>(0.080, 1.185)) / 0.042;
+            if (max(abs(q.x), abs(q.y)) < 1.0) {
+                let b = badge(q, i32(A.info.y + 0.5), length(F.cam.xyz - i.world) / F.bake.z / 0.042);
+                c = c * (1.0 - b.a) + b.rgb;
+            }
+        }
+        return c;
     }
     if (kind == 1) {        // a sash that falls from the shoulder
         let d = p.y - 1.13 + p.x * 0.85 * sign(p.z + 0.0001) + sin(p.x * 30.0) * 0.004;
@@ -777,9 +830,117 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(1.0, 0.99, 0.95);
 }
 
+// ---- Things that move: vehicles, silver, what hands hold ----
+const PANE = vec3<f32>(0.17, 0.24, 0.38);
+
+// Glass with slanting bars of light across it.
+fn pane(u: f32, v: f32) -> vec3<f32> {
+    let bar = fract(u * 0.55 + v * 0.42);
+    return mix(PANE, vec3<f32>(0.52, 0.70, 0.84), step(0.60, bar) * 0.75 + step(0.50, bar) * step(bar, 0.54) * 0.5);
+}
+
+// A coach in the club's colours; `p` and `n` are at rest, its nose at +z.
+fn coach(p: vec3<f32>, n: vec3<f32>, away: f32) -> vec4<f32> { // the last says how flat it is lit
+    let base = A.pal[1].rgb;
+    let trim = A.pal[2].rgb;
+    let dark = vec3<f32>(0.12, 0.13, 0.20);
+    if (n.y > 0.80) { return vec4<f32>(mix(base, vec3<f32>(1.0), 0.12), 0.0); }
+    if (n.z > 0.62) {
+        if (p.y > 2.74 && p.y < 3.04 && abs(p.x) < 0.80) { return vec4<f32>(mix(dark, vec3<f32>(1.0, 0.80, 0.30), step(abs(p.y - 2.89), 0.07) * step(0.35, fract(p.x * 9.0)) * step(abs(p.x), 0.66)), 1.0); }
+        if (p.y > 1.48 && p.y < 3.10) { return vec4<f32>(select(pane(p.x, p.y), dark, abs(p.x) < 0.012), 1.0); }
+        if (abs(p.y - 0.80) < 0.12 && abs(p.x) > 0.62 && abs(p.x) < 1.02) { return vec4<f32>(1.0, 0.97, 0.80, 1.0); }
+        if (abs(p.y - 1.38) < 0.035) { return vec4<f32>(trim, 0.0); }
+        return vec4<f32>(base, 0.0);
+    }
+    if (n.z < -0.62) {
+        if (p.y > 1.95 && p.y < 2.92 && abs(p.x) < 1.02) { return vec4<f32>(pane(p.x, p.y), 1.0); }
+        if (abs(p.x) > 0.86 && p.y > 0.95 && p.y < 1.55) { return vec4<f32>(select(vec3<f32>(0.92, 0.12, 0.12), vec3<f32>(1.0, 0.62, 0.15), p.y > 1.36), 1.0); }
+        if (abs(p.y - 0.70) < 0.07 && abs(p.x) < 0.30) { return vec4<f32>(0.96, 0.92, 0.60, 0.5); }
+        if (abs(p.y - 1.74) < 0.05) { return vec4<f32>(trim, 0.0); }
+        return vec4<f32>(base, 0.0);
+    }
+    // The wheels sit in dark arches.
+    if (min(length(vec2<f32>(p.z - 3.75, p.y - 0.50)), length(vec2<f32>(p.z + 3.35, p.y - 0.50))) < 0.64) { return vec4<f32>(dark, 0.0); }
+    if (p.y > 1.60 && p.y < 2.84 && p.z > -5.55) {
+        let f = abs(fract((p.z + 0.725) / 1.45) - 0.5);
+        if (f > 0.475 + 0.010 && p.z < 5.0) { return vec4<f32>(dark, 0.0); }
+        return vec4<f32>(pane(p.z, p.y), 1.0);
+    }
+    // A wave of the second colour runs back and up from the nose.
+    let w = 1.36 + 0.16 * sin(p.z * 0.42 + 0.6);
+    if (abs(p.y - w) < 0.075) { return vec4<f32>(trim, 0.0); }
+    if (p.y > 2.84 && abs(p.y - 2.97) < 0.03) { return vec4<f32>(trim, 0.0); }
+    if (p.z < -3.9 && fract((p.y * 0.8 + p.z) * 1.7) < 0.30 && p.y > 0.5) { return vec4<f32>(mix(base, vec3<f32>(1.0), 0.18), 0.0); }
+    return vec4<f32>(base, 0.0);
+}
+
+fn police(p: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
+    let dark = vec3<f32>(0.12, 0.13, 0.20);
+    let up = p.y > 0.985 && p.z > -2.05 && p.z < 1.2;
+    if (up && n.y < 0.86 && p.y < 1.42) {
+        if (abs(n.x) > 0.6 && (abs(p.z + 0.45) < 0.045 || p.z > 0.80 || p.z < -1.62)) { return vec4<f32>(0.96, 0.96, 0.95, 0.0); }
+        return vec4<f32>(pane(p.x + p.z, p.y * 2.0), 1.0);
+    }
+    if (n.z > 0.45 && abs(p.y - 0.60) < 0.075 && abs(p.x) > 0.44) { return vec4<f32>(1.0, 0.97, 0.84, 1.0); }
+    if (n.z > 0.45 && p.y < 0.58 && p.y > 0.42 && abs(p.x) < 0.36) { return vec4<f32>(dark, 0.0); }
+    if (n.z < -0.45 && abs(p.y - 0.76) < 0.07 && abs(p.x) > 0.46) { return vec4<f32>(0.92, 0.12, 0.12, 1.0); }
+    if (min(length(vec2<f32>(p.z - 1.42, p.y - 0.33)), length(vec2<f32>(p.z + 1.38, p.y - 0.33))) < 0.42) { return vec4<f32>(dark, 0.0); }
+    if (abs(n.x) > 0.5 && p.y > 0.50 && p.y < 0.86) { // the checks
+        let k = floor(p.z / 0.36) + floor((p.y - 0.50) / 0.18);
+        return vec4<f32>(select(vec3<f32>(0.93, 0.95, 0.20), vec3<f32>(0.12, 0.30, 0.78), abs(k % 2.0) > 0.5), 0.0);
+    }
+    return vec4<f32>(0.96, 0.96, 0.95, 0.0);
+}
+
+fn thing(i: AOut, slot: i32, fine: vec2<f32>) -> vec4<f32> {
+    let view = normalize(F.cam.xyz - i.world);
+    var n = normalize(i.n);
+    n = select(n, -n, dot(n, view) < 0.0);
+    let lit = dot(n, F.light.xyz);
+    var c = vec3<f32>(1.0);
+    var flat_ = 0.0;
+    if (slot < 34) { c = A.pal[slot - 20].rgb; }
+    if (slot == 34) {
+        // Bands of light run round polished metal.
+        c = A.pal[9].rgb;
+        let r = reflect(-view, n);
+        let k = r.y * 2.2 + r.x * 1.3;
+        c = mix(c * vec3<f32>(0.58, 0.46, 0.44), c, smoothstep(-0.55, -0.45, k));
+        c = mix(c, c * 1.18 + 0.10, smoothstep(0.55, 0.62, k));
+        c = mix(c, vec3<f32>(1.0, 0.99, 0.92), smoothstep(1.55, 1.62, k) * step(k, 2.25));
+        flat_ = 0.85;
+    } else if (slot == 35) { c = pane(i.rest.x + i.rest.z, i.rest.y); flat_ = 1.0; }
+    else if (slot == 36) { c = A.pal[7].rgb; flat_ = 1.0; }
+    else if (slot == 37 || slot == 38) {
+        var q = vec4<f32>(0.0);
+        if (slot == 37) { q = coach(i.rest, normalize(i.restN), length(F.cam.xyz - i.world)); } else { q = police(i.rest, normalize(i.restN)); }
+        c = q.rgb;
+        flat_ = q.a;
+    } else if (slot == 39) {
+        let on = step(0.5, fract(F.params.x * 2.6 + i.uv.x * 0.5));
+        c = mix(vec3<f32>(0.10, 0.20, 0.55), vec3<f32>(0.45, 0.80, 1.0), on);
+        flat_ = 1.0;
+    } else if (slot == 40) {
+        let a = averaged(badgeTex, vec2<f32>((clamp(i.uv.x, 0.01, 0.99) + A.info.z) / BADGES, clamp(i.uv.y, 0.01, 0.99)), vec2<f32>(fine.x / BADGES, fine.y));
+        if (a.a < 0.5) { discard; }
+        c = a.rgb / a.a;
+        flat_ = 0.7;
+    } else if (slot == 41) {
+        let row = i.mat.y - A.info.x;
+        let a = averaged(signTex, vec2<f32>(i.uv.x, (row + clamp(i.uv.y, 0.02, 0.98)) / SIGNS), vec2<f32>(fine.x, fine.y / SIGNS)).r;
+        if (a < 0.42) { discard; }
+        c = A.pal[10].rgb;
+        flat_ = 0.7;
+    }
+    let o = mix(c * vec3<f32>(0.62, 0.60, 0.76), c * vec3<f32>(1.05, 1.02, 0.96), max(smoothstep(-0.04, 0.06, lit), flat_));
+    return vec4<f32>(o, select(i.mat.y, A.info.x + 5.0, slot == 41) / 255.0);
+}
+
 @fragment fn fsActor(i: AOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let fine = fwidth(i.uv);
     if (i.world.y < 0.0) { discard; }
     let slot = i32(i.mat.x + 0.5);
+    if (slot >= 20) { return thing(i, slot, fine); }
     let view = normalize(F.cam.xyz - i.world);
     let p = i.rest;
     var n = normalize(i.n);
@@ -789,6 +950,7 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     if (slot == 17) { c = vec3<f32>(0.99, 0.98, 0.95); }
     if (slot == 18) { c = A.pal[13].rgb; }
     let club = i32(A.info.z + 0.5);
+    if (club >= 9 && slot == 12) { c = A.pal[3].rgb; }   // trousers
     var bias = 0.0;      // pushes a spot into the light or the shade
     var ink = 0.0;
     if (slot == 0) {

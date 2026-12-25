@@ -79,6 +79,26 @@ export class Mesh {
         this.smooth(firstVertex, firstIndex);
     }
 
+    // Takes in all of another one, turned half round and moved to `at`.
+    join(other: Mesh, at: Vector): void {
+        let first = this.vertexCount;
+        for (let i: u32 = 0; i < other.vertexCount; i++) {
+            let k = <i32>i * 8;
+            let p = other.position(i);
+            for (let j = 0; j < 8; j++) {
+                this.verts.push(other.verts[k + j]);
+            }
+            this.move(first + i, Vector.xyz(at.x - p.x, at.y + p.y, at.z - p.z));
+            for (let j = 3; j < 6; j += 2) {
+                let at2 = <i32>(first + i) * 8 + j;
+                this.verts[at2] = reinterpret<u32>(-reinterpret<f32>(this.verts[at2]));
+            }
+        }
+        for (let i = 0; i < other.index.length; i++) {
+            this.index.push(other.index[i] + first);
+        }
+    }
+
     private addNormal(i: u32, n: Vector): void {
         let k = <i32>i * 8 + 3;
         this.verts[k] = reinterpret<u32>(reinterpret<f32>(this.verts[k]) + n.x);

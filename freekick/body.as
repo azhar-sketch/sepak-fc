@@ -56,7 +56,11 @@ export function buildBody(m: Mesh, hair: Hair, glove: bool, look: Look, shape: S
     for (let i = 0; i < 2; i++) {
         let s: f32 = i == 0 ? 1 : -1;
         arm(m, s, i, glove, look.sleeve, look.wrap == Wrap.both || look.wrap == (i == 0 ? Wrap.left : Wrap.right));
-        leg(m, s, i, look.socks);
+        if (look.trousers) {
+            trouser(m, s, i);
+        } else {
+            leg(m, s, i, look.socks);
+        }
     }
 }
 
@@ -280,6 +284,34 @@ function leg(m: Mesh, s: f32, side: i32, socks: Socks): void {
     }
     knit.push(ring(sx, 0.090, 0, 0.041, 0.046, low, sock));
     m.loft(knit, 14, true, true);
+    boot(m, side, sx, foot);
+}
+
+// A long leg of cloth, straight down to the shoe.
+function trouser(m: Mesh, s: f32, side: i32): void {
+    let thigh = side == 0 ? Bone.thighL : Bone.thighR;
+    let shin = side == 0 ? Bone.shinL : Bone.shinR;
+    let x = s * 0.086;
+    let cloth = pack(sShorts, 9 + side, 0, 0);
+    let low = pack(shin, shin, 255, 0);
+    m.loft([
+        ring(x, 0.930, 0, 0.070, 0.082, pack(Bone.hips, thigh, 210, 0), cloth),
+        ring(x, 0.850, 0, 0.086, 0.100, pack(Bone.hips, thigh, 120, 0), cloth),
+        ring(x, 0.770, 0, 0.088, 0.101, pack(thigh, Bone.hips, 235, 0), cloth),
+        ring(x, 0.660, 0.002, 0.081, 0.092, pack(thigh, thigh, 255, 0), cloth),
+        ring(x, 0.565, 0.004, 0.074, 0.083, pack(thigh, shin, 246, 0), cloth),
+        ring(x, 0.503, 0.006, 0.071, 0.079, pack(thigh, shin, 160, 0), cloth),
+        ring(x, 0.444, 0.002, 0.070, 0.077, pack(shin, thigh, 206, 0), cloth),
+        ring(x, 0.360, -0.006, 0.069, 0.076, low, cloth),
+        ring(x, 0.250, -0.006, 0.066, 0.074, low, cloth),
+        ring(x, 0.150, 0, 0.065, 0.074, low, cloth, 0.04),
+        ring(x, 0.070, 0.006, 0.066, 0.078, low, cloth, 0.06),
+        ring(x, 0.074, 0.004, 0.050, 0.058, low, cloth),
+    ], 18, false, true);
+    boot(m, side, x + s * 0.003, side == 0 ? Bone.footL : Bone.footR);
+}
+
+function boot(m: Mesh, side: i32, sx: f32, foot: Bone): void {
     let boot = pack(sBoot, 7 + side, 0, 0);
     let f = pack(foot, foot, 255, 0);
     let zs: StaticArray<f32> = [-0.082, -0.070, -0.030, 0.030, 0.085, 0.130, 0.160, 0.174];

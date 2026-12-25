@@ -294,3 +294,15 @@ export function playerOf(kit: i32, n: i32): Player? {
     let r = kRosters[kit];
     return n >= 0 && n < r.length ? r[n] : null;
 }
+
+// Who stands on the side line for each club, season 2026/27.
+export const kBosses: Array<Player> = [
+    man("Coach", 0, kTan).hair(Hair.crew, 0x6A6670, 0x9A96A0).beard(Beard.moustache, 0.70, 0x6A6670).brows(1.2).years(2),
+    man("Alonso", 0, kFair).hair(Hair.side, 0x4A2E1E, 0x6E4629, 0.72).beard(Beard.short, 0.62, 0x7A4A2A).brows(1.0).eyes(kGreen, 0.92).bones(0.02, 0.03, 1.0, 1.83).years(2),
+    man("Maresca", 0, kOlive).hair(Hair.buzz, 0x8A6A58, 0x8A6A58).beard(Beard.boxed, 0.72, 0x3A2A24).brows(1.2).eyes(kBrown, 0.90).bones(0.04, 0.02, 1.1, 1.82).years(2),
+    man("Iraola", 0, kOlive).hair(Hair.waves, kBlackHair, 0x35231D, 0.70).beard(Beard.stubble, 0.55).brows(1.2, 0.02).eyes(kBrown, 0.92).bones(-0.03, 0.04, 1.05, 1.83).years(2),
+    man("Carrick", 0, kFair).hair(Hair.crew, 0x5E4129, 0x7E5A38, 0.80).beard(Beard.stubble, 0.40, 0x6A472C).brows(1.0, 0, 0x5E4129).eyes(kBlue, 0.90).bones(0.03, 0.02, 1.1, 1.85).years(2),
+    man("Arteta", 0, kOlive).hair(Hair.side, kBlackHair, 0x35231D, 0.85).beard(Beard.stubble, 0.40).brows(1.35, 0.03).eyes(kBrown, 0.92).bones(0.05, 0.03, 1.05, 1.80).years(2),
+];
+// How good each side is, for the card before a match and the odds on it.
+export const kRatings: StaticArray<i32> = [74, 85, 88, 87, 84, 88];

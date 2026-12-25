@@ -18,6 +18,7 @@ import { Camera, kPainted } from "./camera";
 import { Block, Counts, buildGround, buildPeople, kGrounds } from "./grounds";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
+import { Place } from "./sets";
 import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
 
 export const kSlots: i32 = 26;     // the ball, the kicker, four in the wall, the keeper; or a whole match with its three officials
@@ -96,6 +97,9 @@ export class Gfx {
     ground: bool = false;              // a real ground round them instead of the painting
     whole: bool = false;               // with the end that is behind the camera of a match
     guests: u32 = 0xFFFFFF;            // what the visitors among the people wear, 0xRRGGBB
+    film: Array<MeshBuffers?> = [];    // and of a film, while `filming`
+    filming: bool = false;
+    bare: bool = false;                // a room, with no ground round it
     farNet: Net? = null;               // the net at the other end
     shadowX: f32 = 0;                  // the middle of the shadow map in a match
     shadowZ: f32 = 0;
@@ -130,6 +134,9 @@ export class Gfx {
     private blocks: Array<Block> = [];
     private farNetBuffer: GPUBuffer? = null;
     private farLines: ArrayBuffer = new ArrayBuffer(0);
+    private place: MeshBuffers? = null; // what a film puts up
+    private placeFans: GPUBuffer? = null;
+    private placeBlocks: Array<Block> = [];
     private turf: Image;
     private signs: Image;
     private matchGroup: GPUBindGroup? = null;
@@ -244,6 +251,7 @@ export class Gfx {
         for (let i = 0; i < kSlots; i++) {
             this.meshes.push(null);
             this.crew.push(null);
+            this.film.push(null);
         }
         for (let i = 0; i < kSlots + kGhosts; i++) {
             this.offsets.push([<u32>(i * kActorBytes)]);
@@ -327,6 +335,31 @@ export class Gfx {
         this.stands = new GPUBuffer(BufferUsage.vertex, <u32>people.byteLength, people, true);
     }
 
+    // Puts up a place for a film, or with null takes the last one down.
+    stand(p: Place?): void {
+        if (this.place != null) {
+            this.place!.release();
+            this.place = null;
+        }
+        if (this.placeFans != null) {
+            this.placeFans!.release();
+            this.placeFans = null;
+        }
+        this.placeBlocks = [];
+        if (p == null) {
+            return;
+        }
+        this.place = new MeshBuffers(p.mesh);
+        if (p.people.length > 0) {
+            let bytes = p.bytes;
+            this.placeFans = new GPUBuffer(BufferUsage.vertex, <u32>bytes.byteLength, bytes, true);
+            this.placeBlocks = p.blocks;
+        }
+    }
+
+    // The meshes that go with the slots now.
+    private get list(): Array<MeshBuffers?> { return this.filming ? this.film : this.match ? this.crew : this.meshes; }
+
     resize(width: f32, height: f32, scale: f32): void {
         let rows = Mathf.min(Mathf.max(height * scale, kRowsMin), kRowsMax);
         let h = <u32>rows;
@@ -403,7 +436,7 @@ export class Gfx {
         vec4(f + 80, camera.eye.x, camera.eye.y, camera.eye.z, 0);
         vec4(f + 96, time, joy, <f32>this.canvas.width, <f32>this.canvas.height);
         if (this.ground) {
-            vec4(f + 112, this.shadowX, this.shadowZ, this.match ? 12 : 8.5, this.match ? 24 : 16.5);
+            vec4(f + 112, this.shadowX, this.shadowZ, this.match || this.filming ? 12 : 8.5, this.match || this.filming ? 24 : 16.5);
         } else {
             vec4(f + 112, 0, 12.5, 8.5, 16.5);
         }
@@ -440,15 +473,15 @@ export class Gfx {
 
         let stage = this.ground ? this.arena! : this.stage;
         let group = this.ground ? this.matchGroup! : this.frameGroup!;
-        if (this.ground) {
+        if (this.ground && !this.bare) {
             this.turnNet();
         }
         let pass = this.canvas.beginRenderPass(this.shadowPass);
-        pass.setPipeline(this.shadowSetPipe);
-        pass.setBindGroup(0, this.shadowFrameGroup);
-        pass.setVertexBuffer(0, stage.vertices);
-        pass.setIndexBuffer(stage.indices, <u32>IndexFormat.uint32);
-        pass.drawIndexed(this.ground ? this.counts.goals : this.goalCount);
+        if (!this.bare) {
+            pass.setPipeline(this.shadowSetPipe);
+            pass.setBindGroup(0, this.shadowFrameGroup);
+            stage.draw(pass, 1, this.ground ? this.counts.goals : this.goalCount);
+        }
         pass.setPipeline(this.shadowActorPipe);
         pass.setBindGroup(0, this.shadowFrameGroup);
         this.drawActors(pass, this.shadowActorGroup);
@@ -467,19 +500,21 @@ export class Gfx {
         }
         pass.setPipeline(this.setPipe);
         pass.setBindGroup(0, group);
-        stage.draw(pass, 1, this.ground && !this.whole ? this.counts.play : 0);
+        if (!this.bare) {
+            stage.draw(pass, 1, this.ground && !this.whole ? this.counts.play : 0);
+        }
+        if (this.filming && this.place != null) {
+            this.place!.draw(pass);
+        }
         pass.setPipeline(this.crowdPipe);
         pass.setBindGroup(0, group);
-        if (this.ground) {
-            for (let i = 0; i < this.blocks.length; i++) {
-                let b = this.blocks[i];
-                if (b.count > 0 && (this.whole || !b.near) && inView(camera, b.at, b.wide)) {
-                    pass.setVertexBuffer(1, this.stands!, <u32>(b.first * kFanStride));
-                    // A longer lens brings them nearer.
-                    let away = (b.at - camera.eye).length() * 3 / camera.lens;
-                    (away < kClose ? this.farFan! : this.card!).draw(pass, <u32>b.count);
-                }
-            }
+        if (this.filming && this.placeFans != null) {
+            this.drawCrowd(pass, camera, this.placeBlocks, this.placeFans!, true);
+        }
+        if (this.bare) {
+            // Nobody else.
+        } else if (this.ground) {
+            this.drawCrowd(pass, camera, this.blocks, this.stands!, this.whole);
         } else {
             pass.setVertexBuffer(1, this.fans);
             this.fan.draw(pass, this.fanCount);
@@ -491,11 +526,13 @@ export class Gfx {
             this.drawGhosts(pass, this.ghostDepthPipe);
             this.drawGhosts(pass, this.ghostPipe);
         }
-        pass.setPipeline(this.netPipe);
-        pass.setBindGroup(0, group);
-        pass.setVertexBuffer(0, this.netBuffer);
-        pass.draw(6, this.netCount);
-        if (this.ground) {
+        if (!this.bare) {
+            pass.setPipeline(this.netPipe);
+            pass.setBindGroup(0, group);
+            pass.setVertexBuffer(0, this.netBuffer);
+            pass.draw(6, this.netCount);
+        }
+        if (this.ground && !this.bare) {
             pass.setVertexBuffer(0, this.farNetBuffer!);
             pass.draw(6, this.netCount);
         }
@@ -512,6 +549,18 @@ export class Gfx {
             pass.draw(6, <u32>this.fxCount);
         }
         pass.finish();
+    }
+
+    private drawCrowd(pass: GPURenderPass, camera: Camera, blocks: Array<Block>, people: GPUBuffer, whole: bool): void {
+        for (let i = 0; i < blocks.length; i++) {
+            let b = blocks[i];
+            if (b.count > 0 && (whole || !b.near) && inView(camera, b.at, b.wide)) {
+                pass.setVertexBuffer(1, people, <u32>(b.first * kFanStride));
+                // A longer lens brings them nearer.
+                let away = (b.at - camera.eye).length() * 3 / camera.lens;
+                (b.legs ? this.fan : away < kClose ? this.farFan! : this.card!).draw(pass, <u32>b.count);
+            }
+        }
     }
 
     // The second net, carried to its end of the pitch.
@@ -534,13 +583,14 @@ export class Gfx {
         pass.setBindGroup(0, this.ground ? this.matchGroup! : this.frameGroup!);
         for (let i = 0; i < this.ghostCount; i++) {
             pass.setBindGroup(1, this.actorGroup, this.offsets[kSlots + i]);
-            (this.match ? this.crew : this.meshes)[this.ghostSlot]!.draw(pass);
+            this.list[this.ghostSlot]!.draw(pass);
         }
     }
 
     private drawActors(pass: GPURenderPass, group: GPUBindGroup): void {
+        let list = this.list;
         for (let i = 0; i < kSlots; i++) {
-            let mesh = this.match ? this.crew[i] : this.meshes[i];
+            let mesh = list[i];
             if (mesh != null && (this.shown >> i & 1) != 0) {
                 pass.setBindGroup(1, group, this.offsets[i]);
                 mesh.draw(pass);
