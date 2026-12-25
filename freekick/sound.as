@@ -67,6 +67,7 @@ class Loop {
 
 export class Sound {
     on: bool = true;
+    away: bool = false; // no crowd here: training, the town, a room
     private names: Array<string> = [];
     private sources: Array<AudioSource?> = [];
     private last: Array<f32> = [];
@@ -133,7 +134,11 @@ export class Sound {
 
     goal(ours: bool): void {
         this.play("jaring", 0.9, 0.5);
-        if (ours) {
+        if (this.away) {
+            if (ours) {
+                this.play("tepuk", 0.35, 4, 0.3);
+            }
+        } else if (ours) {
             this.play("gol", 1, 4, 0.10);
             this.play("sorak", 0.55, 4, 1.4);
         } else {
@@ -141,11 +146,17 @@ export class Sound {
         }
     }
 
-    groan(): void { this.play("keluh", 0.75, 3, 0.12); }
-    relief(): void { this.play("lega", 0.55, 5, 0.1); }
-    cheer(): void { this.play("sorak2", 0.6, 4); }
+    private shout(name: string, volume: f32, gap: f32, wait: f32): void {
+        if (!this.away) {
+            this.play(name, volume, gap, wait);
+        }
+    }
+
+    groan(): void { this.shout("keluh", 0.75, 3, 0.12); }
+    relief(): void { this.shout("lega", 0.55, 5, 0.1); }
+    cheer(): void { this.shout("sorak2", 0.6, 4, 0); }
     clap(): void { this.play("tepuk", 0.6, 4, 0.2); }
-    boo(): void { this.play("boo", 0.7, 5, 0.3); }
+    boo(): void { this.shout("boo", 0.7, 5, 0.3); }
     tick(): void { this.play("ketik", 0.5); }
 
     // Real seconds. `heat` is how much there is to shout about, 0 to 1;
@@ -157,13 +168,13 @@ export class Sound {
         }
         this.heat += (heat - this.heat) * Mathf.min(1, dt * (heat > this.heat ? <f32>2.5 : 0.6));
         this.hush = Mathf.max(0, this.hush - dt);
-        let h = (this.on ? <f32>1 : 0) * (this.hush > 0 ? <f32>0.55 : 1);
+        let h = (this.on && !this.away ? <f32>1 : 0) * (this.hush > 0 ? <f32>0.55 : 1);
         this.crowd.advance(dt, (0.24 + 0.26 * this.heat) * h);
         this.roar.advance(dt, Mathf.max(0, this.heat - 0.22) * 0.75 * h);
         // Drums and singing now and then.
         this.chantAge += dt;
         let c = this.chant;
-        if (song && this.chantAge > this.nextChant && heat < 0.6) {
+        if (song && !this.away && this.chantAge > this.nextChant && heat < 0.6) {
             this.dice++;
             this.chant = this.play("gendang" + (this.dice % 3 + 1).toString(), 0.34, 5);
             this.chantAge = 0;

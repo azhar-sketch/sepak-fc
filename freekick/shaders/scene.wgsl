@@ -286,7 +286,7 @@ fn board(p: vec3<f32>, c: vec3<f32>, which: i32, ends: bool) -> vec3<f32> {
 }
 
 const BADGES: f32 = 6.0;
-const SIGNS: f32 = 24.0;
+const SIGNS: f32 = 34.0;
 
 // How far along a stand something is: 0 across the pitch, 1 along it, 2 round
 // a corner.
@@ -452,6 +452,7 @@ fn clock(q: vec2<f32>) -> vec3<f32> {
         lift = 0.3;
     } else if (kind == 16) {
         let u = along(p, way);
+        if (more == 2) { return vec4<f32>(c, id); } // one pane
         return vec4<f32>(c * (1.0 - 0.35 * seam(u / 1.4, 0.12, px / 1.4)), id);
     } else if (kind == 17) {
         c = mix(c, c * 0.72, seam(p.y / 0.25, 0.14, px / 0.25));

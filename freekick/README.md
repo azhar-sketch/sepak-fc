@@ -65,8 +65,10 @@ number, looks) and live his years, as in Sepak FC:
   they are.
 - **League**: table, scorers, matches, squad.
 - **City**: training (five penalties, corners, free kicks or duels, played for
-  real), rest, food, boots, cars, homes. The car and the home are the ones
-  behind him on the page.
+  real), rest, food, boots, cars, homes. Behind him is the town with its
+  shophouses and trains, and his own car; the mamak when he eats, his bed when
+  he rests, and the inside of each shop. Training is on a training ground, with
+  no crowd. The stadium is kept for matches and the end of a season.
 - **Phone**: Shah the agent with offers, to sign, bargain over or refuse, and
   InstaBola. A move plays the signing film.
 - **Me**: his numbers, his cups, his looks, the end of it.
@@ -164,6 +166,7 @@ After a mistake the result says what would have been right.
 | `matchview.as` | The twenty-two bodies, the camera over the play, the film of a goal |
 | `film.as`, `filmhud.as` | The screen before a match, the film of a match day (bus, police, fly-over, team sheets, tunnel) and the film of a new signing (old locker, airport, press, contract signed with a finger, tunnel, cups, giant shirt); the second file writes on top (`film_test.as` tests shots, odds and grounds) |
 | `sets.as`, `props.as` | Where the films are shot: street, airport, press room, locker, boards; and the bus, police car, cups, trolley and shirt in them |
+| `town.as` | Where he goes in a career: the town, the mamak, the boot shop, the showroom, the hall with the cups, the training ground (`town_test.as` checks them) |
 | `grounds.as`, `signs.as`, `tools/signs.py` | The home of each club, modelled after the real one: Stamford Bridge, Etihad Stadium, Anfield, Old Trafford, Emirates Stadium, and a home ground of our own; and every word on their walls |
 | `game.as`, `matchhud.as` | A match from kick-off to the last card; score, arrows, map, statistics |
 | `arena.as`, `tools/turf.py` | Stadium and crowd of the match, and its painted grass |

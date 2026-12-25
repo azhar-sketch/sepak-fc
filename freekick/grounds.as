@@ -277,7 +277,7 @@ export function buildGround(m: Mesh, g: Ground, club: i32): Counts {
         }
         part(m, g, order[i], club);
     }
-    town(m);
+    houses(m);
     return c;
 }
 
@@ -526,7 +526,7 @@ function tunnel(m: Mesh, g: Ground, club: i32): void {
 
 // ---- The streets round it ----
 
-function town(m: Mesh): void {
+export function houses(m: Mesh): void {
     seed = 31;
     let walls: Array<u32> = [0xB4634A, 0xD8C3A0, 0x8E5440, 0xC98A62, 0xA9A9B4, 0xE2D6BE];
     let tiles: Array<u32> = [0x5A4A56, 0x7A4438, 0x4E5668];

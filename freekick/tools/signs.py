@@ -13,6 +13,9 @@ SIGNS = [
     ("emirates", "EMIRATES STADIUM"), ("arsenal", "ARSENAL"), ("clockEnd", "CLOCK END"), ("chelsea", "CHELSEA"),
     ("city", "MANCHESTER CITY"), ("liverpool", "LIVERPOOL"), ("arrivals", "ARRIVALS"), ("police", "POLICE"),
     ("welcome", "WELCOME"), ("blues", "COME ON CHELSEA"), ("gunners", "COME ON YOU GUNNERS"), ("glory", "GLORY GLORY"),
+    ("mamak", "MAMAK 24 JAM"), ("roti", "ROTI CANAI"), ("kopi", "KOPITIAM"), ("gunting", "KEDAI GUNTING"),
+    ("klinik", "KLINIK"), ("pasar", "PASAR MINI"), ("boots", "KEDAI BUT"), ("autos", "AUTO CITY"),
+    ("training", "TRAINING GROUND"), ("runcit", "KEDAI RUNCIT"),
 ]
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 

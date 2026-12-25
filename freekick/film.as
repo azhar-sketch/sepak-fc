@@ -19,16 +19,17 @@ import { Mesh } from "./mesh";
 import { Ball, clampf } from "./physics";
 import { P, Pose } from "./pose";
 import {
-    Prop, buildCabin, buildCabinet, buildCar, buildCoach, buildCupStand, buildPolice, buildShirt, buildTrolley, kCarAxles, kCoachAxles,
+    Prop, buildCabin, buildCabinet, buildCar, buildCoach, buildCupStand, buildPolice, buildShirt, buildTrain, buildTrolley, kCarAxles, kCoachAxles,
 } from "./props";
 import { Player, kBosses } from "./roster";
+import { bootShop, cityStreet, cupRoom, kCrossZ, mamak, showroom } from "./town";
 import { airport, board, homeRoom, kBoardX, kBoardZ, kStreetTo, lockerRoom, pressRoom, street } from "./sets";
 import { Sign } from "./signs";
 import { Sound } from "./sound";
 
 export enum Reel { none = 0, hub = 1, day = 2, deal = 3, life = 4 }
-export enum Room { locker = 0, street = 1, flat = 2, press = 3, cups = 4, pitch = 5 }
-const kRides: StaticArray<u32> = [0, 0x2FA89F, 0xF2B632, 0x4A5A78, 0xD8402C, 0xF0593A];
+export enum Room { locker = 0, city = 1, flat = 2, press = 3, cups = 4, pitch = 5, mamak = 6, boots = 7, cars = 8, hall = 9 }
+const kRides: StaticArray<u32> = [0, 0x2FA89F, 0xF2B632, 0x4A5A78, 0xD8402C, 0x9BD62E];
 export enum Day { behind = 0, inside = 1, front = 2, low = 3, title = 4, ours = 5, theirs = 6, both = 7, tunnel = 8 }
 export enum Deal {
     locker = 0, arrive = 1, walk = 2, sign = 3, again = 4, press = 5, contract = 6, tunnel = 7, wave = 8, above = 9, cups = 10, tifo = 11,
@@ -139,7 +140,8 @@ export class Film {
     private lifeAt: Vector = Vector.xyz(0, 0, 0);
     private last: i32 = 0;
     private shown: i32 = 0;
-    private bare: bool = false;
+    inside: bool = false; // a room with a roof
+    bare: bool = false;
     private leaving: bool = false;
     private part: i32 = -1;
     private props: Array<Prop> = [];
@@ -185,11 +187,11 @@ export class Film {
         return this.meshes.get(key);
     }
 
-    private body(p: Player, gloves: bool = false): MeshBuffers {
-        let key = "body " + p.name + (<i32>p.cut).toString() + "/" + p.shape.cheek.toString() + "/" + p.shape.beard.toString();
+    private body(p: Player, gloves: bool = false, sleeve: Sleeve = Sleeve.long): MeshBuffers {
+        let key = "body " + p.name + (<i32>p.cut).toString() + "/" + p.shape.cheek.toString() + "/" + p.shape.beard.toString() + "/" + (<i32>sleeve).toString();
         if (!this.meshes.has(key)) {
             let m = new Mesh();
-            buildBody(m, p.cut, gloves, dayClothes(), p.shape);
+            buildBody(m, p.cut, gloves, dayClothes(sleeve), p.shape);
             this.meshes.set(key, new MeshBuffers(m));
         }
         return this.meshes.get(key);
@@ -283,7 +285,7 @@ export class Film {
     // The new man, in a suit, as he travels, or in his shirt.
     private hero(gfx: Gfx, clothes: i32, x: f32, z: f32, facing: f32): Extra {
         let me = this.cast.me;
-        let e = this.enterMan(gfx, 0, clothes == 2 || this.star == null ? gfx.meshes[1]! : this.body(this.star!), x, z, facing);
+        let e = this.enterMan(gfx, 0, clothes == 2 || this.star == null ? gfx.meshes[1]! : this.body(this.star!, false, clothes == 3 ? Sleeve.short : Sleeve.long), x, z, facing);
         e.a.like(me);
         for (let c = 0; c < me.palette.length; c++) {
             e.a.palette[c] = me.palette[c];
@@ -291,7 +293,9 @@ export class Film {
         e.a.number = me.number;
         e.a.pattern = me.pattern;
         if (clothes != 2) {
-            if (clothes == 0) {
+            if (clothes == 3) { // his own: a plain top and jeans
+                this.outfit(e.a, 12, 0xF4EFE4, kKits[this.club].shirt, 0x33466E, 0xF4F1E8);
+            } else if (clothes == 0) {
                 this.outfit(e.a, 9, 0x8E1F4B, 0xF6F3EA, 0xF6F3EA, 0x23202B);
             } else {
                 this.outfit(e.a, 9, 0x7B8494, kKits[this.club].shirt, 0x7B8494, 0x23202B);
@@ -593,25 +597,54 @@ export class Film {
         for (let i = 0; i < this.people.length; i++) {
             this.people[i].a.slot = i + 1;
         }
-        let indoors = room == Room.locker || room == Room.press || room == Room.flat;
-        this.bare = indoors;
-        if (indoors) {
-            this.camera.reach(0.3, 90);
+        this.bare = room != Room.cups && room != Room.pitch;
+        this.inside = this.bare && room != Room.city;
+        if (this.bare) {
+            this.camera.reach(0.3, room == Room.city ? 320 : 90);
         }
         if (fresh) {
-            gfx.stand(room == Room.locker ? lockerRoom(club) : room == Room.press ? pressRoom(club) : room == Room.flat ? homeRoom(this.house, this.shelf) : room == Room.street ? street(club) : null);
+            gfx.stand(room == Room.locker ? lockerRoom(club) : room == Room.press ? pressRoom(club) : room == Room.flat ? homeRoom(this.house, this.shelf) : room == Room.city ? cityStreet()
+                : room == Room.mamak ? mamak() : room == Room.boots ? bootShop() : room == Room.cars ? showroom() : room == Room.hall ? cupRoom(club) : null);
         }
-        this.lifeAt = room == Room.street ? v3(0.2, 0, 150) : room == Room.pitch || room == Room.cups ? v3(0, 0, 36) : room == Room.locker ? v3(-0.25, 0, 1.0) : room == Room.press ? v3(0, 0, -0.28) : v3(-0.1, 0, -0.2);
+        this.lifeAt = room == Room.city || room == Room.mamak || room == Room.boots || room == Room.cars || room == Room.hall ? v3(0, 0, 0) : room == Room.pitch || room == Room.cups ? v3(0, 0, 36) : room == Room.locker ? v3(-0.25, 0, 1.0) : room == Room.press ? v3(0, 0, -0.28) : v3(-0.1, 0, -0.2);
         let at = this.lifeAt;
-        this.hero(gfx, room == Room.press || room == Room.flat ? 1 : 2, at.x, at.z, room == Room.street ? 0.25 : 0);
+        let about = room == Room.city || room == Room.flat || room == Room.mamak || room == Room.boots || room == Room.cars;
+        this.hero(gfx, room == Room.press ? 1 : about ? 3 : 2, at.x, at.z, 0);
         this.shadow = at;
-        if (room == Room.cups) {
+        if (room == Room.cups || room == Room.hall) {
             this.stand(gfx, 0, true, at);
-        } else if (room == Room.street && this.ride > 0) {
-            let p = this.put(gfx, 1, this.mesh("car", (m: Mesh, k: i32): void => { buildCar(m, k); }, this.ride), at + (this.ride == 1 ? v3(-1.05, 0, -0.3) : v3(-1.75, 0, -1.7)), 0.55);
-            p.palette = [0, kRides[this.ride], 0, 0x22242E, 0xB9C2CC, 0, 0, 0xFFF1C4, 0, 0, 0, 0, 0, 0];
+        } else if (room == Room.city) {
+            let train = this.put(gfx, 0, this.mesh("train", (m: Mesh, k: i32): void => { buildTrain(m); }), v3(-200, 8.5, -69), Mathf.PI * 0.5);
+            train.palette = [0, 0xF1EEE8, 0, 0x24304A, 0x2F6FB5, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+            if (this.ride > 0) {
+                this.car(gfx, 1, this.ride, at + (this.ride == 1 ? v3(-1.05, 0, -0.5) : v3(-1.85, 0, -2.0)), 0.55);
+            }
+            this.car(gfx, 2, 2, v3(-90, 0, kCrossZ + 2.2), Mathf.PI * 0.5);
+        } else if (room == Room.cars) {
+            // His own one, and the next that he could have.
+            let next = this.ride < 5 ? this.ride + 1 : 4;
+            this.car(gfx, 2, next, v3(2.35, 0.13, -2.5), -0.75);
+            if (this.ride > 0) {
+                this.car(gfx, 1, this.ride, v3(-2.35, 0.13, -2.5), 0.75);
+            }
         }
         this.joy = this.glad ? 1 : 0.3;
+    }
+
+    private car(gfx: Gfx, i: i32, kind: i32, at: Vector, facing: f32): void {
+        let p = this.put(gfx, i, this.mesh("car", (m: Mesh, k: i32): void => { buildCar(m, k); }, kind), at, facing);
+        p.palette = [0, kRides[kind], 0, 0x22242E, 0xB9C2CC, 0, 0, 0xFFF1C4, 0, 0, 0, 0, 0, 0];
+    }
+
+    // Traffic: a car on the other road now and then, a train over the street.
+    private traffic(): void {
+        let t = this.time;
+        let car = this.props[2];
+        let x = (t * 8.5) % 110 - 55;
+        car.at = v3(x, 0, car.at.z);
+        car.wheels = t * 8.5 / 0.33;
+        car.axles = kCarAxles;
+        this.props[0].at = v3((t * 11 + 60) % 260 - 130, 8.5, -69);
     }
 
     private frameLife(dt: f32): void {
@@ -628,18 +661,26 @@ export class Film {
         this.stay(me.m, dt);
         let c = this.camera;
         let wide = c.width > c.height;
-        let far: f32 = room == Room.street ? (this.ride > 1 ? 9.6 : 6.4) : room == Room.cups ? 7.4 : room == Room.pitch && this.near ? 3.5 : 4.6;
+        if (room == Room.city) {
+            this.traffic();
+        }
+        // A wide view of a town or a shop, or a long one of him alone.
+        let out = room == Room.city || room >= Room.mamak && room <= Room.cars || room == Room.flat;
+        let half: f32 = room == Room.city ? 0.52 : room == Room.flat ? 0.44 : out ? 0.48 : 0.36;
+        let span: f32 = room == Room.city ? (this.ride > 1 ? 3.2 : 2.7) : room == Room.cars ? 3.5 : room == Room.mamak ? 2.7 : room == Room.boots ? 2.4 : 2.0;
+        let far: f32 = out ? span / half : room == Room.cups || room == Room.hall ? 7.4 : room == Room.pitch && this.near ? 3.5 : 4.6;
         let a = 0.10 * Mathf.sin(t * 0.32) + (room == Room.pitch ? this.spin : 0);
         let at = this.lifeAt;
-        let mid: f32 = room == Room.press ? 1.18 : room == Room.street ? 1.20 : room == Room.cups ? 1.10 : 1.36;
-        let eye = at + v3(Mathf.sin(a) * far, mid + 0.18, Mathf.cos(a) * far);
+        let mid: f32 = room == Room.press ? 1.18 : room == Room.cups || room == Room.hall ? 1.10 : 1.36;
+        let eye = at + v3(Mathf.sin(a) * far, room == Room.city ? 0.80 : out ? 1.15 : mid + 0.18, Mathf.cos(a) * far);
         // He stands above the paper, or beside it.
         let side = v3(Mathf.cos(a), 0, -Mathf.sin(a));
-        let to = wide ? at + v3(0, mid - 0.25, 0) - side * (far * 0.36 * 0.36 * c.width / c.height) : at + v3(0, mid - far * 0.19, 0);
-        if (room == Room.street) {
-            to += side * (this.ride > 1 ? -0.55 : 0);
+        let to = wide ? at + v3(0, out ? <f32>1.0 : mid - 0.25, 0) - side * (far * 0.36 * half * c.width / c.height) : at + v3(0, out ? 1.86 - 0.76 * span : mid - far * 0.19, 0);
+        if (out && !wide) { // a little to the right, so that the place is seen
+            to -= side * (room == Room.cars ? 0 : room == Room.city && this.ride < 2 ? span * 0.16 : span * 0.18);
         }
-        this.aim(eye, to, 0.36);
+        this.blur = out ? 0.10 : 0.3;
+        this.aim(eye, to, half);
         if (this.glad && this.fx != null && this.age - dt < 0.4 && this.age >= 0.4) {
             this.fx!.shower(at);
         }

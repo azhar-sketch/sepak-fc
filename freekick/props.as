@@ -279,6 +279,21 @@ export function buildCar(m: Mesh, kind: i32): void {
     }
 }
 
+// Three coaches of a train that runs over the street, along z.
+export function buildTrain(m: Mesh): void {
+    for (let i = -1; i < 2; i++) {
+        let z = <f32>i * 13;
+        slab(m, Vector.xyz(-1.35, 0.35, z - 6.2), Vector.xyz(1.35, 3.1, z + 6.2), paint(1, 5));
+        slab(m, Vector.xyz(-1.37, 1.55, z - 5.8), Vector.xyz(1.37, 2.55, z + 5.8), paint(3, 6));
+        slab(m, Vector.xyz(-1.38, 0.85, z - 6.21), Vector.xyz(1.38, 1.15, z + 6.21), paint(4, 7));
+        for (let d = 0; d < 3; d++) {
+            let at = z - 3.7 + <f32>d * 3.7;
+            slab(m, Vector.xyz(-1.39, 0.5, at - 0.7), Vector.xyz(1.39, 2.7, at + 0.7), paint(4, 8));
+            slab(m, Vector.xyz(-1.40, 1.5, at - 0.5), Vector.xyz(1.40, 2.5, at + 0.5), paint(3, 6));
+        }
+    }
+}
+
 // ---- Silver and gold ----
 
 function lathe(m: Mesh, at: Vector, profile: Array<f32>, sides: i32, data: u32): void { // height and radius, from the top

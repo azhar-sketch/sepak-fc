@@ -68,6 +68,7 @@ export class Desk {
     back: Page = Page.home;    // from a page without a tab
     sub: i32 = 0;              // of the league
     goods: i32 = 0;            // of the shops
+    place: i32 = 0;            // in the city: 0 the street, 1 the mamak, 2 his bed
     drill: i32 = 0;            // to train
     pick: i32 = 0;             // the offer that was taken
     editing: bool = false;     // his looks, and not a new man
@@ -219,6 +220,7 @@ export class Desk {
 
     go(p: Page): void {
         this.page = p;
+        this.place = 0;
         this.scroll = 0;
         this.age = 0;
         this.long = 0;
@@ -375,6 +377,9 @@ export class Desk {
         r.save();
         r.transform(Mat2D.withTranslation(this.left, 0));
         r.transform(Mat2D.withScale(this.k, this.k));
+        if (wide) { // a dark strip for it to lie on
+            this.box(r, -this.left / this.k - 2, 0, 386 + this.left / this.k, this.tall, kNavy);
+        }
         // The paper comes up from below.
         let up = 1 - smooth(clampf(this.age / 0.22, 0, 1));
         if (page != Page.create && page != Page.keys) {
@@ -1044,8 +1049,10 @@ export class Desk {
             this.order = Order.train;
         } else if (id == 34) {
             c.sleep();
+            this.place = 2;
         } else if (id == 35) {
             c.eat();
+            this.place = 1;
         } else if (id >= 36 && id < 39) {
             this.goods = id - 36;
             this.go(Page.shop);

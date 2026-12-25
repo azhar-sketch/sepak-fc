@@ -338,12 +338,17 @@ export function homeRoom(level: i32, cups: i32): Place {
         m.quad(v3(s * wide, 0, back), v3(s * wide, 0, 6), v3(s * wide, tall, 6), v3(s * wide, tall, back), rgb(shaded(wall, 0.86)), plain(12));
     }
     box(m, v3(-wide, 0, back), v3(wide, 0.12, back + 0.04), shaded(wall, 0.7), plain(11));
+    // A ceiling with two flat lamps.
+    m.quad(v3(-wide, tall, back), v3(wide, tall, back), v3(wide, tall, 6), v3(-wide, tall, 6), rgb(shaded(wall, 1.06)), plain(13));
+    for (let s: f32 = -1; s < 2; s += 2) {
+        box(m, v3(s * wide * 0.5 - 0.35, tall - 0.06, -0.7), v3(s * wide * 0.5 + 0.35, tall - 0.01, -0.3), 0xFFF2C8, pack(Stuff.lamp, 9, 2, 2));
+    }
     // The window grows with the rent, and so does what is seen from it.
     let w: f32 = level == 0 ? 0.55 : level == 1 ? 0.85 : wide * 0.80;
     let low: f32 = level < 2 ? 1.25 : 0.35;
     let high: f32 = level < 2 ? 2.25 : tall - 0.3;
     let mid: f32 = level < 2 ? -0.95 : 0;
-    m.quad(v3(mid - w, low, back + 0.02), v3(mid + w, low, back + 0.02), v3(mid + w, high, back + 0.02), v3(mid - w, high, back + 0.02), rgb(skies[level]), pack(Stuff.lamp, 9, 2, 0));
+    m.quad(v3(mid - w, low, back + 0.02), v3(mid + w, low, back + 0.02), v3(mid + w, high, back + 0.02), v3(mid - w, high, back + 0.02), rgb(skies[level]), pack(Stuff.lamp, 9, 2, 2));
     let z = back + 0.03;
     if (level == 1 || level == 2) { // towers
         for (let i = 0; i < 9; i++) {
@@ -354,7 +359,7 @@ export function homeRoom(level: i32, cups: i32): Place {
                 for (let j = 0; j < 6; j++) {
                     let y = low + 0.15 + <f32>j * 0.22;
                     if (y < h - 0.1 && (i * 5 + j * 3) % 4 != 0) {
-                        box(m, v3(x + 0.08, y, z + 0.012), v3(x + w * 0.1, y + 0.08, z + 0.016), 0xFFE8A0, pack(Stuff.lamp, 9, 2, 0));
+                        box(m, v3(x + 0.08, y, z + 0.012), v3(x + w * 0.1, y + 0.08, z + 0.016), 0xFFE8A0, pack(Stuff.lamp, 9, 2, 2));
                     }
                 }
             }
@@ -366,7 +371,7 @@ export function homeRoom(level: i32, cups: i32): Place {
             box(m, v3(-w * 0.6, low + 0.10, z + 0.01), v3(w * 0.7, low + 0.38, z + 0.02), 0x46B8E0, plain(14));
         }
         if (sea) {
-            m.egg(v3(w * 0.35, low + 1.05, z), 0.34, 0.34, 0.01, 18, 10, rgb(0xFFF0B8), pack(Stuff.lamp, 9, 2, 0));
+            m.egg(v3(w * 0.35, low + 1.05, z), 0.34, 0.34, 0.01, 18, 10, rgb(0xFFF0B8), pack(Stuff.lamp, 9, 2, 2));
             box(m, v3(-w, low + 0.55, z + 0.012), v3(w, low + 0.60, z + 0.018), 0x8FD0E0, plain(14));
         }
     }

@@ -19,6 +19,7 @@ import { Block, Counts, buildGround, buildPeople, kGrounds } from "./grounds";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { Place } from "./sets";
+import { buildYard, yardPeople } from "./town";
 import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
 
 export const kSlots: i32 = 26;     // the ball, the kicker, four in the wall, the keeper; or a whole match with its three officials
@@ -309,12 +310,14 @@ export class Gfx {
         return true;
     }
 
-    // Puts up the ground of a club, one of kKits, in place of the last one.
-    raise(club: i32): void {
-        if (this.raised == club) {
+    // Puts up the ground of a club, one of kKits, in place of the last one; or
+    // the pitch it trains on.
+    raise(club: i32, yard: bool = false): void {
+        let key = club + (yard ? 100 : 0);
+        if (this.raised == key) {
             return;
         }
-        this.raised = club;
+        this.raised = key;
         if (this.arena != null) {
             this.arena!.release();
             this.stands!.release();
@@ -328,10 +331,10 @@ export class Gfx {
         }
         let g = kGrounds[club];
         let m = new Mesh();
-        this.counts = buildGround(m, g, club);
+        this.counts = yard ? buildYard(m, club) : buildGround(m, g, club);
         this.arena = new MeshBuffers(m);
         this.blocks = [];
-        let people = buildPeople(g, this.blocks);
+        let people = yard ? yardPeople(this.blocks) : buildPeople(g, this.blocks);
         this.stands = new GPUBuffer(BufferUsage.vertex, <u32>people.byteLength, people, true);
     }
 

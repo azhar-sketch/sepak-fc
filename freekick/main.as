@@ -387,8 +387,12 @@ export class Main extends Layout {
         let c = hud.desk.life;
         let f = this.film;
         let p = hud.desk.page;
-        let room = p == Page.create || p == Page.keys || p == Page.report ? Room.pitch : p == Page.league || p == Page.end ? Room.cups : p == Page.news || p == Page.press ? Room.press
-            : p == Page.city || (p == Page.shop && hud.desk.goods > 0) ? Room.street : p == Page.phone || p == Page.shop ? Room.flat : Room.locker;
+        // The stadium is for matches and for the end of a season.
+        let goods = hud.desk.goods;
+        let place = hud.desk.place;
+        let room = p == Page.report ? Room.pitch : p == Page.end ? Room.cups : p == Page.league ? Room.hall : p == Page.news || p == Page.press ? Room.press
+            : p == Page.shop ? (goods == 0 ? Room.flat : goods == 1 ? Room.cars : Room.boots)
+            : p == Page.city ? (place == 1 ? Room.mamak : place == 2 ? Room.flat : Room.city) : p == Page.phone ? Room.flat : Room.locker;
         let glad = p == Page.report ? c.lastUs > c.lastThem || c.lastWon == 1 : p == Page.end && c.end != null && c.end!.prizes.length > 0;
         let shelf = c.leagues + c.cups + c.awards;
         if (!now && f.shot == <i32>room && f.glad == glad && f.house == c.house && f.ride == c.car && f.shelf == shelf) {
@@ -463,6 +467,11 @@ export class Main extends Layout {
             this.backdrop(hud, true);
         }
         this.backdrop(hud, false);
+    }
+
+    // On the training ground, not in a stadium.
+    private training(): bool {
+        return this.living && !this.deciding && (this.drilling || this.game.limit > 0);
     }
 
     keep(c: Career): void {
@@ -1227,6 +1236,7 @@ export class Main extends Layout {
         }
         this.clock += this.phase == Phase.dress ? dt : 0;
         let match = this.phase == Phase.match;
+        this.sound!.away = this.phase == Phase.life ? this.film.bare : this.training();
         this.sound!.advance(<f32>seconds, match ? this.game.heat : Mathf.max(this.joyWant, this.phase == Phase.run || this.phase == Phase.fly ? <f32>0.6 : 0.2),
             !match || this.game.playing);
         if (this.phase == Phase.dress) {
@@ -1604,9 +1614,10 @@ export class Main extends Layout {
             return;
         }
         // At home on the painted field; every club has a ground of its own.
-        gfx.ground = gfx.match || hud.kit > 0;
+        let yard = this.training();
+        gfx.ground = gfx.match || hud.kit > 0 || yard;
         if (gfx.ground) {
-            gfx.raise(this.phase == Phase.match || this.visit != Chance.none ? this.game.yard : hud.kit);
+            gfx.raise(this.phase == Phase.match || this.visit != Chance.none ? this.game.yard : hud.kit, yard);
         }
         if (gfx.match) {
             this.drawMatch(renderer, gfx, hud);
@@ -1661,7 +1672,9 @@ export class Main extends Layout {
         gfx.ghostCount = 0;
         gfx.burst = 0;
         gfx.line = 0;
+        this.fx.calm = this.phase == Phase.life && f.inside;
         this.fx.draw(gfx);
+        this.fx.calm = false;
         gfx.draw(f.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, f.focus, f.blur);
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));

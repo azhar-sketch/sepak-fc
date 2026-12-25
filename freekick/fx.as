@@ -29,6 +29,7 @@ class Bit {
 }
 
 export class Fx {
+    calm: bool = false; // no wind in a room
     private bits: Array<Bit> = [];
     private next: i32 = 0;
     private petals: Array<Vector> = [];
@@ -130,7 +131,7 @@ export class Fx {
     }
 
     draw(gfx: Gfx): void {
-        for (let i = 0; i < kPetals; i++) {
+        for (let i = 0; i < kPetals && !this.calm; i++) {
             let c: u32 = i % 3 == 0 ? 0xE6D8E9FF : i % 3 == 1 ? 0xE6F2FFFF : 0xD99BE6F5;
             gfx.spark(this.petals[i], (i % 3 == 2 ? <f32>0.018 : 1.026), c);
         }
