@@ -2,14 +2,17 @@
 // jumping wall, the diving keeper. main.as owns the clock and the ball.
 import { Vector } from "rive/vector";
 import { Actor } from "./actor";
-import { Bone, Hair, buildBody, kHips } from "./body";
+import { Bone, buildBody, kHips } from "./body";
 import { Gfx, MeshBuffers } from "./gfx";
+import { Hair, kHairColors, kHairLights } from "./hair";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
 import { P, Pose, kPoseSize } from "./pose";
+import { Cheer, Flair, RunUp, runUps } from "./runup";
 
-export const kRunTime: f32 = 1.10;   // from the release of the finger to the strike
 const kWallMen: i32 = 4;
+// The kicker's first cut, the wall's from the left, the keeper's.
+const kCuts: StaticArray<Hair> = [Hair.fade, Hair.afro, Hair.curtains, Hair.hawk, Hair.locs, Hair.tail];
 const kGravity: f32 = 9.81;
 const kKeeperX: f32 = 0.42;
 const kKeeperZ: f32 = 0.42;
@@ -84,6 +87,11 @@ function soft(v: f32): f32 {
     return 0.5 * (v + Mathf.sqrt(v * v + 0.012));
 }
 
+// One round hill a turn, for c = 1, and flat on the far side.
+function lobe(c: f32): f32 {
+    return (0.5 + 0.5 * c) * (0.5 + 0.5 * c);
+}
+
 // From 0 to 1 with no kink in speed or in acceleration at either end.
 function ease(v: f32): f32 {
     let t = clampf(v, 0, 1);
@@ -92,7 +100,7 @@ function ease(v: f32): f32 {
 
 // The strike of a right footed player: 0 is the touch. Each shot has its own
 // lean, swing and finish.
-function strikeClip(shot: Shot): Clip {
+function strikeClip(shot: Shot, f: Flair): Clip {
     let back: f32 = -1.05;      // how far the leg goes back
     let fold: f32 = 1.75;       // and how much the knee folds
     let across: f32 = -0.05;    // the leg's way through: negative goes across the body
@@ -108,27 +116,38 @@ function strikeClip(shot: Shot): Clip {
         case Shot.chip: back = -0.62; fold = 1.35; lean = -0.20; end = 0.62; open = -0.20; toe = 0.05; break;
         default: across = 0.26; open = 0.05; roll = 0.10; toe = -0.65; end = 1.10; break;
     }
+    back *= f.swing;
+    fold = Mathf.min(fold * (0.4 + 0.6 * f.swing), 2.1);
+    end *= 0.35 + 0.65 * f.swing;
+    roll += f.roll;
+    let w = f.arms;
+    let late = f.pause;
     let c = new Clip();
     // Last long stride onto the left foot.
     c.key(-0.44, new Pose().hips(0, 0.10, open * 0.5 - 0.10).chest(0.10, 0.20).head(0.30)
         .armL(-0.35, 0.35, 1.0).armR(0.55, 0.25, 1.1).legL(0.45, 0.02, 0.75, 0.25).legR(-0.45, 0.02, 0.65, -0.3));
     // Drawn like a bow: leg back, opposite arm out, chest open.
     c.key(-0.20, new Pose().hips(0, -0.10, open - 0.35).set(P.roll, roll * 0.7).chest(-0.08, -0.34).head(0.42, 0.25)
-        .armL(0.55, 1.20, 0.40).armR(-0.75, 0.55, 0.7).legL(0.60, 0.04, 0.25, 0.20).legR(back, 0.10, fold * 0.75, -0.7));
+        .armL(0.55, 1.20 + w, 0.40).armR(-0.75, 0.55 + w * 0.7, 0.7).legL(0.60, 0.04, 0.25, 0.20).legR(back, 0.10, fold * 0.75, -0.7));
     c.key(-0.09, new Pose().hips(0, -0.03, open - 0.14).set(P.roll, roll).chest(lean * 0.4, -0.22).head(0.45, 0.15)
-        .armL(0.36, 1.45, 0.35).armR(-0.62, 0.80, 0.6).legL(0.34, 0.05, 0.40, 0).legR(back * 0.48, 0.12, fold, -0.8));
+        .armL(0.36, 1.45 + w, 0.35).armR(-0.62, 0.80 + w * 0.7, 0.6).legL(0.34, 0.05, 0.40, 0).legR(back * 0.48, 0.12, fold, -0.8));
     c.key(0, new Pose().hips(0, 0.02, open + 0.12).set(P.roll, roll).chest(lean + 0.12, 0.02).head(0.42, 0.05)
-        .armL(-0.08, 1.38, 0.40).armR(-0.18, 0.95, 0.5).legL(0.08, 0.05, 0.34, 0).legR(0.46, 0.10 + across * 0.3, 0.34, toe));
+        .armL(-0.08, 1.38 + w, 0.40).armR(-0.18, 0.95 + w * 0.7, 0.5).legL(0.08, 0.05, 0.34, 0).legR(0.46, 0.10 + across * 0.3, 0.34, toe));
     c.key(0.11, new Pose().hips(0, 0.02, open + 0.42).set(P.roll, roll * 0.8).chest(lean + 0.20, 0.20).head(0.24)
-        .armL(-0.44, 1.12, 0.55).armR(0.28, 0.92, 0.5).legL(-0.08, 0.05, 0.22, 0).legR(end * 0.82 + 0.08, 0.05 + across * 0.7, 0.14, toe * 0.8));
+        .armL(-0.44, 1.12 + w, 0.55).armR(0.28, 0.92 + w * 0.7, 0.5).legL(-0.08, 0.05, 0.22, 0).legR(end * 0.82 + 0.08, 0.05 + across * 0.7, 0.14, toe * 0.8));
     // The leg floats at the top of its swing, then comes down in front of him.
     c.key(0.26, new Pose().hips(0, 0.03, open + 0.60).set(P.roll, roll * 0.5).chest(lean + 0.16, 0.30).head(0.05)
-        .armL(-0.60, 0.85, 0.75).armR(0.45, 0.80, 0.6).legL(-0.20, 0.05, 0.16, -0.30).legR(end, across, 0.26, toe * 0.5));
-    c.key(0.52, new Pose().hips(0, 0.10, open * 0.3 + 0.24).set(P.roll, roll * 0.15).chest(0.16, 0.14).head(-0.06)
+        .armL(-0.60, 0.85 + w, 0.75).armR(0.45, 0.80 + w * 0.7, 0.6).legL(-0.20, 0.05, 0.16, -0.30).legR(end, across, 0.26, toe * 0.5));
+    if (late > 0) {
+        // He keeps the leg up there for a moment, to be looked at.
+        c.key(0.26 + late, new Pose().hips(0, 0.02, open + 0.66).set(P.roll, roll * 0.45).chest(lean + 0.10, 0.28).head(-0.02)
+            .armL(-0.52, 0.78 + w, 0.75).armR(0.40, 0.76 + w * 0.7, 0.6).legL(-0.18, 0.05, 0.16, -0.26).legR(end * 0.92, across, 0.24, toe * 0.4));
+    }
+    c.key(0.52 + late, new Pose().hips(0, 0.10, open * 0.3 + 0.24 + f.turn).set(P.roll, roll * 0.15).chest(0.16, 0.14).head(-0.06)
         .armL(-0.28, 0.56, 0.85).armR(0.22, 0.56, 0.8).legL(-0.22, 0.05, 0.34, -0.25).legR(0.50, across * 0.35, 0.58, 0.05));
-    c.key(0.82, new Pose().hips(0, 0.12, 0.04).chest(0.12, 0.02).head(-0.12)
+    c.key(0.82 + late, new Pose().hips(0, 0.12, 0.04 + f.turn * 0.45).chest(0.12, 0.02).head(-0.12)
         .armL(0.06, 0.41, 0.80).armR(-0.04, 0.41, 0.75).legL(0.06, 0.10, 0.34, 0.02).legR(0.10, 0.12, 0.28, 0));
-    c.key(1.15, watching());
+    c.key(1.15 + late, watching());
     c.finish();
     return c;
 }
@@ -188,6 +207,26 @@ function slumped(): Pose {
         .armL(0.10, 0.08, 0.12).armR(0.10, 0.08, 0.12).legL(0.14, 0.12, 0.22).legR(0.08, 0.12, 0.18);
 }
 
+function folded(): Pose { // arms crossed, chin up
+    return new Pose().hips(0, -0.02).chest(-0.08).head(-0.14)
+        .armL(0.62, 0.10, 1.95, -1.15).armR(0.74, 0.10, 1.95, -1.15).legL(0.03, 0.26, 0.03).legR(0.03, 0.26, 0.03);
+}
+
+function wings(): Pose {
+    return new Pose().hips(0, 0.12).chest(0.10).head(-0.15)
+        .armL(0.15, 1.52, 0.08).armR(0.15, 1.52, 0.08).legL(0.30, 0.16, 0.50, 0).legR(-0.05, 0.16, 0.35, -0.1);
+}
+
+function pumping(): Pose {
+    return new Pose().hips(0, 0.10).chest(0.04).head(-0.18)
+        .armL(0.30, 0.45, 1.30).armR(1.95, 0.45, 1.35).legL(0.40, 0.18, 0.55, 0).legR(-0.10, 0.18, 0.30, -0.1);
+}
+
+function skyward(): Pose {
+    return new Pose().hips(0, -0.04).chest(-0.16).head(-0.42)
+        .armL(2.70, 0.30, 0.10).armR(2.70, 0.30, 0.10).legL(0.08, 0.14, 0.10).legR(0.02, 0.14, 0.08);
+}
+
 export enum Mood { none = 0, goal = 1, saved = 2, missed = 3 }
 
 export class Cast {
@@ -200,14 +239,19 @@ export class Cast {
     held: bool = false;    // the keeper has the ball
     kickedFrom: Vector = Vector.xyz(0, 0, 0);
 
-    private strikes: Array<Clip> = [];
+    private leap: f32 = 0;
     private stand: Pose = standing();
+    private rest: Pose = standing();
     private watch: Pose = watching();
     private despair: Pose = handsOnHead();
     private joy: Pose = cheering();
+    private joys: Array<Pose> = [cheering(), folded(), wings(), pumping(), skyward()];
+    private runs: Array<RunUp> = runUps();
+    private runUp: RunUp;
+    private bodies: Array<MeshBuffers?> = []; // the kicker in each haircut
     private cover: Pose = covered();
     private brace: Pose = braced();
-    private leap: Pose = leaping();
+    private spring: Pose = leaping();
     private alert: Pose = ready();
     private dive: Pose = diving();
     private hug: Pose = gathered();
@@ -249,10 +293,8 @@ export class Cast {
 
     constructor(spotX: f32, spotZ: f32) {
         this.spot = Vector.xyz(spotX, 0, spotZ);
-        for (let i = 0; i < 5; i++) {
-            this.strikes.push(strikeClip(<Shot>i));
-        }
-        this.clip = this.strikes[0];
+        this.runUp = this.runs[0];
+        this.clip = strikeClip(Shot.curve, this.runUp.flair);
         for (let i = 0; i < kWallMen; i++) {
             this.wall.push(new Actor(2 + i));
         }
@@ -264,16 +306,15 @@ export class Cast {
     // Kits: the town's own. Teal with a cream sash, red with a hoop, yellow.
     private dress(): void {
         let skins: StaticArray<u32> = [0xD8996B, 0xB9784E, 0xF0BC93, 0x8B5638, 0xE2A778, 0xEBB288];
-        let hairs: StaticArray<u32> = [0x3A2320, 0x1E1820, 0x6B3D28, 0x1B1518, 0x33211F, 0x2A2030];
         let faces: StaticArray<f32> = [1, 3, 0, 1, 2, 1];
         for (let i = 0; i < 6; i++) {
             let a = i == 0 ? this.kicker : i == 5 ? this.keeper : this.wall[i - 1];
             let p = a.palette;
             p[0] = skins[i];
-            p[6] = hairs[i];
+            p[6] = kHairColors[<i32>kCuts[i]];
+            p[10] = kHairLights[<i32>kCuts[i]];
             p[7] = skins[i];
             p[8] = skins[i];
-            p[10] = 0;
             p[11] = 0;
             a.face = faces[i];
             if (i == 0) {
@@ -294,12 +335,33 @@ export class Cast {
     }
 
     build(gfx: Gfx): void {
-        let hairs: StaticArray<Hair> = [Hair.crop, Hair.curls, Hair.quiff, Hair.buzz, Hair.bun, Hair.band];
-        for (let i = 0; i < 6; i++) {
+        for (let i = 1; i < 6; i++) {
             let m = new Mesh();
-            buildBody(m, hairs[i], i == 5);
+            buildBody(m, kCuts[i], i == 5);
             gfx.meshes[i + 1] = new MeshBuffers(m);
         }
+        this.cut(gfx, kCuts[0]);
+    }
+
+    // Gives the kicker a haircut. Each is built the first time it is worn.
+    cut(gfx: Gfx, hair: Hair): void {
+        let i = <i32>hair;
+        while (this.bodies.length <= i) {
+            this.bodies.push(null);
+        }
+        if (this.bodies[i] == null) {
+            let m = new Mesh();
+            buildBody(m, hair, false);
+            this.bodies[i] = new MeshBuffers(m);
+        }
+        gfx.meshes[1] = this.bodies[i];
+        this.kicker.palette[6] = kHairColors[i];
+        this.kicker.palette[10] = kHairLights[i];
+    }
+
+    // How the kicker comes to the ball from now on.
+    style(i: i32): void {
+        this.runUp = this.runs[i];
     }
 
     // Everyone back to his place. The kicker walks there unless `now`.
@@ -338,15 +400,18 @@ export class Cast {
 
     private waiting(): Vector {
         // Behind the ball, off to the side of the foot that stays on the ground.
-        return Vector.xyz(this.spot.x + this.side * 1.02 - 0.28, 0, this.spot.z + 2.45);
+        let r = this.runUp;
+        return Vector.xyz(this.spot.x + this.side * r.side - 0.115 * r.back, 0, this.spot.z + r.back);
     }
 
     // Starts the run-up. The ball goes when `since` reaches 0.
     run(shot: Shot, rightFoot: bool, dx: f32, dz: f32): void {
-        this.since = -kRunTime;
+        this.since = -this.runUp.time;
         this.right = rightFoot;
         this.side = rightFoot ? -1 : 1;
-        this.clip = this.strikes[<i32>shot];
+        this.clip = strikeClip(shot, this.runUp.flair);
+        // A hard shot takes him off the ground, and so do some habits.
+        this.leap = Mathf.max(shot == Shot.power ? <f32>0.15 : 0, this.runUp.flair.leap * (shot == Shot.chip ? <f32>0.4 : 1));
         this.aimed = Mathf.atan2(dx, dz);
         this.from = Vector.xyz(this.kicker.x, 0, this.kicker.z);
         this.stride = 0;
@@ -429,13 +494,23 @@ export class Cast {
             let moving = clampf(gap * 4, 0, 1);
             let look = Mathf.atan2(this.spot.x - k.x, this.spot.z - k.z);
             k.facing = turnTo(k.facing, look, dt * 9);
-            pose.copy(this.stand);
+            this.mix.copy(this.runUp.stand);
+            if (this.side > 0) {
+                this.mix.mirror();
+            }
+            // From one way of standing to another without a jump.
+            this.rest.blend(this.mix, Mathf.min(1, dt * 7));
+            pose.copy(this.rest);
+            let spring = this.runUp.bounce * (0.5 - 0.5 * Mathf.cos(this.time * 9));
+            pose.v[P.legL] += spring * 0.26;
+            pose.v[P.legR] += spring * 0.26;
+            pose.v[P.kneeL] += spring * 0.44;
+            pose.v[P.kneeR] += spring * 0.44;
             let breath = Mathf.sin(this.time * 2.1);
             pose.v[P.chestPitch] += breath * 0.018 + power * 0.12;
             pose.v[P.armLOut] += breath * 0.02;
             pose.v[P.armROut] += breath * 0.02;
             pose.v[P.headPitch] += 0.14;
-            pose.v[P.y] = 0;
             // The harder the pull, the deeper he sinks onto his toes.
             pose.v[P.legL] += power * 0.30;
             pose.v[P.kneeL] += power * 0.42;
@@ -447,53 +522,71 @@ export class Cast {
             pose.v[P.elbowR] += power * 0.6;
             if (moving > 0.02) {
                 this.stride += go * 5.2;
-                this.running(this.stride, 0.55);
+                this.running(this.stride, 0.55, 1);
                 pose.blend(this.mix, moving);
             }
         } else {
             let t = this.since;
-            let u = clampf(1 + t / kRunTime, 0, 1);
-            // Slow off the mark, quick, then a brake onto the standing foot.
-            let s = u * u * (2 - u);
+            let r = this.runUp;
+            let gone = t + r.time;
+            let s = r.way.at(t);
             let way = this.to - this.from;
-            let length = way.length();
+            let length = Mathf.max(way.length(), 0.01);
             // He arrives with this speed and rolls on through the ball with it.
-            let pace = length / kRunTime;
-            let past: f32 = t > 0 ? pace * 0.22 * (1 - Mathf.exp(-t / 0.22)) : 0;
-            let at = this.from + way * s + way * (past / Mathf.max(length, 0.01));
+            let speed = r.way.slope(t) * length;
+            let past: f32 = t > 0 ? speed * 0.22 * (1 - Mathf.exp(-t / 0.22)) : 0;
+            // The way may bow out or zigzag; both die away before the ball.
+            let left = 1 - s;
+            let across = Vector.xyz(-way.z, 0, way.x) * (-this.side / length);
+            let bow = r.arc * 6.75 * s * left * left;
+            let swing = s * 4 * Mathf.PI;
+            let dart = r.zig * Mathf.sin(swing) * left * Mathf.min(1, left * 2.5) * ease(s * 4);
+            let at = this.from + way * (s + past / length) + across * (bow + dart);
             k.x = at.x;
             k.z = at.z;
-            let heading = Mathf.atan2(way.x, way.z);
-            let run = this.faced + wrap(heading - this.faced) * ease((t + kRunTime) / 0.35);
+            let ahead = way + across * (r.arc * 6.75 * left * (1 - 3 * s));
+            let heading = Mathf.atan2(ahead.x, ahead.z);
+            let run = this.faced + wrap(heading - this.faced) * ease((gone - r.hold) / 0.40);
             k.facing = run + wrap(this.aimed - run) * ease((t + 0.70) / 0.62);
             this.clip.sample(t, pose);
             if (!this.right) {
                 pose.mirror();
             }
             let fromRun = 1 - ease((t + 0.60) / 0.46);
+            let hop = r.hop(t);
             if (fromRun > 0) {
-                // Strides are counted back from the plant, so the last one fits.
-                let left = length * (1 - s) - 0.34;
-                let phase = (this.right ? <f32>0.5 : 1.5) * Mathf.PI - left / 0.78 * Mathf.PI;
-                this.running(phase, ease((t + kRunTime) / 0.45));
+                // Steps are counted back from the plant, so the last one fits.
+                let phase = (this.right ? <f32>0.5 : 1.5) * Mathf.PI - r.steps.at(t) * Mathf.PI;
+                let beat = Mathf.abs(r.steps.slope(t));
+                let reach = clampf((speed + 0.25) / (beat * 0.78 + 0.25), 0.30, 1.15);
+                this.running(phase, clampf(speed / 3, 0, 1) * ease(gone / 0.45), reach);
+                // Up in the air: a knee high, arms wide.
+                this.mix.v[P.armLOut] += hop * 0.45;
+                this.mix.v[P.armROut] += hop * 0.45;
+                this.mix.v[P.chestPitch] -= hop * 0.10;
+                // He leans into a bend and into each dart.
+                this.mix.v[P.roll] += this.side * (r.arc * 0.42 * Mathf.sin(s * Mathf.PI) + r.zig * 1.1 * Mathf.cos(swing) * left * ease(s * 4));
                 pose.blend(this.mix, fromRun);
             }
-            pose.blend(this.before, 1 - ease((t + kRunTime) / 0.32));
+            pose.blend(this.before, 1 - ease((gone - r.hold) / 0.34));
+            if (r.hold > 0) {
+                // A deep breath: the chest fills, the shoulders rise and drop.
+                let b = Mathf.sin(clampf(gone / (r.hold + 0.15), 0, 1) * Mathf.PI);
+                pose.v[P.chestPitch] -= b * b * 0.16;
+                pose.v[P.headPitch] -= b * b * 0.10;
+                pose.v[P.armLOut] += b * b * 0.16;
+                pose.v[P.armROut] += b * b * 0.16;
+            }
             let planted = ease((t + 0.24) / 0.18) * (1 - ease((t - 0.10) / 0.34));
             k.plantL = this.right ? planted : 0;
             k.plantR = this.right ? 0 : planted;
-            // A hard shot takes him off the ground.
-            let hop = Mathf.sin(clampf((t - 0.10) / 0.42, 0, 1) * Mathf.PI);
-            k.lift = this.clip == this.strikes[2] ? 0.15 * hop * hop : 0;
+            let jump = Mathf.sin(clampf((t - 0.10) / 0.42, 0, 1) * Mathf.PI);
+            k.lift = hop * 0.19 + this.leap * jump * jump;
         }
         if (this.moodMix > 0) {
             let w = smooth01(this.moodMix);
             if (this.mood == Mood.goal) {
-                pose.blend(this.joy, w);
-                let hop = Mathf.abs(Mathf.sin(this.moodAge * 6.0));
-                k.lift = hop * 0.30 * w;
-                pose.v[P.armL] += Mathf.sin(this.moodAge * 12) * 0.16 * w;
-                pose.v[P.armR] -= Mathf.sin(this.moodAge * 12) * 0.16 * w;
+                this.celebrate(k, pose, w);
             } else {
                 pose.blend(this.despair, w);
             }
@@ -502,15 +595,39 @@ export class Cast {
         k.solve(dt);
     }
 
+    // Each run-up has its own way to enjoy a goal.
+    private celebrate(k: Actor, pose: Pose, w: f32): void {
+        let kind = this.runUp.cheer;
+        let t = this.moodAge;
+        pose.blend(this.joys[<i32>kind], w);
+        let beat = Mathf.sin(t * 6);
+        k.lift = kind == Cheer.jump ? Mathf.abs(beat) * 0.30 * w : kind == Cheer.pump ? Mathf.abs(beat) * 0.10 * w : 0;
+        if (kind == Cheer.jump) {
+            pose.v[P.armL] += Mathf.sin(t * 12) * 0.16 * w;
+            pose.v[P.armR] -= Mathf.sin(t * 12) * 0.16 * w;
+        } else if (kind == Cheer.pump) {
+            pose.v[P.armR] += Mathf.sin(t * 12) * 0.40 * w;
+            pose.v[P.elbowR] -= Mathf.sin(t * 12) * 0.30 * w;
+        } else if (kind == Cheer.plane) {
+            pose.v[P.roll] += Mathf.sin(t * 4.2) * 0.24 * w;
+        }
+        if (kind != Cheer.jump) {
+            // Round to face the camera.
+            let round = this.side * -0.25;
+            k.facing += wrap(round - k.facing) * ease(t / 0.75);
+        }
+    }
+
     // A running figure into `mix`; at half a turn the left leg is in front.
-    private running(phase: f32, effort: f32): void {
+    // `reach` is the length of his steps, 1 for a full stride.
+    private running(phase: f32, effort: f32, reach: f32): void {
         let s = Mathf.sin(phase);
         let c = Mathf.cos(phase);
         let e = 0.35 + 0.65 * effort;
         this.mix.hips(0, 0.05 + 0.13 * e, -0.10 * s * e).set(P.roll, 0).chest(0.05 + 0.07 * e, 0.26 * s * e).head(0.08)
             .armL((-0.15 - 0.85 * s) * e, 0.20, 0.35 + 1.15 * e).armR((-0.15 + 0.85 * s) * e, 0.20, 0.35 + 1.15 * e)
-            .legL((0.22 + 0.74 * s) * e, 0.03, (0.32 + 1.25 * soft(c)) * e + 0.02, (0.10 - 0.45 * soft(-s)) * e)
-            .legR((0.22 - 0.74 * s) * e, 0.03, (0.32 + 1.25 * soft(-c)) * e + 0.02, (0.10 - 0.45 * soft(s)) * e);
+            .legL((0.22 + 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(c)) * e + 0.02, (0.10 - 0.45 * lobe(-s) * reach) * e)
+            .legR((0.22 - 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(-c)) * e + 0.02, (0.10 - 0.45 * lobe(s) * reach) * e);
         this.mix.v[P.x] = 0;
         this.mix.v[P.z] = 0;
         this.mix.v[P.chestRoll] = 0;
@@ -530,9 +647,9 @@ export class Cast {
             pose.v[P.headYaw] += Mathf.sin(own * 0.37) * 0.16;
             pose.v[P.roll] += Mathf.sin(own * 0.5) * 0.02;
             a.lift = 0;
-            if (this.since > -kRunTime) {
+            if (this.since > -50) {
                 // On their toes as he runs in, then down and up.
-                let tense = smooth01((this.since + kRunTime) / 0.5);
+                let tense = smooth01((this.since + 1.1) / 0.5);
                 pose.blend(this.brace, tense * 0.22);
                 let t = this.since - this.jumps[i];
                 let rise = this.leaps[i];
@@ -544,7 +661,7 @@ export class Cast {
                     let f = t - off;
                     a.lift = Mathf.sqrt(2 * rise * kGravity) * f - 0.5 * kGravity * f * f;
                     pose.blend(this.brace, 0.75);
-                    pose.blend(this.leap, smooth01(f / 0.12));
+                    pose.blend(this.spring, smooth01(f / 0.12));
                 } else if (t >= off + air) {
                     let f = t - off - air;
                     pose.blend(this.brace, 0.62 * Mathf.exp(-f * 7));

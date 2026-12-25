@@ -19,7 +19,7 @@ struct Frame {
 
 struct Actor {
     bones: array<mat4x4<f32>, 13>,
-    pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, -, -
+    pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, light hair, -
     info: vec4<f32>,            // id base, shirt number, shirt pattern, face style
     sway: vec4<f32>,            // cloth offset, blink
 };
@@ -332,7 +332,7 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     } else if (slot == 5) {
         if (p.y < 0.026) { c = vec3<f32>(0.96, 0.93, 0.86); }
         else if (p.z > 0.02 && p.z < 0.10 && fract(p.z * 45.0) < 0.35 && p.y > 0.062) { c = vec3<f32>(0.96, 0.93, 0.86); }
-    } else if (slot == 6) {
+    } else if (slot == 6 || slot == 10) {
         // A band of shine with a ragged edge.
         let a = atan2(p.x, p.z);
         let y = p.y - 1.650 - sin(a * 13.0) * 0.010 - sin(a * 29.0) * 0.006;
@@ -350,6 +350,25 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
         if (p.z < 0.0 && stroke(vec2<f32>(abs(p.x) - 0.088, p.y), vec2<f32>(-0.024, 0.492), vec2<f32>(0.020, 0.486), 0.0050) > 0.5) { ink = 0.7; }
     } else if (slot == 13) {
         if (p.y < 1.45) { bias = -0.9; }                 // under the chin
+    }
+    if (slot == 14 || slot == 15) {
+        // Shaved: from skin to hair in soft steps, longer behind the ears.
+        let grain = (hash(floor(vec2<f32>(atan2(p.x, p.z) * 60.0, p.y * 420.0))) - 0.5) * 0.10;
+        let low = select(1.500, 1.492, slot == 15) - smoothstep(0.02, -0.10, p.z) * 0.030;
+        let k = clamp((p.y - low) / 0.115 + grain, 0.0, 1.0);
+        c = mix(A.pal[0].rgb, A.pal[6].rgb, floor(k * 4.0 + 0.5) / 4.0 * 0.92);
+        if (slot == 15) {
+            // Dark roots under the bleach, showing where it is cut shortest.
+            let root = vec3<f32>(0.30, 0.19, 0.14);
+            let up = floor(clamp((p.y - low - 0.030) / 0.120 + grain, 0.0, 1.0) * 4.0 + 0.5) / 4.0;
+            c = mix(mix(A.pal[0].rgb, root, floor(k * 3.0 + 0.5) / 3.0 * 0.85), A.pal[6].rgb, up);
+            let dot2 = hash(floor(vec2<f32>(atan2(p.x, p.z) * 34.0, p.y * 240.0)));
+            c *= 1.0 - 0.16 * step(0.80, dot2);
+        }
+        if (slot == 15 && p.z < 0.07) {
+            let l = p.y - 1.628 + p.z * 0.42;
+            if (abs(l) < 0.0065 || (abs(l + 0.026) < 0.0055 && p.z < -0.01)) { c = vec3<f32>(0.42, 0.27, 0.19); }
+        }
     }
     if (dot(n, view) < -0.2) { c *= 0.55; n = -n; bias = -1.0; }
     let lit = dot(n, F.light.xyz) + bias - 0.02;

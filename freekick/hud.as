@@ -21,7 +21,7 @@ const kShots: i32 = 5;
 const kNames: Array<string> = ["Curve", "Knuckle", "Power", "Chip", "Trivela"];
 
 // Text kept between frames and laid out again only when it changes.
-class Label {
+export class Label {
     text: Text = new Text();
     style: TextRunStyle;
     value: string = "";
@@ -91,6 +91,10 @@ export class Hud {
     private left: Label;
     private right: Label;
     private foot: Label;
+    hair: Label;
+    run: Label;
+    private hairTitle: Label;
+    private runTitle: Label;
     private pop: f32 = 1;
     private k: f32 = 1; // size of the controls
 
@@ -102,6 +106,12 @@ export class Hud {
         this.left = new Label(font, 25);
         this.right = new Label(font, 25);
         this.foot = new Label(font, 17);
+        this.hair = new Label(font, 23);
+        this.run = new Label(font, 23);
+        this.hairTitle = new Label(font, 17);
+        this.runTitle = new Label(font, 17);
+        this.hairTitle.set("Hair");
+        this.runTitle.set("Run-up");
         this.left.set("Left");
         this.right.set("Right");
         this.foot.set("Kicking foot");
@@ -184,6 +194,26 @@ export class Hud {
         return p.x < 158 * k && p.x > 6 * k && p.y > this.height - 78 * k && p.y < this.height - 14 * k;
     }
 
+    // The paper tag under a point: 1 hair, 2 run-up, negative on its left
+    // half, which goes back; 0 for none.
+    tagAt(p: Vector): i32 {
+        let k = this.k;
+        if (p.y < 14 * k || p.y > 72 * k) {
+            return 0;
+        }
+        for (let i = 0; i < 2; i++) {
+            let x = p.x - this.tagX(i);
+            if (Mathf.abs(x) < 88 * k) {
+                return (i + 1) * (x < 0 ? -1 : 1);
+            }
+        }
+        return 0;
+    }
+
+    private tagX(i: i32): f32 {
+        return this.width * 0.5 + (i == 0 ? <f32>-92 : 92) * this.k;
+    }
+
     pick(i: i32): void {
         this.shot = <Shot>i;
         this.pop = 0;
@@ -215,11 +245,16 @@ export class Hud {
             this.drawWheel(r);
             this.drawFoot(r);
             r.restore();
+            r.save();
+            r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 90 * this.k));
+            this.drawTag(r, 0, this.hairTitle, this.hair);
+            this.drawTag(r, 1, this.runTitle, this.run);
+            r.restore();
         }
         if (this.hint && !this.aiming && this.result.length == 0) {
             this.small.set("Pull back anywhere, let go to shoot");
             let w = this.small.width + 34;
-            let y = this.height * 0.070 + Mathf.sin(this.time * 2.4) * 2;
+            let y = 104 * this.k + Mathf.sin(this.time * 2.4) * 2;
             this.slip(r, this.width * 0.5, y, w, 36);
             this.fill.color = kNavy;
             this.small.draw(r, this.width * 0.5, y + 7, this.fill, this.ink, 0);
@@ -227,6 +262,32 @@ export class Hud {
         if (this.result.length > 0) {
             this.drawResult(r);
         }
+    }
+
+    // What he wears or does, with an arrow to either side to change it.
+    private drawTag(r: Renderer, i: i32, title: Label, value: Label): void {
+        let k = this.k;
+        r.save();
+        r.transform(Mat2D.withTranslation(this.tagX(i), 50 * k));
+        r.transform(Mat2D.withScale(k, k));
+        this.slip(r, 0, 0, 172, 36);
+        let path = this.path;
+        path.reset();
+        for (let s = -1; s <= 1; s += 2) {
+            let x = <f32>s * 72;
+            path.moveTo(Vector.xy(x - <f32>s * 3, -7));
+            path.lineTo(Vector.xy(x + <f32>s * 4, 0));
+            path.lineTo(Vector.xy(x - <f32>s * 3, 7));
+        }
+        this.line.color = kCoral;
+        this.line.thickness = 4;
+        r.drawPath(path, this.line);
+        this.fill.color = kNavy;
+        value.draw(r, 0, 7.5, this.fill, this.ink, 0);
+        this.fill.color = kPaper;
+        this.ink.color = kInk;
+        title.draw(r, 0, -24, this.fill, this.ink, 2.5);
+        r.restore();
     }
 
     // A slip of torn paper with its shadow.

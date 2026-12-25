@@ -1,6 +1,7 @@
 // Builds a player, about five heads tall: a loose shirt that flares at the
 // hem, wide shorts, drawn hands, hair in locks. Faces +z, feet at y = 0.
 import { Vector } from "rive/vector";
+import { Hair, buildHair } from "./hair";
 import { Mesh, Ring, pack } from "./mesh";
 
 // Bones. "Left" is the player's own left, +x.
@@ -31,13 +32,10 @@ const sTrim: i32 = 2;
 const sShorts: i32 = 3;
 const sSock: i32 = 4;
 const sBoot: i32 = 5;
-const sHair: i32 = 6;
 const sHand: i32 = 7;
 const sArm: i32 = 8;   // skin, or the keeper's long sleeve
 const sLeg: i32 = 12;  // skin
 const sPlain: i32 = 13; // skin without a face on it
-
-export enum Hair { crop = 0, quiff = 1, curls = 2, buzz = 3, bun = 4, band = 5 }
 
 function ring(x: f32, y: f32, z: f32, rx: f32, rz: f32, skin: u32, data: u32, fold: f32 = 0): Ring {
     return new Ring(Vector.xyz(x, y, z), Vector.xyz(rx, 0, 0), Vector.xyz(0, 0, rz), skin, data, fold);
@@ -215,106 +213,5 @@ function head(m: Mesh, hair: Hair): void {
     m.egg(Vector.xyz(0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
     m.egg(Vector.xyz(-0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
 
-    let h = pack(sHair, 11, 0, 0);
-    switch (hair) {
-        case Hair.crop:
-            m.egg(Vector.xyz(0, 1.606, -0.022), 0.131, 0.126, 0.132, 18, 10, skin, h);
-            m.egg(Vector.xyz(0, 1.545, -0.052), 0.108, 0.115, 0.098, 16, 9, skin, h);
-            locks(m, 34, 0.105, 0.42, 0.046, 0.40, 5, skin, h);
-            nape(m, 7, skin, h);
-            break;
-        case Hair.quiff:
-            m.egg(Vector.xyz(0, 1.600, -0.024), 0.128, 0.124, 0.130, 18, 10, skin, h);
-            m.egg(Vector.xyz(0, 1.545, -0.050), 0.108, 0.105, 0.096, 14, 8, skin, h);
-            locks(m, 26, 0.080, 0.70, 0.044, -0.35, 9, skin, h);
-            for (let i = 0; i < 5; i++) {
-                let x = (<f32>i - 2) * 0.036;
-                lock(m, Vector.xyz(x, 1.690, 0.062), Vector.xyz(x * 1.5 + 0.02, 1.775 - Mathf.abs(x) * 0.4, 0.120), Vector.xyz(x * 1.7 + 0.05, 1.770, 0.030), 0.036, skin, h);
-            }
-            break;
-        case Hair.curls:
-            m.egg(Vector.xyz(0, 1.604, -0.024), 0.130, 0.126, 0.130, 16, 9, skin, h);
-            for (let i = 0; i < 34; i++) {
-                let n = scalp(i, 34);
-                if (n.z > 0.55 && n.y < 0.42) {
-                    continue;
-                }
-                m.egg(Vector.xyz(n.x * 0.128, 1.606 + n.y * 0.126, -0.018 + n.z * 0.126), 0.040, 0.037, 0.040, 8, 6, skin, h);
-            }
-            break;
-        case Hair.buzz:
-            m.egg(Vector.xyz(0, 1.590, -0.014), 0.126, 0.137, 0.133, 18, 10, skin, h);
-            break;
-        case Hair.bun:
-            m.egg(Vector.xyz(0, 1.602, -0.022), 0.129, 0.124, 0.131, 18, 10, skin, h);
-            m.egg(Vector.xyz(0, 1.700, -0.095), 0.046, 0.044, 0.046, 11, 8, skin, h);
-            m.egg(Vector.xyz(0, 1.550, -0.050), 0.108, 0.100, 0.096, 14, 8, skin, h);
-            locks(m, 18, 0.050, 0.95, 0.036, 0.2, 3, skin, h);
-            break;
-        default:
-            m.egg(Vector.xyz(0, 1.602, -0.026), 0.134, 0.128, 0.134, 18, 10, skin, h);
-            m.egg(Vector.xyz(0, 1.540, -0.052), 0.112, 0.120, 0.100, 14, 8, skin, h);
-            locks(m, 36, 0.120, 0.70, 0.046, 0.25, 7, skin, h);
-            nape(m, 7, skin, h);
-            let t = pack(sTrim, 12, 0, 0);
-            m.loft([
-                ring(0, 1.672, -0.006, 0.112, 0.116, skin, t), ring(0, 1.668, -0.006, 0.140, 0.146, skin, t),
-                ring(0, 1.640, -0.006, 0.144, 0.150, skin, t), ring(0, 1.634, -0.006, 0.120, 0.124, skin, t),
-            ], 20, false, false);
-            break;
-    }
-}
-
-// Points spread over the upper part of a ball.
-function scalp(i: i32, n: i32): Vector {
-    let y: f32 = 0.97 - 1.32 * (<f32>i + 0.5) / <f32>n;
-    let r = Mathf.sqrt(Mathf.max(1 - y * y, 0));
-    let a = <f32>i * 2.39996;
-    return Vector.xyz(Mathf.cos(a) * r, y, Mathf.sin(a) * r);
-}
-
-// Pointed locks over the scalp. `fall` turns them down, `part` to a side.
-function locks(m: Mesh, count: i32, length: f32, fall: f32, width: f32, part: f32, seed: i32, skin: u32, h: u32): void {
-    for (let i = 0; i < count; i++) {
-        let n = scalp(i, count);
-        let wild = Mathf.sin(<f32>(i * seed) * 1.7);
-        let front = n.z > 0.35;
-        if (n.z > 0.62 && n.y < 0.34) {
-            continue; // the face
-        }
-        let from = Vector.xyz(n.x * 0.118, 1.606 + n.y * 0.113, -0.020 + n.z * 0.118);
-        let len = length * (0.85 + 0.35 * wild);
-        // Over the brow the locks fall forward, elsewhere out and down.
-        let way = Vector.xyz(n.x + part * 0.5 + wild * 0.18, n.y * 0.65 - fall * (1.05 - n.y) + (front ? <f32>0.05 : 0.22), n.z + (front ? <f32>0.55 : -0.25)).normalized();
-        let tip = from + way * len + Vector.xyz(0, front ? -len * 0.45 : -len * 0.12, 0);
-        let bend = from + n * (len * 0.55) + way * (len * 0.30);
-        lock(m, from, bend, tip, width * (0.9 + 0.25 * wild), skin, h);
-    }
-}
-
-// Short points down the neck.
-function nape(m: Mesh, count: i32, skin: u32, h: u32): void {
-    for (let i = 0; i < count; i++) {
-        let a = (<f32>i / <f32>(count - 1) - 0.5) * 2.5;
-        let from = Vector.xyz(Mathf.sin(a) * 0.092, 1.490, -0.045 - Mathf.cos(a) * 0.075);
-        let tip = Vector.xyz(Mathf.sin(a) * 0.082, 1.405 + 0.016 * <f32>(i % 2), -0.040 - Mathf.cos(a) * 0.052);
-        lock(m, from, Vector.lerp(from, tip, 0.5) + Vector.xyz(Mathf.sin(a) * 0.014, 0, -Mathf.cos(a) * 0.016), tip, 0.034, skin, h);
-    }
-}
-
-// One lock, from its root by way of `bend` to a point.
-function lock(m: Mesh, from: Vector, bend: Vector, tip: Vector, width: f32, skin: u32, h: u32): void {
-    let rings: Array<Ring> = [];
-    let steps = 5;
-    for (let i = 0; i <= steps; i++) {
-        let t = <f32>i / <f32>steps;
-        let p = from * ((1 - t) * (1 - t)) + bend * (2 * t * (1 - t)) + tip * (t * t);
-        let d = ((bend - from) * (2 * (1 - t)) + (tip - bend) * (2 * t)).normalized();
-        let side = Mathf.abs(d.y) > 0.9 ? Vector.xyz(1, 0, 0) : Vector.xyz(0, 1, 0);
-        let u = Vector.cross3(side, d).normalized();
-        let v = Vector.cross3(d, u);
-        let w = width * (1 - t * t * 0.96);
-        rings.push(new Ring(p, u * w, v * (w * 0.55), skin, h));
-    }
-    m.loft(rings, 6, false, true);
+    buildHair(m, hair, skin);
 }

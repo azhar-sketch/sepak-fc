@@ -10,12 +10,14 @@ import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
 import { Fx } from "./fx";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
+import { Hair, kHairNames } from "./hair";
 import { Hud } from "./hud";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
     Ball, clampf, kick, kStep, kBallRadius, kGoalHalf, kGoalHeight, kShotDistance, kHitKeeper, kHitPost, kHitWall,
 } from "./physics";
+import { kRunNames } from "./runup";
 
 enum Phase { aim = 0, run = 1, fly = 2, done = 3 }
 
@@ -51,6 +53,9 @@ export class Main extends Layout {
     grab: Vector = Vector.xy(0, 0);
     slice: i32 = -1;
     onFoot: bool = false;
+    tag: i32 = 0;
+    cut: i32 = <i32>Hair.fade;
+    style: i32 = 0;
     aimX: f32 = 0;
     aimZ: f32 = -1;
     power: f32 = 0;
@@ -81,6 +86,8 @@ export class Main extends Layout {
         gfx.meshes[0] = new MeshBuffers(ball);
 
         this.cast.build(gfx);
+        hud.hair.set(kHairNames[this.cut]);
+        hud.run.set(kRunNames[this.style]);
 
         // Behind the ball on its line to the goal; tools/paint.py has the same.
         let to = Vector.xyz(-kSpotX, 0, -this.spotZ).normalized();
@@ -144,6 +151,7 @@ export class Main extends Layout {
         this.grab = event.position;
         this.slice = hud.wheelAt(event.position);
         this.onFoot = hud.footAt(event.position);
+        this.tag = hud.tagAt(event.position);
     }
 
     override pointerMove(event: PointerEvent): void {
@@ -174,6 +182,14 @@ export class Main extends Layout {
                 hud.pick(this.slice);
             } else if (this.onFoot) {
                 hud.rightFoot = !hud.rightFoot;
+            } else if (this.tag == 1 || this.tag == -1) {
+                this.cut = (this.cut + this.tag + kHairNames.length) % kHairNames.length;
+                this.cast.cut(this.gfx!, <Hair>this.cut);
+                hud.hair.set(kHairNames[this.cut]);
+            } else if (this.tag != 0) {
+                this.style = (this.style + this.tag / 2 + kRunNames.length) % kRunNames.length;
+                this.cast.style(this.style);
+                hud.run.set(kRunNames[this.style]);
             }
         }
     }
