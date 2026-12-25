@@ -3,6 +3,7 @@
 import { Vector } from "rive/vector";
 import { Hair, buildHair } from "./hair";
 import { Mesh, Ring, pack } from "./mesh";
+import { Look, Sleeve, Socks, Wrap } from "./kit";
 import { clampf } from "./physics";
 
 // Bones. "Left" is the player's own left, +x.
@@ -36,22 +37,25 @@ const sShorts: i32 = 3;
 const sSock: i32 = 4;
 const sBoot: i32 = 5;
 const sHand: i32 = 7;
-const sArm: i32 = 8;   // skin, or the keeper's long sleeve
+const sArm: i32 = 8;   // skin
 const sLeg: i32 = 12;  // skin
 const sPlain: i32 = 13; // skin without a face on it
+const sInner: i32 = 16; // the tight sleeve under a short one
+const sTape: i32 = 17;
+const sBand: i32 = 18;  // the top of a sock
 
 function ring(x: f32, y: f32, z: f32, rx: f32, rz: f32, skin: u32, data: u32, fold: f32 = 0): Ring {
     return new Ring(Vector.xyz(x, y, z), Vector.xyz(rx, 0, 0), Vector.xyz(0, 0, rz), skin, data, fold);
 }
 
-export function buildBody(m: Mesh, hair: Hair, glove: bool): void {
+export function buildBody(m: Mesh, hair: Hair, glove: bool, look: Look): void {
     head(m, hair);
     shirt(m);
     m.egg(Vector.xyz(0, 0.875, 0), 0.158, 0.110, 0.118, 16, 8, pack(0, 0, 255, 0), pack(sShorts, 4, 0, 0));
     for (let i = 0; i < 2; i++) {
         let s: f32 = i == 0 ? 1 : -1;
-        arm(m, s, i, glove);
-        leg(m, s, i);
+        arm(m, s, i, glove, look.sleeve, look.wrap == Wrap.both || look.wrap == (i == 0 ? Wrap.left : Wrap.right));
+        leg(m, s, i, look.socks);
     }
 }
 
@@ -92,7 +96,7 @@ function shirt(m: Mesh): void {
     }
 }
 
-function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
+function arm(m: Mesh, s: f32, side: i32, glove: bool, sleeve: Sleeve, taped: bool): void {
     let up = side == 0 ? Bone.armL : Bone.armR;
     let fore = side == 0 ? Bone.foreL : Bone.foreR;
     let part = 2 + side;
@@ -100,21 +104,72 @@ function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
     let cloth = pack(sShirt, part, 0, 0);
     let trim = pack(sTrim, part, 0, 0);
     let rigid = pack(up, up, 255, 0);
-    m.loft([
-        ring(x - s * 0.014, 1.368, 0, 0.026, 0.040, pack(up, Bone.upper, 120, 0), cloth),
-        ring(x - s * 0.002, 1.346, 0, 0.054, 0.062, pack(up, Bone.upper, 170, 0), cloth),
-        ring(x + s * 0.004, 1.290, 0, 0.066, 0.074, pack(up, Bone.upper, 235, 0), cloth),
-        ring(x + s * 0.008, 1.210, 0, 0.071, 0.080, pack(up, up, 255, 40), cloth, 0.03),
-        ring(x + s * 0.011, 1.140, 0, 0.078, 0.087, pack(up, up, 255, 90), cloth, 0.06),
-        ring(x + s * 0.012, 1.108, 0, 0.081, 0.090, pack(up, up, 255, 110), trim, 0.06),
-        ring(x + s * 0.012, 1.092, 0, 0.082, 0.091, pack(up, up, 255, 115), trim, 0.06),
-        ring(x + s * 0.012, 1.096, 0, 0.070, 0.078, pack(up, up, 255, 115), trim, 0.06),
-    ], 16, true, false);
     let skin = pack(sArm, part, 0, 0);
     let low = pack(fore, fore, 255, 0);
     let wrist = side == 0 ? Bone.handL : Bone.handR;
     let palm = pack(wrist, wrist, 255, 0);
     let ex = x + s * 0.014;
+    let rings = [
+        ring(x - s * 0.014, 1.368, 0, 0.026, 0.040, pack(up, Bone.upper, 120, 0), cloth),
+        ring(x - s * 0.002, 1.346, 0, 0.054, 0.062, pack(up, Bone.upper, 170, 0), cloth),
+        ring(x + s * 0.004, 1.290, 0, 0.066, 0.074, pack(up, Bone.upper, 235, 0), cloth),
+    ];
+    if (sleeve == Sleeve.long) {
+        // It narrows to the cuff and gathers a little above it.
+        rings.push(ring(x + s * 0.008, 1.210, 0, 0.066, 0.074, pack(up, up, 255, 25), cloth, 0.02));
+        rings.push(ring(x + s * 0.011, 1.150, 0, 0.062, 0.069, pack(up, fore, 246, 25), cloth, 0.04));
+        rings.push(ring(ex, 1.115, 0, 0.060, 0.066, pack(up, fore, 218, 25), cloth, 0.05));
+        rings.push(ring(ex, 1.088, -0.001, 0.058, 0.065, pack(up, fore, 168, 20), cloth, 0.06));
+        rings.push(ring(ex, 1.062, -0.002, 0.057, 0.064, pack(fore, up, 145, 20), cloth, 0.06));
+        rings.push(ring(ex, 1.035, 0, 0.056, 0.062, pack(fore, up, 200, 20), cloth, 0.05));
+        rings.push(ring(ex, 1.000, 0, 0.054, 0.060, pack(fore, up, 240, 25), cloth, 0.05));
+        rings.push(ring(ex, 0.950, 0, 0.050, 0.055, pack(fore, fore, 255, 25), cloth, 0.06));
+        rings.push(ring(ex, 0.912, 0, 0.047, 0.052, pack(fore, fore, 255, 20), cloth, 0.07));
+        rings.push(ring(ex, 0.890, 0, 0.038, 0.043, low, cloth, 0.03));
+        rings.push(ring(ex, 0.884, 0, 0.037, 0.042, low, trim));
+        rings.push(ring(ex, 0.850, 0, 0.034, 0.039, pack(fore, wrist, 190, 0), trim));
+        rings.push(ring(ex, 0.853, 0, 0.025, 0.029, pack(fore, wrist, 190, 0), trim));
+    } else {
+        rings.push(ring(x + s * 0.008, 1.210, 0, 0.071, 0.080, pack(up, up, 255, 40), cloth, 0.03));
+        rings.push(ring(x + s * 0.011, 1.140, 0, 0.078, 0.087, pack(up, up, 255, 90), cloth, 0.06));
+        rings.push(ring(x + s * 0.012, 1.108, 0, 0.081, 0.090, pack(up, up, 255, 110), trim, 0.06));
+        rings.push(ring(x + s * 0.012, 1.092, 0, 0.082, 0.091, pack(up, up, 255, 115), trim, 0.06));
+        rings.push(ring(x + s * 0.012, 1.096, 0, 0.070, 0.078, pack(up, up, 255, 115), trim, 0.06));
+    }
+    m.loft(rings, 16, true, false);
+    if (sleeve == Sleeve.inner) {
+        let tight = pack(sInner, part, 0, 0);
+        m.loft([
+            ring(x + s * 0.006, 1.200, 0, 0.044, 0.048, rigid, tight),
+            ring(x + s * 0.011, 1.145, 0, 0.043, 0.047, pack(up, fore, 246, 0), tight),
+            ring(ex, 1.115, 0, 0.042, 0.046, pack(up, fore, 218, 0), tight),
+            ring(ex, 1.088, -0.001, 0.041, 0.046, pack(up, fore, 168, 0), tight),
+            ring(ex, 1.062, -0.002, 0.041, 0.046, pack(fore, up, 145, 0), tight),
+            ring(ex, 1.035, 0, 0.042, 0.047, pack(fore, up, 200, 0), tight),
+            ring(ex, 1.005, 0.001, 0.0425, 0.048, pack(fore, up, 240, 0), tight),
+            ring(ex, 0.965, 0.001, 0.041, 0.046, low, tight),
+            ring(ex, 0.900, 0, 0.035, 0.038, low, tight),
+            ring(ex, 0.852, 0, 0.0285, 0.033, pack(fore, wrist, 200, 0), tight),
+            ring(ex, 0.854, 0, 0.022, 0.026, pack(fore, wrist, 200, 0), tight),
+        ], 12, false, false);
+    }
+    if (taped) {
+        // Tape round the wrist, over the cuff if there is one, and once round the palm.
+        let tape = pack(sTape, part, 0, 0);
+        let over: f32 = sleeve == Sleeve.long ? <f32>0.006 : sleeve == Sleeve.inner ? <f32>0.003 : 0;
+        let top: f32 = sleeve == Sleeve.long ? <f32>0.900 : 0.918;
+        m.loft([
+            ring(ex, top - 0.004, 0, 0.026, 0.030, low, tape),
+            ring(ex, top, 0, 0.0385 + over, 0.042 + over, low, tape),
+            ring(ex, 0.886, 0, 0.0365 + over, 0.040 + over, low, tape),
+            ring(ex, 0.858, 0, 0.0325 + over, 0.0365 + over, pack(fore, wrist, 215, 0), tape),
+            ring(ex, 0.834, 0, 0.0295, 0.034, pack(fore, wrist, 128, 0), tape),
+            ring(ex, 0.812, 0.002, 0.0275, 0.035, pack(wrist, fore, 235, 0), tape),
+            ring(ex, 0.790, 0.006, 0.0265, 0.0435, palm, tape),
+            ring(ex - s * 0.001, 0.768, 0.006, 0.0258, 0.0460, palm, tape),
+            ring(ex - s * 0.001, 0.770, 0.006, 0.0180, 0.0380, palm, tape),
+        ], 14, true, false);
+    }
     m.loft([
         ring(x + s * 0.006, 1.200, 0, 0.040, 0.044, rigid, skin),
         ring(x + s * 0.011, 1.145, 0, 0.039, 0.043, pack(up, fore, 246, 0), skin),
@@ -162,7 +217,7 @@ function arm(m: Mesh, s: f32, side: i32, glove: bool): void {
     ], 8, true, true);
 }
 
-function leg(m: Mesh, s: f32, side: i32): void {
+function leg(m: Mesh, s: f32, side: i32, socks: Socks): void {
     let thigh = side == 0 ? Bone.thighL : Bone.thighR;
     let shin = side == 0 ? Bone.shinL : Bone.shinR;
     let foot = side == 0 ? Bone.footL : Bone.footR;
@@ -190,17 +245,40 @@ function leg(m: Mesh, s: f32, side: i32): void {
         ring(x + s * 0.003, 0.444, 0.001, 0.051, 0.057, pack(shin, thigh, 206, 0), skin),
         ring(x + s * 0.004, 0.405, -0.007, 0.053, 0.059, pack(shin, thigh, 244, 0), skin),
         ring(x + s * 0.004, 0.320, -0.014, 0.052, 0.059, low, skin),
+        ring(x + s * 0.004, 0.255, -0.011, 0.045, 0.051, low, skin),
+        ring(x + s * 0.003, 0.195, -0.006, 0.036, 0.040, low, skin),
+        ring(x + s * 0.003, 0.145, -0.002, 0.033, 0.037, low, skin),
+        ring(x + s * 0.003, 0.095, 0, 0.033, 0.037, low, skin),
     ], 14, false, true);
     let sock = pack(sSock, part, 0, 0);
+    let band = pack(sBand, part, 0, 0);
     let sx = x + s * 0.003;
-    m.loft([
-        ring(sx, 0.348, -0.012, 0.050, 0.056, low, sock),
-        ring(sx, 0.342, -0.012, 0.059, 0.065, low, sock),
-        ring(sx, 0.290, -0.010, 0.058, 0.064, low, sock),
-        ring(sx, 0.200, -0.005, 0.046, 0.050, low, sock),
-        ring(sx, 0.150, -0.002, 0.042, 0.046, low, sock),
-        ring(sx, 0.090, 0, 0.041, 0.046, low, sock),
-    ], 14, true, true);
+    let knit: Array<Ring> = [];
+    if (socks == Socks.full) { // up to the knee
+        let knee = pack(shin, thigh, 215, 0);
+        knit.push(ring(sx, 0.434, 0, 0.046, 0.052, knee, band));
+        knit.push(ring(sx, 0.438, 0, 0.058, 0.064, knee, band));
+        knit.push(ring(sx, 0.404, -0.007, 0.060, 0.066, pack(shin, thigh, 244, 0), band));
+        knit.push(ring(sx, 0.400, -0.007, 0.059, 0.065, pack(shin, thigh, 246, 0), sock));
+        knit.push(ring(sx, 0.340, -0.012, 0.059, 0.066, low, sock));
+        knit.push(ring(sx, 0.285, -0.011, 0.056, 0.062, low, sock));
+    } else if (socks == Socks.medium) { // half way up the calf
+        knit.push(ring(sx, 0.286, -0.011, 0.046, 0.052, low, band));
+        knit.push(ring(sx, 0.290, -0.012, 0.057, 0.063, low, band));
+        knit.push(ring(sx, 0.260, -0.010, 0.054, 0.060, low, band));
+        knit.push(ring(sx, 0.256, -0.010, 0.053, 0.058, low, sock));
+    } else { // just over the boot
+        knit.push(ring(sx, 0.161, -0.002, 0.034, 0.038, low, band));
+        knit.push(ring(sx, 0.165, -0.002, 0.044, 0.049, low, band));
+        knit.push(ring(sx, 0.140, -0.001, 0.043, 0.048, low, band));
+        knit.push(ring(sx, 0.137, -0.001, 0.042, 0.047, low, sock));
+    }
+    if (socks != Socks.short) {
+        knit.push(ring(sx, 0.200, -0.005, 0.045, 0.050, low, sock));
+        knit.push(ring(sx, 0.150, -0.002, 0.041, 0.046, low, sock));
+    }
+    knit.push(ring(sx, 0.090, 0, 0.041, 0.046, low, sock));
+    m.loft(knit, 14, true, true);
     let boot = pack(sBoot, 7 + side, 0, 0);
     let f = pack(foot, foot, 255, 0);
     let zs: StaticArray<f32> = [-0.082, -0.070, -0.030, 0.030, 0.085, 0.130, 0.160, 0.174];

@@ -8,6 +8,8 @@ import { Renderer } from "rive/renderer";
 import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
 import { DuelHud } from "./duelhud";
+import { Look } from "./kit";
+import { Locker } from "./locker";
 import { Shot, clampf, shotBend } from "./physics";
 
 export const kInk: Color = 0xFF2A1B2E;
@@ -100,6 +102,9 @@ export class Hud {
     hintText: string = "Pull back anywhere, let go to shoot";
     choosing: bool = true; // wheel and foot are of use
     duel: DuelHud;
+    locker: Locker;
+    kit: i32 = 0;
+    look: Look = new Look();
     cinema: f32 = 0;     // 0 to 1: bars like in a film
     wipe: f32 = 0;       // 2 coming in, 1 over everything, 0 gone
     move: string = "";   // the celebration now on
@@ -132,6 +137,7 @@ export class Hud {
         this.playTitle = new Label(font, 17);
         this.playTitle.set("Scene");
         this.duel = new DuelHud(font);
+        this.locker = new Locker(font);
         this.moveName = new Label(font, 34);
         this.ten = new Label(bold, 40);
         this.ten.set("10");
@@ -276,6 +282,9 @@ export class Hud {
                 this.drawWheel(r);
                 this.drawFoot(r);
             }
+            if (this.tags) {
+                this.locker.drawDoor(r, this, this.ink, this.kit);
+            }
             r.restore();
             r.save();
             r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 150 * this.k));
@@ -287,7 +296,8 @@ export class Hud {
             }
             r.restore();
         }
-        if (this.hint && !this.aiming && this.result.length == 0) {
+        this.locker.draw(r, this, this.ink, this.kit, this.look);
+        if (this.hint && this.locker.open <= 0 && !this.aiming && this.result.length == 0) {
             this.small.set(this.hintText);
             let w = this.small.width + 34;
             let y = 166 * this.k + Mathf.sin(this.time * 2.4) * 2;

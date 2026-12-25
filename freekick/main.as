@@ -13,9 +13,11 @@ import { Cast, Mood } from "./cast";
 import { Cine } from "./cine";
 import { Fx } from "./fx";
 import { Ghosts, kShotColors } from "./ghost";
-import { Gfx, MeshBuffers, vec4 } from "./gfx";
+import { Gfx, MeshBuffers, kInfo, kSway, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
 import { Hud, kCoral, kTeal } from "./hud";
+import { Sleeve, Socks, Wrap } from "./kit";
+import { Rack } from "./locker";
 import { Mesh, pack } from "./mesh";
 import { Net } from "./net";
 import {
@@ -24,7 +26,7 @@ import {
 import { Act, Duel, News } from "./duel";
 import { kRunNames } from "./runup";
 
-enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4 }
+enum Phase { aim = 0, run = 1, fly = 2, done = 3, duel = 4, dress = 5 }
 
 const kSpotX: f32 = -2.6;
 const kPullMin: f32 = 24;
@@ -74,6 +76,9 @@ export class Main extends Layout {
     tag: i32 = 0;
     cut: i32 = <i32>Hair.fade;
     style: i32 = 0;
+    door: bool = false;
+    turn: f32 = 0;     // how he stands in the locker, 0 to face you
+    turning: f32 = 0;  // radians a second
     aimX: f32 = 0;
     aimZ: f32 = -1;
     power: f32 = 0;
@@ -109,6 +114,7 @@ export class Main extends Layout {
         gfx.meshes[0] = new MeshBuffers(ball);
 
         this.cast.build(gfx);
+        hud.look = this.cast.look;
         hud.hair.set(kHairNames[this.cut]);
         hud.run.set(kRunNames[this.style]);
         hud.party.set("Surprise");
@@ -171,6 +177,7 @@ export class Main extends Layout {
             hud.aiming = false;
             hud.tags = true;
             hud.choosing = this.scene == 0;
+            hud.locker.open = 0;
             hud.duel.over = -1;
             hud.duel.tip = this.waves == 0;
             hud.hint = this.scene > 0 || this.kicks == 0;
@@ -191,6 +198,13 @@ export class Main extends Layout {
             return;
         }
         event.hit();
+        if (this.phase == Phase.dress) {
+            this.dragging = true;
+            this.pointer = event.id;
+            this.finger = event.position;
+            this.choose(hud, hud.locker.at(hud, event.position));
+            return;
+        }
         if (this.phase == Phase.done && this.age > 0.25) {
             if (this.cine.mix > 0.02) {
                 hud.wipe = 1;
@@ -220,14 +234,24 @@ export class Main extends Layout {
         this.slice = hud.choosing ? hud.wheelAt(event.position) : -1;
         this.onFoot = hud.choosing && hud.footAt(event.position);
         this.tag = hud.tags ? hud.tagAt(event.position) : 0;
+        this.door = hud.tags && hud.locker.doorAt(hud, event.position);
     }
 
     override pointerMove(event: PointerEvent): void {
-        if (!this.dragging || event.id != this.pointer) {
+        let hud = this.hud;
+        if (!this.dragging || event.id != this.pointer || hud == null) {
             return;
         }
         event.hit();
+        let moved = event.position.x - this.finger.x;
         this.finger = event.position;
+        if (this.phase == Phase.dress) {
+            if (hud.locker.at(hud, event.position) == Rack.none) {
+                this.turn += moved * 0.012;
+                this.turning = clampf(moved * 0.35, -5, 5);
+            }
+            return;
+        }
         if (this.phase == Phase.duel) {
             if (this.duel.act == Act.read) {
                 this.hud!.duel.over = this.hud!.duel.at(this.hud!, event.position);
@@ -245,6 +269,9 @@ export class Main extends Layout {
         event.hit();
         this.finger = event.position;
         this.dragging = false;
+        if (this.phase == Phase.dress) {
+            return;
+        }
         if (this.phase == Phase.duel) {
             if (this.duel.act == Act.read) {
                 let i = hud.duel.at(hud, event.position);
@@ -265,7 +292,12 @@ export class Main extends Layout {
         }
         // Not a pull, so a press on a control counts.
         if ((event.position - this.grab).length() < kPullMin) {
-            if (this.phase == Phase.duel && this.duel.act == Act.wait && this.tag == 0) {
+            if (this.door) {
+                this.phase = Phase.dress;
+                this.age = 0;
+                this.turn = this.cast.me.facing;
+                this.turning = 0;
+            } else if (this.phase == Phase.duel && this.duel.act == Act.wait && this.tag == 0) {
                 hud.hint = false;
                 hud.tags = false;
                 this.duel.begin();
@@ -301,6 +333,56 @@ export class Main extends Layout {
             this.dragging = false;
             hud.aiming = false;
             hud.duel.over = -1;
+        }
+    }
+
+    // Something in the locker was touched.
+    choose(hud: Hud, i: i32): void {
+        if (i < 0 || hud.wipe > 0) {
+            return;
+        }
+        let cast = this.cast;
+        let look = cast.look;
+        if (i == Rack.done) {
+            hud.wipe = 2;
+        } else if (i < Rack.sleeve) {
+            hud.kit = i;
+            cast.wear(i);
+        } else {
+            if (i < Rack.wrap) {
+                look.sleeve = <Sleeve>(i - <i32>Rack.sleeve);
+            } else if (i < Rack.socks) {
+                look.wrap = <Wrap>(i - <i32>Rack.wrap);
+            } else {
+                look.socks = <Socks>(i - <i32>Rack.socks);
+            }
+            cast.shape(this.gfx!);
+        }
+    }
+
+    // The locker is open: the camera comes near and he turns to face it.
+    dress(dt: f32, hud: Hud): void {
+        this.age += dt;
+        let m = clampf(this.age / 0.7, 0, 1);
+        m = m * m * (3 - 2 * m);
+        if (!this.dragging) {
+            this.turn += this.turning * dt;
+            this.turning *= Mathf.exp(-dt * 3);
+        }
+        if (this.age < 0.7) {
+            // The short way round, a little past, so that both sides are seen.
+            let to = 0.35 + Mathf.PI * 2 * Mathf.round((this.turn - 0.35) / (Mathf.PI * 2));
+            this.turn += (to - this.turn) * Mathf.min(1, dt * 7);
+        }
+        let k = this.cast.me;
+        this.cast.model(dt, this.turn);
+        this.cine.advance(dt, -1, this.cast.party, Vector.xyz(k.x, 0, k.z), this.eye);
+        this.cine.fit(m, Vector.xyz(k.x, 0, k.z), this.eye, hud.locker.tall(hud));
+        hud.locker.open = clampf((this.age - 0.15) / 0.4, 0, 1);
+        this.ghosts.clear(k);
+        hud.advance(dt, false);
+        if (hud.wipe > 0 && hud.wipe <= 1) {
+            this.reset();
         }
     }
 
@@ -424,6 +506,11 @@ export class Main extends Layout {
         let gfx = this.gfx;
         if (hud == null || gfx == null) {
             return false;
+        }
+        this.clock += this.phase == Phase.dress ? dt : 0;
+        if (this.phase == Phase.dress) {
+            this.dress(dt, hud);
+            return true;
         }
         // The best moment of a celebration runs slowly, for all that moves.
         let real = dt;
@@ -634,7 +721,9 @@ export class Main extends Layout {
         this.placeBall(gfx);
         this.cast.write(gfx);
         gfx.shown = 0x43 | ((1 << this.cast.men) - 1) << 2;
-        if (this.scene > 0) {
+        if (this.phase == Phase.dress) {
+            gfx.shown = 2; // him alone
+        } else if (this.scene > 0) {
             // No one walks into a celebration, or stands right at the lens.
             for (let i = 0; i < this.cast.men; i++) {
                 let a = this.cast.wall[i];
@@ -650,13 +739,13 @@ export class Main extends Layout {
         this.drawTrail(gfx);
         this.fx.draw(gfx);
         gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, 
-            this.cine.mix > 0 || this.scene == 0 ? this.cine.focus : this.duel.focus, this.scene == 0 ? this.cine.mix : Mathf.max(this.cine.mix, 0.35));
+            this.cine.mix > 0 || this.scene == 0 || this.phase == Phase.dress ? this.cine.focus : this.duel.focus, this.phase == Phase.dress ? 0.8 : this.scene == 0 ? this.cine.mix : Mathf.max(this.cine.mix, 0.35));
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);
         renderer.restore();
         hud.draw(renderer);
-        if (this.scene > 0 && hud.wipe <= 0 && this.phase != Phase.done) {
+        if (this.scene > 0 && hud.wipe <= 0 && this.phase != Phase.done && this.phase != Phase.dress) {
             hud.duel.draw(renderer, hud, this.duel, this.eye.project(this.duel.ball));
         }
     }
@@ -668,8 +757,8 @@ export class Main extends Layout {
         vec4(at + 16, b.ay.x, b.ay.y, b.ay.z, 0);
         vec4(at + 32, b.az.x, b.az.y, b.az.z, 0);
         vec4(at + 48, b.pos.x, b.pos.y, b.pos.z, 1);
-        vec4(at + 1216, 40, 0, 0, 0);
-        vec4(at + 1232, 0, 0, 0, 0);
+        vec4(at + kInfo, 40, 0, 0, 0);
+        vec4(at + kSway, 0, 0, 0, 0);
     }
 
     // The burst starts where the ball lay, harder for a harder shot.

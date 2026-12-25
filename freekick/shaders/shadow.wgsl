@@ -13,7 +13,7 @@ struct Frame {
 @group(0) @binding(0) var<uniform> F: Frame;
 struct Actor {
     bones: array<mat4x4<f32>, 16>,
-    pal: array<vec4<f32>, 12>,
+    pal: array<vec4<f32>, 14>,
     info: vec4<f32>,
     sway: vec4<f32>,
 };

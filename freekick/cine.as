@@ -14,6 +14,21 @@ export class Cine {
     private z: Spring = new Spring();
     private y: Spring = new Spring();
 
+    // In front of a man at `at` who dresses, `m` of the way there from `home`.
+    // The lowest `under` points of the screen are covered, or else its right side.
+    fit(m: f32, at: Vector, home: Camera, under: f32): void {
+        let c = this.camera;
+        let half = Mathf.min(0.235, 0.185 / (c.width / c.height));
+        let seen = 2.16 * c.height / (c.height - under); // metres from top to bottom
+        let beside: f32 = under > 0 ? 0 : 0.20 * seen * c.width / c.height;
+        let aim = Vector.xyz(at.x + beside, 0.93 - under * 0.5 * seen / c.height, at.z);
+        let eye = Vector.xyz(aim.x + 0.5, 1.25, at.z + seen / (2 * half));
+        let homeHalf = 1 / home.lens;
+        let from = Vector.lerp(home.eye, eye, m);
+        c.view(from, Vector.lerp(home.forward, (aim - eye).normalized(), m).normalized(), homeHalf + (half - homeHalf) * m);
+        this.focus = (aim - c.eye).dot(c.forward);
+    }
+
     // `t` is the age of the celebration, below 0 when there is none.
     advance(dt: f32, t: f32, p: Party, at: Vector, home: Camera): void {
         let c = this.camera;

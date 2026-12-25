@@ -24,7 +24,7 @@ struct Frame {
 
 struct Actor {
     bones: array<mat4x4<f32>, 16>,
-    pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, light hair, -
+    pal: array<vec4<f32>, 14>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, light hair, sleeve, inner sleeve, sock band
     info: vec4<f32>,            // id base, shirt number, shirt pattern, face style and a fraction for the laugh
     sway: vec4<f32>,            // cloth offset, blink
 };
@@ -229,6 +229,11 @@ fn shirt(i: AOut) -> vec3<f32> {
     let p = i.rest;
     var c = base;
     let kind = i32(A.info.z + 0.5);
+    let part = i32(i.mat.y - A.info.x + 0.5);
+    if (part > 1) {         // sleeves
+        c = A.pal[11].rgb;
+        if (kind > 1) { return c; }
+    }
     if (kind == 1) {        // a sash that falls from the shoulder
         let d = p.y - 1.13 + p.x * 0.85 * sign(p.z + 0.0001) + sin(p.x * 30.0) * 0.004;
         if (abs(d) < 0.052) { c = trim; }
@@ -238,6 +243,24 @@ fn shirt(i: AOut) -> vec3<f32> {
         if (abs(p.y - 1.132) < 0.008) { c = trim; }
     } else if (kind == 3) { // keeper: dark yoke with a notch
         if (p.y > 1.235 - abs(p.x) * 0.35) { c = trim; }
+    } else if (kind == 4) { // fine stripes, tone on tone, and a white seam at the side
+        if (fract(p.x / 0.046 + 0.5) < 0.24) { c = base * 0.80; }
+        if (abs(p.z + 0.012) < 0.009 && p.y < 1.21) { c = trim; }
+    } else if (kind == 5) { // pale chevrons that fade out to the waist
+        let v = fract((p.y + abs(p.x) * 0.62) * 11.0);
+        if (v < 0.44 * smoothstep(0.92, 1.24, p.y)) { c = mix(base, vec3<f32>(1.0), 0.30); }
+        if (abs(p.z + 0.012) < 0.007 && p.y < 1.21) { c = trim; }
+    } else if (kind == 6) { // rippling darker lines, and a cream seam
+        let v = fract((p.y + sin(p.x * 52.0) * 0.007) * 19.0);
+        if (v < 0.30) { c = base * 0.80; }
+        if (abs(p.z + 0.012) < 0.007 && p.y < 1.21) { c = trim; }
+    } else if (kind == 7) { // black down the sides, and slanting shards at the hem
+        let v = fract((p.y * 0.7 + p.x * sign(p.z + 0.0001)) * 13.0);
+        if (v < 0.55 * smoothstep(1.12, 0.80, p.y)) { c = base * 0.70; }
+        if (abs(p.z) < 0.058 - (p.y - 0.80) * 0.075) { c = trim; }
+    } else if (kind == 8) { // broad stripes, barely darker, and a white side
+        if (fract(p.x / 0.090 + 0.25) < 0.5) { c = base * 0.88; }
+        if (abs(p.z) < 0.030 - (p.y - 0.80) * 0.030) { c = trim; }
     }
     if (A.info.y > 0.5 && i.restN.z < -0.1) {
         let q = vec2<f32>(-p.x, p.y - 1.13);
@@ -327,6 +350,10 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
     var n = normalize(i.n);
     var c = A.pal[0].rgb;
     if (slot > 0 && slot < 11) { c = A.pal[slot].rgb; }
+    if (slot == 16) { c = A.pal[12].rgb; }
+    if (slot == 17) { c = vec3<f32>(0.99, 0.98, 0.95); }
+    if (slot == 18) { c = A.pal[13].rgb; }
+    let club = i32(A.info.z + 0.5);
     var bias = 0.0;      // pushes a spot into the light or the shade
     var ink = 0.0;
     if (slot == 0) {
@@ -336,20 +363,21 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
         if (p.y > 1.632 - abs(p.x) * 0.25) { bias = -1.0; }
     } else if (slot == 1 || slot == 2) {
         if (slot == 1) { c = shirt(i); }
+        // White sleeves end in the colour of the body.
+        if (slot == 2 && club == 8 && i.mat.y - A.info.x > 1.5) { c = A.pal[1].rgb; }
         let back = select(1.0, -1.0, i.restN.z < 0.0);
         ink = creases(p, back);
         // Soft folds: slanting valleys that go dark in the light.
         let f = sin(p.y * 47.0 + p.x * 21.0 * back + sin(p.x * 17.0 + p.y * 9.0) * 1.7);
         bias = -smoothstep(0.50, 1.0, f) * smoothstep(1.20, 0.90, p.y) * 0.95 - smoothstep(0.7, 1.0, sin(p.x * 60.0 + p.y * 30.0)) * smoothstep(0.90, 0.80, p.y) * 0.6;
     } else if (slot == 3) {
-        if (abs(p.x) > 0.178 && p.y < 0.86) { c = A.pal[2].rgb; }
+        if (abs(p.x) > 0.178 && p.y < 0.86) { c = select(A.pal[2].rgb, A.pal[1].rgb, club == 8); }
         let f = sin(p.y * 40.0 - abs(p.x) * 46.0 + sin(p.z * 22.0) * 1.2);
         bias = -smoothstep(0.55, 1.0, f) * 0.7;
         if (p.y > 0.76) { bias -= 0.8; }                 // under the shirt
         ink = max(stroke(vec2<f32>(abs(p.x), p.y), vec2<f32>(0.02, 0.80), vec2<f32>(0.10, 0.70), 0.0055),
                   stroke(vec2<f32>(abs(p.x), p.y), vec2<f32>(0.20, 0.66), vec2<f32>(0.13, 0.61), 0.0055));
     } else if (slot == 4) {
-        if (p.y > 0.300 && p.y < 0.325) { c = A.pal[2].rgb; }
         if (abs(p.y - 0.135) < 0.004 || abs(p.y - 0.165) < 0.003) { ink = 0.6; }
     } else if (slot == 5) {
         if (p.y < 0.026) { c = vec3<f32>(0.96, 0.93, 0.86); }
@@ -364,6 +392,13 @@ fn ballPattern(rest: vec3<f32>) -> vec3<f32> {
         if (slot == 8 && p.y > 1.055) { bias = -1.0; }   // under the sleeve
         let q = vec2<f32>(p.z, p.y);
         if (slot == 7 && p.y < 0.745 && (abs(p.z - 0.012) < 0.0028 || abs(p.z + 0.008) < 0.0028 || abs(p.z - 0.031) < 0.0028)) { ink = 0.8; }
+    } else if (slot == 16) {
+        if (p.y > 1.055) { bias = -1.0; }
+        if (abs(p.y - 1.070 + p.z * 0.35) < 0.0035 || abs(p.y - 1.040 - p.z * 0.30) < 0.0030) { ink = 0.55; } // at the elbow
+    } else if (slot == 17) {
+        // Turn upon turn, a little askew.
+        let v = fract((p.y + p.z * 0.16 + sin(atan2(p.z, abs(p.x) - 0.182)) * 0.003) * 46.0);
+        if (v < 0.17) { ink = 0.42; }
     } else if (slot == 11) {
         c = ballPattern(p);
     } else if (slot == 12) {

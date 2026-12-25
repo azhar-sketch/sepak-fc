@@ -3,7 +3,7 @@
 import { Mat4 } from "rive/mat4";
 import { Vector } from "rive/vector";
 import { Bone, kAnkle, kForeArm, kHips, kParent, kRest, kShin, kThigh, kUpperArm } from "./body";
-import { kActorBytes, kBones, vec4 } from "./gfx";
+import { kActorBytes, kBones, kColors, kInfo, kSway, vec4 } from "./gfx";
 import { Ball, clampf } from "./physics";
 import { Loose } from "./loose";
 import { P, Pose } from "./pose";
@@ -27,7 +27,7 @@ export class Actor {
     number: f32 = 0;
     pattern: f32 = 0;
     face: f32 = 0;
-    palette: StaticArray<u32> = new StaticArray<u32>(12);
+    palette: StaticArray<u32> = new StaticArray<u32>(kColors);
     joints: Array<Mat4> = [];
     // Points to hold to, when set.
     plantL: f32 = 0;
@@ -328,12 +328,12 @@ export class Actor {
                 m[13] - m[1] * x - m[5] * y - m[9] * z,
                 m[14] - m[2] * x - m[6] * y - m[10] * z, 1);
         }
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < kColors; i++) {
             let c = this.palette[i];
             vec4(at + 1024 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
         }
-        vec4(at + 1216, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
-        vec4(at + 1232, this.sway.x, this.sway.y, this.sway.z, this.blink);
+        vec4(at + kInfo, <f32>(40 + this.slot * 16), this.number, this.pattern, this.face);
+        vec4(at + kSway, this.sway.x, this.sway.y, this.sway.z, this.blink);
     }
 }
 

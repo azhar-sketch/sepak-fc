@@ -7,6 +7,7 @@ import { Gfx, MeshBuffers } from "./gfx";
 import { Clip, Follow, Spring, ease } from "./clip";
 import { running, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
+import { Look, Sleeve, Socks, Wrap, kKeeperKit, kKits, kRivals } from "./kit";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
 import { Beat, Party, parties } from "./party";
@@ -15,6 +16,11 @@ import { Flair, RunUp, runUps, snapShot } from "./runup";
 
 const kWallMen: i32 = 4;
 // The kicker's first cut, the wall's from the left, the keeper's.
+// How the wall and the keeper like it.
+const kLooks: Array<Look> = [
+    new Look(Sleeve.short, Wrap.left, Socks.medium), new Look(Sleeve.long), new Look(Sleeve.inner, Wrap.none, Socks.full),
+    new Look(Sleeve.short, Wrap.none, Socks.short), new Look(Sleeve.long),
+];
 const kCuts: StaticArray<Hair> = [Hair.fade, Hair.afro, Hair.curtains, Hair.hawk, Hair.locs, Hair.tail];
 const kGravity: f32 = 9.81;
 const kKeeperX: f32 = 0.42;
@@ -84,6 +90,11 @@ function watching(): Pose {
         .armL(0.18, 0.24, 0.80, -0.25).armR(-0.04, 0.28, 0.52, -0.1).legL(0.24, 0.14, 0.42, 0).legR(-0.08, 0.13, 0.22, 0.0);
 }
 
+function modelling(): Pose { // arms clear of the shirt
+    return new Pose().hips(0, 0.03, 0.04).chest(0.04).head(0.0)
+        .armL(0.06, 0.30, 0.34, -0.05).armR(0.10, 0.30, 0.38, -0.05).legL(0.12, 0.12, 0.16, 0.04).legR(-0.04, 0.12, 0.08);
+}
+
 function handsOnHead(): Pose {
     return new Pose().hips(0, 0.06).chest(-0.06).head(0.30)
         .armL(2.45, 0.62, 2.25, -0.5).armR(2.45, 0.62, 2.25, -0.5).legL(0.10, 0.13, 0.12).legR(0.02, 0.13, 0.10);
@@ -148,6 +159,7 @@ export class Cast {
     private stand: Pose = standing();
     private rest: Pose = standing();
     private watch: Pose = watching();
+    private shown: Pose = modelling();
     private despair: Pose = handsOnHead();
     private joy: Pose = cheering();
     private runs: Array<RunUp> = runUps();
@@ -156,7 +168,9 @@ export class Cast {
     private quick: RunUp = snapShot();
     private stood: Vector = Vector.xyz(0, 0, 0); // where he was when he was glad
     private stance: Pose = new Pose();
-    private bodies: Array<MeshBuffers?> = []; // the kicker in each haircut
+    look: Look = new Look();  // what the kicker wears, on top of his kit
+    kit: i32 = 0;             // of kKits
+    hair: Hair = kCuts[0];
     private cover: Pose = covered();
     private brace: Pose = braced();
     private spring: Pose = leaping();
@@ -229,7 +243,6 @@ export class Cast {
         this.reset(true);
     }
 
-    // Kits: the town's own. Teal with a cream sash, red with a hoop, yellow.
     private dress(): void {
         let skins: StaticArray<u32> = [0xD8996B, 0xB9784E, 0xF0BC93, 0x8B5638, 0xE2A778, 0xEBB288];
         let faces: StaticArray<f32> = [1, 3, 0, 1, 2, 1];
@@ -241,48 +254,73 @@ export class Cast {
             p[10] = kHairLights[<i32>kCuts[i]];
             p[7] = skins[i];
             p[8] = skins[i];
-            p[11] = 0;
             a.face = faces[i];
             if (i == 0) {
-                kit(p, 0x1E9A95, 0xFBF0D4, 0x2C3560, 0xFBF0D4, 0xF0593A, 0xFFF6DF);
                 a.number = 10;
-                a.pattern = 1;
             } else if (i == 5) {
-                kit(p, 0xF8C02F, 0x2B2F52, 0x2B2F52, 0xF8C02F, 0x1F9E98, 0xFFF6DF);
+                kKeeperKit.dress(p);
                 p[7] = 0xF6F3EA;
-                p[8] = 0xF8C02F;
-                a.pattern = 3;
-            } else {
-                kit(p, 0xE4533A, 0xFFEFD2, i % 2 == 0 ? 0xFFEFD2 : 0xFFEFD2, 0xE4533A, i % 2 == 0 ? 0x2B2F52 : 0xF6F3EA, 0xFFF6DF);
-                p[3] = 0x40304A;
-                a.pattern = 2;
+                a.pattern = <f32>kKeeperKit.pattern;
             }
+        }
+        this.wear(0);
+    }
+
+    // Puts the kicker in one of kKits, and the others in what differs from it.
+    wear(kit: i32): void {
+        this.kit = kit;
+        let mine = kKits[kit];
+        mine.dress(this.me.palette);
+        this.me.pattern = <f32>mine.pattern;
+        let theirs = kRivals[mine.red ? 1 : 0];
+        for (let i = 0; i < kWallMen; i++) {
+            let a = this.wall[i];
+            theirs.dress(a.palette);
+            a.palette[5] = i % 2 == 0 ? theirs.boot : 0x2B2F52;
+            a.pattern = <f32>theirs.pattern;
         }
     }
 
     build(gfx: Gfx): void {
         for (let i = 1; i < 6; i++) {
             let m = new Mesh();
-            buildBody(m, kCuts[i], i == 5);
+            buildBody(m, kCuts[i], i == 5, kLooks[i - 1]);
             gfx.meshes[i + 1] = new MeshBuffers(m);
         }
         this.cut(gfx, kCuts[0]);
     }
 
-    // Gives the kicker a haircut. Each is built the first time it is worn.
+    // Gives the kicker a haircut.
     cut(gfx: Gfx, hair: Hair): void {
-        let i = <i32>hair;
-        while (this.bodies.length <= i) {
-            this.bodies.push(null);
-        }
-        if (this.bodies[i] == null) {
-            let m = new Mesh();
-            buildBody(m, hair, false);
-            this.bodies[i] = new MeshBuffers(m);
-        }
-        gfx.meshes[1] = this.bodies[i];
-        this.me.palette[6] = kHairColors[i];
-        this.me.palette[10] = kHairLights[i];
+        this.hair = hair;
+        this.me.palette[6] = kHairColors[<i32>hair];
+        this.me.palette[10] = kHairLights[<i32>hair];
+        this.shape(gfx);
+    }
+
+    // Builds the kicker anew, after a change of hair, sleeves, tape or socks.
+    shape(gfx: Gfx): void {
+        let m = new Mesh();
+        buildBody(m, this.hair, false, this.look);
+        gfx.meshes[1] = new MeshBuffers(m);
+    }
+
+    // He stands and shows what he has on. Nothing else moves.
+    model(dt: f32, facing: f32): void {
+        this.time += dt;
+        let k = this.me;
+        k.pose.copy(this.shown);
+        let b = Mathf.sin(this.time * 2.1);
+        k.pose.v[P.chestPitch] += b * 0.018;
+        k.pose.v[P.armLOut] += b * 0.02;
+        k.pose.v[P.armROut] += b * 0.02;
+        k.pose.v[P.headYaw] = Mathf.sin(this.time * 0.7) * 0.12;
+        k.facing = facing;
+        k.lift = 0;
+        k.plantL = 0;
+        k.plantR = 0;
+        k.blink = blinkAt(this.time, 0);
+        k.solve(dt);
     }
 
     // How the kicker comes to the ball from now on.
@@ -984,15 +1022,6 @@ export class Cast {
         }
         this.keeper.write(gfx.actors);
     }
-}
-
-function kit(p: StaticArray<u32>, shirt: u32, trim: u32, shorts: u32, sock: u32, boot: u32, number: u32): void {
-    p[1] = shirt;
-    p[2] = trim;
-    p[3] = shorts;
-    p[4] = sock;
-    p[5] = boot;
-    p[9] = number;
 }
 
 function turnTo(from: f32, to: f32, most: f32): f32 {

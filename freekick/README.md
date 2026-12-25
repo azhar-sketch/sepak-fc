@@ -29,6 +29,10 @@ The window shows the FPS in its stats strip. Make it phone shaped with
 - The tags at the top change the taker's hair (10 cuts), run-up (8, each with
   its own stance and strike) and celebration (16, or a surprise). Tap the right half for the next one,
   the left half for the one before.
+- The shirt on the left opens the locker: six kits, short or long sleeves or a
+  tight inner sleeve, tape on the left wrist, the right or both, and full,
+  medium or short socks. Drag the player to turn him. The other team changes
+  to blue when yours is red.
 - A goal ends in a short film with a camera of its own. Tap after any result,
   also during the film, to go again at once.
 
@@ -70,6 +74,8 @@ After a mistake the result says what would have been right.
 | `duelhud.as` | The wheel of eight, the sign, the closing ring |
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
+| `kit.as` | The kits, sleeves, tape and socks (`kit_test.as` tries every mix). Club colours over patterns of our own, with no crests or sponsors |
+| `locker.as` | The sheet they are picked from |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
 | `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |
 | `gfx.as`, `camera.as`, `shaders/` | 3D drawing, cel shading, ink lines, soft focus |
