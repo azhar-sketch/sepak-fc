@@ -72,6 +72,10 @@ tags, turns it off and on.
 - The tags at the top change the taker's hair (10 cuts), run-up (8, each with
   its own stance and strike) and celebration (16, or a surprise). Tap the right half for the next one,
   the left half for the one before.
+- In a club's shirt you are one of its players. The strip above the sheet, or
+  the Player tag, goes through the ten outfield players; in the match he takes
+  his own place among the eleven. Home town has no real club, so there the tag
+  picks a haircut. A club always meets another club in the match.
 - The shirt on the left opens the locker: six kits, short or long sleeves or a
   tight inner sleeve, tape on the left wrist, the right or both, and full,
   medium or short socks. Drag the player to turn him. The other team changes
@@ -125,6 +129,7 @@ After a mistake the result says what would have been right.
 | `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
 | `kit.as` | The kits, sleeves, tape and socks (`kit_test.as` tries every mix). Club colours over patterns of our own, with badges of our own and no real crests or sponsors |
+| `roster.as` | The clubs' elevens (season 2026/27, line-ups of December 2026): name, number, skin, hair, beard, brows, eyes, jaw, height, boots. The faces are drawn by hand from traits, not from photographs. `roster_test.as` checks that all 55 are there, differ and can be built |
 | `locker.as` | The sheet they are picked from |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
 | `ghost.as` | The shapes left behind a fast kicker (`ghost_test.as` tests them) |
@@ -143,3 +148,6 @@ To repaint the backdrop: `pip install skia-python numpy scipy pillow`, then
 Fonts are under the SIL Open Font License, see `fonts/OFL.txt`.
 
 The recordings are CC0; who made them is in `sounds/KREDIT.txt`.
+
+The names and likenesses are of real people and the clubs are real clubs. That
+is fine for playing at home; to release the game, get permission or change them.

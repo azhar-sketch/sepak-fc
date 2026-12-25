@@ -113,10 +113,10 @@ export class Hud {
     move: string = "";   // the celebration now on
     private moveAge: f32 = 0;
     private moveName: Label;
-    private ten: Label;
+    ten: Label;
     private partyTitle: Label;
     private playTitle: Label;
-    private hairTitle: Label;
+    hairTitle: Label;    // the hair of your own man, or a club's player
     private runTitle: Label;
     private pop: f32 = 1;
     k: f32 = 1; // size of the controls

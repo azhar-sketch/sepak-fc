@@ -459,27 +459,73 @@ fn creases(p: vec3<f32>, back: f32) -> f32 {
     return k;
 }
 
+fn unpack(c: f32) -> vec3<f32> {
+    let n = u32(c + 0.5);
+    return vec3<f32>(f32((n >> 16u) & 255u), f32((n >> 8u) & 255u), f32(n & 255u)) / 255.0;
+}
+
+// Styles 0 to 3 are for anybody. 4 is a face of his own, from roster.as, in the
+// fourth numbers of the palette: beard, its strength and colour, brows and
+// their slant, eyes, iris, their tilt, mouth, lips, brow colour, eyes apart, smile.
 fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     let p = (i.rest - vec3<f32>(0.0, 1.565, 0.0)) / vec3<f32>(0.122, 0.155, 0.132);
     if (p.z < 0.12) { return skin; }
     let f = i32(A.info.w + 0.005);
+    let own = f == 4;
     let glad = clamp(fract(A.info.w + 0.005) * 2.05, 0.0, 1.0);
     let hair = A.pal[6].rgb;
     let ink = vec3<f32>(0.13, 0.08, 0.11);
     let ax = abs(p.x);
     var c = skin;
-    // Stubble or a short beard.
-    if (f == 1 || f == 3) {
+    var wide = 1.0;      // of the mouth
+    var lips = 0.0;
+    var iris = vec3<f32>(0.20, 0.11, 0.09);
+    var open = 1.0;
+    var tilt = 0.0;
+    var thick = 1.0;
+    var slant = 0.0;
+    var browInk = hair * 0.55;
+    var at = 0.40;
+    if (own) {
+        wide = A.pal[8].w;
+        lips = A.pal[9].w;
+        iris = unpack(A.pal[6].w);
+        open = A.pal[5].w;
+        tilt = A.pal[7].w;
+        thick = A.pal[3].w;
+        slant = A.pal[4].w;
+        if (A.pal[10].w > 0.5) { browInk = unpack(A.pal[10].w) * 0.72; }
+        at += A.pal[11].w;
+        let kind = i32(A.pal[0].w + 0.5);
+        let grow = (hash(floor(p.xy * 26.0)) - 0.5) * 0.05;
+        // How far into the beard: along the jaw, on the lip, round the mouth.
+        let lipAt = min(0.052 - abs(p.y + 0.475 + ax * ax * 0.9) - ax * 0.05, (0.23 - ax) * 0.5);
+        let bare = 1.0 - length(vec2<f32>(ax / (0.21 * wide), (p.y + 0.605) / 0.085));
+        let jaw = select(select(-0.56, -0.54, kind == 1), -0.44, kind == 3) + ax * ax * 0.62 - p.y;
+        var in = -1.0;
+        if (kind >= 1 && kind <= 3) { in = max(jaw, lipAt); }
+        if (kind == 4) { in = max(0.30 - 0.30 * length(vec2<f32>(ax / 0.30, (p.y + 0.70) / 0.25)), lipAt); }
+        if (kind == 5) { in = lipAt; }
+        if (kind >= 2 && bare > 0.0) { in = -1.0; }
+        in += grow;
+        if (in > 0.0) {
+            let full = A.pal[1].w * select(1.0, 0.55, kind == 1);
+            c = mix(skin, unpack(A.pal[2].w), full * select(0.62, 1.0, in > 0.07 || kind >= 4));
+        }
+    } else if (f == 1 || f == 3) {
+        // Stubble or a short beard.
         if (p.y < -0.36 + ax * 0.42) { c = mix(skin, hair, select(0.20, 0.78, f == 3)); }
     }
-    c = mix(c, skin * vec3<f32>(1.0, 0.72, 0.66), smoothstep(0.20, 0.05, length((vec2<f32>(ax - 0.56, p.y + 0.34)) * vec2<f32>(0.8, 1.2))) * 0.45);
+    c = mix(c, c * vec3<f32>(1.0, 0.72, 0.66), smoothstep(0.20, 0.05, length((vec2<f32>(ax - 0.56, p.y + 0.34)) * vec2<f32>(0.8, 1.2))) * 0.45);
     // Mouth, and the shade under the nose.
-    let smile = select(0.0, 0.10, f == 2);
+    let smile = select(select(0.0, 0.10, f == 2), A.pal[12].w, own);
     if (glad < 0.25) {
-        if (abs(p.y + 0.60 - smile * ax * 2.0) < 0.030 && ax < 0.21) { c = vec3<f32>(0.36, 0.13, 0.13); }
+        let up = p.y + 0.60 - smile * ax * 2.0;
+        if (lips > 0.0 && abs(up + 0.012) < (0.055 + 0.050 * lips) * sqrt(max(1.0 - ax * ax / (0.040 * wide * wide), 0.0))) { c = skin * vec3<f32>(0.84, 0.60, 0.58); }
+        if (abs(up) < 0.030 && ax < 0.21 * wide) { c = vec3<f32>(0.36, 0.13, 0.13); }
     } else {
         // An open laugh: corners up, teeth above.
-        let w = 0.20 + 0.10 * glad;
+        let w = (0.20 + 0.10 * glad) * wide;
         let top = -0.55 + ax * ax * 1.1;
         let low = top - (0.05 + 0.24 * glad) * sqrt(max(1.0 - ax * ax / (w * w), 0.0));
         if (ax < w && p.y < top + 0.022 && p.y > low - 0.022) { c = vec3<f32>(0.36, 0.10, 0.12); }
@@ -487,20 +533,21 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     }
     if (abs(p.y + 0.36) < 0.030 && ax < 0.085) { c = skin * vec3<f32>(0.68, 0.50, 0.50); }
     // Eyes: narrow, with a heavy upper lid.
-    let ex = ax - 0.40;
-    let ey = p.y + 0.09;
+    let ex = ax - at;
+    let ey = (p.y + 0.09 - tilt * ex * 2.0) / open;
     if (A.sway.w > 0.5) {
         if (abs(ey) < 0.030 && abs(ex) < 0.18) { c = ink; }
     } else {
         if (abs(ex) < 0.175 && abs(ey) < 0.115 - abs(ex) * 0.22 && ey > -0.115 + glad * (0.075 - ex * ex * 1.6)) {
             c = vec3<f32>(0.98, 0.96, 0.92);
-            if (abs(ex + 0.02) < 0.085) { c = vec3<f32>(0.20, 0.11, 0.09); }
+            if (abs(ex + 0.02) < 0.085) { c = iris; }
+            if (own && length(vec2<f32>(ex + 0.02, ey + 0.005)) < 0.042) { c = ink; }
             if (length(vec2<f32>(ex + 0.045, ey - 0.045)) < 0.034) { c = vec3<f32>(1.0); }
         }
         if (abs(ey - 0.115 + abs(ex) * 0.20) < 0.032 && abs(ex) < 0.20) { c = ink; }
     }
-    let brow = 0.17 + (ax - 0.4) * 0.17 + glad * 0.05;
-    if (abs(p.y - brow) < 0.040 - (ax - 0.4) * 0.05 && ax > 0.17 && ax < 0.66) { c = hair * 0.55; }
+    let brow = 0.17 + ex * (select(0.17, 0.04, own) + slant * 2.0) + glad * 0.05;
+    if (abs(p.y - brow) < (select(0.040, 0.034, own) - ex * 0.05) * thick && ax > at - 0.23 && ax < at + 0.26) { c = browInk; }
     return c;
 }
 

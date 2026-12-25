@@ -5,6 +5,8 @@ import { Mesh, Ring, pack } from "./mesh";
 export enum Hair {
     crop = 0, fade = 1, curly = 2, mullet = 3, braids = 4, curtains = 5, knot = 6, line = 7, locs = 8, hawk = 9,
     afro = 10, tail = 11,
+    // Seen on the players of roster.as.
+    buzz = 12, twists = 13, slick = 14, side = 15, bun = 16, fringe = 17, waves = 18,
 }
 export const kHairNames: Array<string> = [
     "Messy crop", "Textured fade", "Curly taper", "Mullet", "Braids", "Curtains", "Top knot", "Blond buzz", "Locs", "Faux hawk",
@@ -23,17 +25,18 @@ const sLight: i32 = 10; // the light ends
 const sFade: i32 = 14;  // shaved: skin at the ears, hair higher up
 const sLine: i32 = 15;  // a buzz cut with a line shaved in
 
-export function buildHair(m: Mesh, cut: Hair, skin: u32): void {
+// `volume` is for some of the cuts: how far the hair stands off the head.
+export function buildHair(m: Mesh, cut: Hair, skin: u32, volume: f32 = 1): void {
     let h = pack(sHair, 11, 0, 0);
     let l = pack(sLight, 11, 0, 0);
     let fade = pack(sFade, 11, 0, 0);
-    if (cut != Hair.crop && cut != Hair.tail && cut != Hair.line && cut != Hair.afro) {
+    if (cut != Hair.crop && cut != Hair.waves && cut != Hair.bun && cut != Hair.tail && cut != Hair.line && cut != Hair.afro) {
         m.egg(Vector.xyz(0, 1.588, -0.014), 0.126, 0.136, 0.133, 18, 10, skin, fade);
     }
     switch (cut) {
         case Hair.crop:
             cap(m, skin, h);
-            locks(m, 34, 0.105, 0.42, 0.046, 0.40, 5, skin, h);
+            locks(m, 34, 0.105 * volume, 0.42, 0.046, 0.40, 5, skin, h);
             nape(m, 7, 1.405, skin, h);
             break;
         case Hair.fade:
@@ -51,8 +54,8 @@ export function buildHair(m: Mesh, cut: Hair, skin: u32): void {
             m.egg(Vector.xyz(0, 1.660, -0.012), 0.116, 0.092, 0.122, 16, 9, skin, h);
             for (let i = 0; i < 52; i++) {
                 let n = scalp(i, 92);
-                let r = 0.029 + 0.007 * Mathf.sin(<f32>i * 5.1);
-                let p = on(n, 0.012) + Vector.xyz(0, 0.026 * Mathf.max(n.y, 0), 0);
+                let r = (0.029 + 0.007 * Mathf.sin(<f32>i * 5.1)) * (0.4 + 0.6 * volume);
+                let p = on(n, 0.012 * volume) + Vector.xyz(0, 0.026 * Mathf.max(n.y, 0) * (volume * 2 - 1), 0);
                 m.egg(p, r, r * 0.92, r, 8, 6, skin, i % 5 == 2 ? l : h);
             }
             break;
@@ -183,6 +186,120 @@ export function buildHair(m: Mesh, cut: Hair, skin: u32): void {
                     continue;
                 }
                 m.egg(Vector.xyz(n.x * 0.128, 1.606 + n.y * 0.126, -0.018 + n.z * 0.126), 0.040, 0.037, 0.040, 8, 6, skin, h);
+            }
+            break;
+        case Hair.buzz:
+            m.egg(Vector.xyz(0, 1.606, -0.014), 0.1235, 0.122, 0.1305, 20, 11, skin, fade);
+            break;
+        case Hair.twists:
+            m.egg(Vector.xyz(0, 1.650, -0.012), 0.116, 0.088, 0.122, 16, 9, skin, h);
+            for (let i = 0; i < 46; i++) {
+                let n = scalp(i, 84);
+                let wild = Mathf.sin(<f32>i * 5.3);
+                let from = on(n, -0.006);
+                let out = Vector.xyz(n.x * 0.9 + wild * 0.35, 0.55 + 0.25 * wild, n.z * 0.8 + 0.20 * Mathf.cos(<f32>i * 3.1)).normalized();
+                let long = (0.060 + 0.012 * wild) * volume;
+                let way: Array<Vector> = [];
+                for (let k = 0; k <= 4; k++) {
+                    let t = <f32>k / 4;
+                    way.push(from + out * (long * t) + n * (0.018 * t) - Vector.xyz(0, 0.030 * volume * t * t, 0));
+                }
+                rope(m, way, 0.0165, 6, skin, h, l, 0.62);
+            }
+            break;
+        case Hair.slick:
+            // Combed up from the brow and back over the top.
+            m.egg(Vector.xyz(0, 1.646, -0.016), 0.115, 0.088, 0.123, 18, 9, skin, h);
+            for (let row = 0; row < 5; row++) {
+                for (let i = 0; i < 9; i++) {
+                    let x = (<f32>i - 4) / 4;
+                    let wild = Mathf.sin(<f32>(row * 9 + i) * 4.1);
+                    let z = 0.088 - <f32>row * 0.045 - x * x * 0.030;
+                    let top = 1.704 - x * x * 0.036 - <f32>row * 0.004;
+                    let rise = (row == 0 ? <f32>0.062 : 0.036) * volume * (1 - x * x * 0.4);
+                    let from = Vector.xyz(x * 0.082, top - (row == 0 ? <f32>0.030 : 0.010), z + (row == 0 ? <f32>0.004 : 0));
+                    lock(m, from, Vector.xyz(x * 0.092 + 0.008, top + rise, z - 0.006),
+                        Vector.xyz(x * 0.094 + 0.014 + wild * 0.008, top + rise * 0.30, z - 0.096 - 0.012 * wild), 0.034, skin, (row * 2 + i) % 4 == 1 ? l : h);
+                }
+            }
+            break;
+        case Hair.side:
+            // Parted on his left, swept over to the right.
+            m.egg(Vector.xyz(0, 1.644, -0.017), 0.117, 0.091, 0.124, 18, 10, skin, h);
+            for (let row = 0; row < 6; row++) {
+                let z = 0.090 - <f32>row * 0.038;
+                let back = <f32>row * 0.004;
+                let front: f32 = row == 0 ? 1 : 0;
+                for (let i = 0; i < 7; i++) {
+                    let t = <f32>i / 6;
+                    let wild = Mathf.sin(<f32>(row * 7 + i) * 3.3);
+                    let x0 = 0.066 - t * 0.120;
+                    let x1 = Mathf.max(x0 - 0.092, -0.110 - 0.004 * wild);
+                    let y0 = 1.706 - x0 * x0 * 5 - back - 0.016 * front;
+                    let y1 = 1.708 - x1 * x1 * 5 - back + 0.006 * wild;
+                    let zz = z - front * x0 * x0 * 5;
+                    lock(m, Vector.xyz(x0, y0, zz),
+                        Vector.xyz(x0 * 0.62 + x1 * 0.38, (y0 + y1) * 0.5 + (0.034 + 0.018 * front) * volume, zz + 0.006 * front),
+                        Vector.xyz(x1, y1, zz - 0.022 - front * x1 * x1 * 2), 0.036, skin, (row + i * 2) % 5 == 1 ? l : h);
+                }
+                // The short side.
+                lock(m, Vector.xyz(0.062, 1.700 - back, z - 0.012), Vector.xyz(0.100, 1.694 - back, z - 0.018), Vector.xyz(0.112, 1.640, z - 0.030), 0.032, skin, h);
+            }
+            break;
+        case Hair.bun:
+            // Long, combed straight back and tied behind.
+            m.egg(Vector.xyz(0, 1.606, -0.022), 0.1285, 0.126, 0.131, 20, 11, skin, h);
+            let tie = Vector.xyz(0, 1.612, -0.166);
+            for (let i = 0; i < 21; i++) {
+                let a = (<f32>i / 20 - 0.5) * 4.3;
+                let s = Mathf.sin(a);
+                let c = Mathf.cos(a);
+                let from = Vector.xyz(s * 0.116, 1.640 + 0.052 * Mathf.max(c, 0) - 0.030 * Mathf.max(-c, 0), -0.014 + c * 0.106);
+                let mid = Vector.xyz(s * 0.128, 1.700 + 0.044 * Mathf.max(c, 0) - 0.050 * (1 - Mathf.max(c, 0)), -0.060 + c * 0.040);
+                lock(m, from, mid, tie, 0.036, skin, i % 3 == 1 ? l : h);
+            }
+            m.egg(tie + Vector.xyz(0, 0.004, -0.030), 0.044, 0.042, 0.036, 12, 8, skin, h);
+            m.egg(tie + Vector.xyz(0.010, 0.018, -0.044), 0.026, 0.024, 0.024, 10, 6, skin, l);
+            m.egg(tie + Vector.xyz(0, 0, -0.004), 0.033, 0.033, 0.012, 12, 5, skin, pack(sTrim, 12, 0, 0));
+            break;
+        case Hair.fringe:
+            // Short on top and brushed forward.
+            m.egg(Vector.xyz(0, 1.646, -0.014), 0.117, 0.088, 0.124, 18, 9, skin, h);
+            for (let i = 0; i < 54; i++) {
+                let n = scalp(i, 96);
+                let wild = Mathf.sin(<f32>i * 7.9);
+                let from = on(n, -0.006);
+                let front: f32 = n.z > 0.45 ? 1 : 0;
+                let way = Vector.xyz(n.x * 0.45 + wild * 0.40, 0.42 + 0.16 * wild - front * 0.42, 0.80).normalized();
+                let tip = from + way * ((0.058 + 0.014 * wild) * volume) + Vector.xyz(0, 0.012 * (1 - front), 0);
+                lock(m, from, from + Vector.xyz(n.x * 0.012, 0.036 * volume, 0.014), tip, 0.034, skin, i % 4 == 0 ? l : h);
+            }
+            break;
+        case Hair.waves:
+            // Off the face and behind the ears, down to the neck.
+            m.egg(Vector.xyz(0, 1.606, -0.022), 0.1285, 0.126, 0.131, 20, 11, skin, h);
+            for (let row = 0; row < 2; row++) {
+                for (let i = 0; i < 17; i++) {
+                    let a = (<f32>i / 16 - 0.5) * (row == 0 ? <f32>3.5 : 3.0);
+                    let s = Mathf.sin(a);
+                    let c = Mathf.max(Mathf.cos(a), 0);
+                    let wild = Mathf.sin(<f32>(row * 17 + i) * 3.7);
+                    let from = Vector.xyz(s * 0.108, 1.650 + 0.046 * c + <f32>row * 0.020, -0.014 + c * (0.104 - <f32>row * 0.060));
+                    let mid = Vector.xyz(s * 0.128 + wild * 0.006, 1.690 + (0.030 + 0.044 * c) * volume, -0.040 + c * 0.050 - <f32>row * 0.040);
+                    let end = Vector.xyz(s * 0.134 + wild * 0.010, 1.585 + 0.060 * c + 0.014 * wild, -0.104 - c * 0.050);
+                    lock(m, from, mid, end, 0.040, skin, (i + row) % 4 == 1 ? l : h);
+                }
+            }
+            for (let row = 0; row < 3; row++) {
+                for (let i = 0; i < 9; i++) {
+                    let a = (<f32>i / 8 - 0.5) * 2.5;
+                    let x = Mathf.sin(a);
+                    let z = -Mathf.cos(a);
+                    let wild = Mathf.sin(<f32>(row * 9 + i) * 3.1);
+                    let low = 1.462 + <f32>row * 0.050 + 0.010 * wild;
+                    lock(m, Vector.xyz(x * 0.108, 1.570 + <f32>row * 0.040, -0.020 + z * 0.112), Vector.xyz(x * 0.136, low + 0.050, -0.020 + z * 0.140),
+                        Vector.xyz(x * 0.118 + wild * 0.010, low, -0.020 + z * 0.140), 0.040, skin, (i + row) % 4 == 1 ? l : h);
+                }
             }
             break;
         default:

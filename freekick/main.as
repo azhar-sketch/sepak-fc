@@ -127,7 +127,7 @@ export class Main extends Layout {
 
         this.cast.build(gfx);
         hud.look = this.cast.look;
-        hud.hair.set(kHairNames[this.cut]);
+        this.name(hud);
         hud.run.set(kRunNames[this.style]);
         hud.party.set("Surprise");
         hud.play.set(kScenes[this.scene]);
@@ -374,12 +374,10 @@ export class Main extends Layout {
             } else if (this.onFoot) {
                 hud.rightFoot = !hud.rightFoot;
             } else if (this.tag == 1 || this.tag == -1) {
-                this.cut = (this.cut + this.tag + kHairNames.length) % kHairNames.length;
-                this.cast.cut(this.gfx!, <Hair>this.cut);
+                this.other(hud, this.tag);
                 if (this.phase == Phase.match) {
                     this.game.wear(this.gfx!, hud.kit);
                 }
-                hud.hair.set(kHairNames[this.cut]);
             } else if (this.tag == 3 || this.tag == -3) {
                 // One more than there are: the surprise comes before the first.
                 let n = this.cast.parties.length + 1;
@@ -389,6 +387,7 @@ export class Main extends Layout {
                 this.scene = (this.scene + this.tag / 4 + kScenes.length) % kScenes.length;
                 this.waves = 0;
                 hud.play.set(kScenes[this.scene]);
+                this.name(hud); // the match may have left a scorer's number
                 this.reset();
             } else if (this.tag != 0) {
                 this.style = (this.style + this.tag / 2 + kRunNames.length) % kRunNames.length;
@@ -415,6 +414,28 @@ export class Main extends Layout {
         hud.hintText = this.game.fresh ? "Tap to kick off" : "Tap to play on";
     }
 
+    // The next player of the club, or the next haircut for your own man.
+    other(hud: Hud, by: i32): void {
+        let cast = this.cast;
+        if (cast.player != null) {
+            cast.swap(by);
+            cast.shape(this.gfx!);
+        } else {
+            this.cut = (this.cut + by + kHairNames.length) % kHairNames.length;
+            cast.cut(this.gfx!, <Hair>this.cut);
+        }
+        this.name(hud);
+    }
+
+    // Writes who the kicker is wherever it is said.
+    name(hud: Hud): void {
+        let p = this.cast.player;
+        hud.hairTitle.set(p != null ? "Player" : "Hair");
+        hud.hair.set(p != null ? p.name : kHairNames[this.cut]);
+        hud.locker.who = p != null ? p.number.toString() + "  " + p.name : kHairNames[this.cut];
+        hud.ten.set(p != null ? p.number.toString() : "10");
+    }
+
     // Something in the locker was touched.
     choose(hud: Hud, i: i32): void {
         if (i < 0 || hud.wipe > 0) {
@@ -425,9 +446,13 @@ export class Main extends Layout {
         this.sound!.tick();
         if (i == Rack.done) {
             hud.wipe = 2;
+        } else if (i == Rack.before || i == Rack.after) {
+            this.other(hud, i == Rack.before ? -1 : 1);
         } else if (i < Rack.sleeve) {
             hud.kit = i;
             cast.wear(i);
+            cast.shape(this.gfx!);
+            this.name(hud);
         } else {
             if (i < Rack.wrap) {
                 look.sleeve = <Sleeve>(i - <i32>Rack.sleeve);
@@ -436,6 +461,7 @@ export class Main extends Layout {
             } else {
                 look.socks = <Socks>(i - <i32>Rack.socks);
             }
+            cast.keep();
             cast.shape(this.gfx!);
         }
     }

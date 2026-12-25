@@ -16,7 +16,7 @@ const kWide: f32 = 262;
 const kRowY: StaticArray<f32> = [-226, -154, -98, -42];
 
 // What was touched: a row and a place in it.
-export enum Rack { none = -1, sheet = -2, done = 100, shirt = 0, sleeve = 10, wrap = 20, socks = 30 }
+export enum Rack { none = -1, sheet = -2, done = 100, before = 101, after = 102, shirt = 0, sleeve = 10, wrap = 20, socks = 30 }
 
 export class Locker {
     open: f32 = 0; // 0 away, 1 up
@@ -28,6 +28,8 @@ export class Locker {
     private title: Label;
     private done: Label;
     private tag: Label;
+    who: string = "";      // name and number of the club's man, or a haircut
+    private person: Label;
     private rows: Array<Label> = [];
     private names: Array<Array<Label>> = [];
 
@@ -37,6 +39,7 @@ export class Locker {
         this.done.set("Done");
         this.tag = new Label(font, 17);
         this.tag.set("Kit");
+        this.person = new Label(font, 27);
         this.fill.style = PaintStyle.fill;
         this.line.style = PaintStyle.stroke;
         this.line.join = StrokeJoin.round;
@@ -64,7 +67,7 @@ export class Locker {
 
     // How much of the screen the sheet covers from below, in points.
     tall(hud: Hud): f32 {
-        return this.aside(hud) ? 0 : kTall * hud.k;
+        return this.aside(hud) ? 0 : (kTall + 46) * hud.k;
     }
 
     // The middle of its lower edge.
@@ -87,6 +90,9 @@ export class Locker {
         let foot = this.foot(hud);
         let x = (p.x - foot.x) / hud.k;
         let y = (p.y - foot.y) / hud.k;
+        if (y < -kTall && y > -kTall - 52 && Mathf.abs(x) < 130) {
+            return x < 0 ? Rack.before : Rack.after;
+        }
         if (y < -kTall || y > 10 || Mathf.abs(x) > 195) {
             return Rack.none;
         }
@@ -130,6 +136,21 @@ export class Locker {
             : Mat2D.withTranslation(foot.x, foot.y + away * (kTall + 20) * hud.k));
         r.transform(Mat2D.withScale(hud.k, hud.k));
         hud.slip(r, 0, -kTall * 0.5 + 10, this.aside(hud) ? 396 : hud.width / hud.k + 20, kTall + 20);
+        // Who he is, on a strip above the sheet.
+        hud.slip(r, 0, -kTall - 24, 236, 42, kGold);
+        this.path.reset();
+        for (let s = -1; s <= 1; s += 2) {
+            let x = <f32>s * 100;
+            this.path.moveTo(Vector.xy(x - <f32>s * 4, -kTall - 33));
+            this.path.lineTo(Vector.xy(x + <f32>s * 5, -kTall - 24));
+            this.path.lineTo(Vector.xy(x - <f32>s * 4, -kTall - 15));
+        }
+        this.line.color = kCoral;
+        this.line.thickness = 4.5;
+        r.drawPath(this.path, this.line);
+        this.person.set(this.who);
+        this.fill.color = kNavy;
+        this.person.draw(r, 0, -kTall - 15, this.fill, ink, 0);
         this.title.set(kKits[kit].name);
         this.fill.color = kNavy;
         this.badge(r, kit, -146, -kTall + 4, 88);

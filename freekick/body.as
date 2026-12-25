@@ -5,6 +5,7 @@ import { Hair, buildHair } from "./hair";
 import { Mesh, Ring, pack } from "./mesh";
 import { Look, Sleeve, Socks, Wrap } from "./kit";
 import { clampf } from "./physics";
+import { Shape } from "./roster";
 
 // Bones. "Left" is the player's own left, +x.
 export enum Bone {
@@ -48,8 +49,8 @@ function ring(x: f32, y: f32, z: f32, rx: f32, rz: f32, skin: u32, data: u32, fo
     return new Ring(Vector.xyz(x, y, z), Vector.xyz(rx, 0, 0), Vector.xyz(0, 0, rz), skin, data, fold);
 }
 
-export function buildBody(m: Mesh, hair: Hair, glove: bool, look: Look): void {
-    head(m, hair);
+export function buildBody(m: Mesh, hair: Hair, glove: bool, look: Look, shape: Shape = new Shape()): void {
+    head(m, hair, shape);
     shirt(m);
     m.egg(Vector.xyz(0, 0.875, 0), 0.158, 0.110, 0.118, 16, 8, pack(0, 0, 255, 0), pack(sShorts, 4, 0, 0));
     for (let i = 0; i < 2; i++) {
@@ -292,7 +293,7 @@ function leg(m: Mesh, s: f32, side: i32, socks: Socks): void {
     m.loft(rings, 14, true, true);
 }
 
-function head(m: Mesh, hair: Hair): void {
+function head(m: Mesh, hair: Hair, shape: Shape): void {
     let skin = pack(Bone.head, Bone.head, 255, 0);
     let face = pack(sSkin, 0, 0, 0);
     let plain = pack(sPlain, 0, 0, 0);
@@ -312,12 +313,15 @@ function head(m: Mesh, hair: Hair): void {
             r = Mathf.pow(Mathf.max(1 - Mathf.pow(-y, 2.6), 0.0004), 0.62) * (1 + y * 0.24);
         }
         let front: f32 = y < 0 ? y * y * 0.030 : 0;
-        rings.push(ring(0, 1.565 + y * 0.155, front, 0.122 * r, 0.132 * r, skin, face));
+        // Below the eyes the jaw is his own.
+        let low = clampf(-y * 1.6, 0, 1);
+        let tall = y < 0 ? 0.155 * (1 + shape.chin) : 0.155;
+        rings.push(ring(0, 1.565 + y * tall, front, 0.122 * r * (1 + shape.jaw * low), 0.132 * r * (1 + shape.jaw * 0.3 * low), skin, face));
     }
     m.loft(rings, 22, true, true);
-    m.egg(Vector.xyz(0, 1.528, 0.131), 0.013, 0.024, 0.018, 7, 6, skin, plain);
+    m.egg(Vector.xyz(0, 1.528, 0.131), 0.013 * shape.nose, 0.024, 0.018, 7, 6, skin, plain);
     m.egg(Vector.xyz(0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
     m.egg(Vector.xyz(-0.121, 1.545, -0.006), 0.013, 0.031, 0.022, 7, 6, skin, plain);
 
-    buildHair(m, hair, skin);
+    buildHair(m, hair, skin, shape.volume);
 }

@@ -10,11 +10,12 @@ import { Ghosts } from "./ghost";
 import { Gfx, MeshBuffers } from "./gfx";
 import { Hud, kCoral, kTeal } from "./hud";
 import { Look, Sleeve, Socks, Wrap, kKits } from "./kit";
-import { Deed, Match, Stage, What, kLong, turnRound, up } from "./match";
+import { Card, Deed, Match, Stage, What, kLong, turnRound, up } from "./match";
 import { rival } from "./matchview";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { Pilot } from "./pilot";
+import { kRosters } from "./roster";
 import { Sound } from "./sound";
 import { Ball, Shot, clampf } from "./physics";
 
@@ -39,6 +40,8 @@ export class Game {
     private next: bool = false; // the wipe hides what comes next
     private other: i32 = 4;
     private built: bool = false;
+    private shared: Array<MeshBuffers?> = [null]; // for a team without real players
+    private real: Array<MeshBuffers?> = [];       // eleven for each of kKits
     private mirror: Ball = new Ball();
     private follow: i32 = -1;   // whose shapes stay behind
     private games: u32 = 0;
@@ -70,16 +73,31 @@ export class Game {
             new Look(), new Look(Sleeve.long), new Look(Sleeve.short, Wrap.left, Socks.medium), new Look(Sleeve.short, Wrap.none, Socks.short),
             new Look(Sleeve.inner), new Look(Sleeve.long), new Look(Sleeve.short, Wrap.both), new Look(Sleeve.inner, Wrap.none, Socks.medium),
             new Look(Sleeve.long, Wrap.right), new Look()];
-        let shared: Array<MeshBuffers?> = [null];
+        let shared = this.shared;
         for (let b = 1; b < kBodies; b++) {
             let m = new Mesh();
             buildBody(m, kCutOf[b], b == 5, looks[b]);
             shared.push(new MeshBuffers(m));
         }
         this.view.refs.build();
-        for (let i = 0; i < 22; i++) {
-            gfx.crew[i + 1] = shared[this.view.body(i)];
+        for (let i = 0; i < kRosters.length * 11; i++) {
+            this.real.push(null);
         }
+    }
+
+    // The body of a real player, made the first time his club comes on.
+    private bodyOf(club: i32, n: i32): MeshBuffers {
+        let at = club * 11 + n;
+        let have = this.real[at];
+        if (have != null) {
+            return have;
+        }
+        let p = kRosters[club][n];
+        let m = new Mesh();
+        buildBody(m, p.cut, n == 0, n == 0 ? new Look(Sleeve.long) : p.look, p.shape);
+        let made = new MeshBuffers(m);
+        this.real[at] = made;
+        return made;
     }
 
     // Comes to this scene, or back to it from the locker.
@@ -99,8 +117,15 @@ export class Game {
 
     // Shirts, and your own number ten as he left the locker.
     wear(gfx: Gfx, kit: i32): void {
-        gfx.crew[7] = gfx.meshes[1];
-        this.view.dress(kit, this.other);
+        let v = this.view;
+        v.dress(kit, this.other);
+        for (let i = 0; i < 22; i++) {
+            if (i == v.mine) {
+                gfx.crew[i + 1] = gfx.meshes[1];
+            } else {
+                gfx.crew[i + 1] = v.player(i) != null ? this.bodyOf(v.kits[i / 11], i % 11) : this.shared[v.body(i)];
+            }
+        }
     }
 
     private anew(): void {
@@ -304,13 +329,23 @@ export class Game {
                 case What.won: fx.knock(e.at); fx.turf(e.at, along, 12); break;
                 case What.foul: fx.turf(e.at, along, 14); break;
                 case What.post: fx.knock(e.at); m.announce("Off the post"); break;
-                case What.save: fx.knock(e.at); this.tracing = false; break;
+                case What.save: fx.knock(e.at); this.tracing = false; this.call("Saved by ", e.man); break;
+                case What.offside: this.call("Offside: ", e.man); break;
+                case What.yellow: this.call("Yellow: ", e.man); break;
+                case What.red: this.call(m.card == Card.second ? "Second yellow: " : "Red: ", e.man); break;
                 case What.goal: {
                     fx.goal(e.at);
                     this.flash = 0.45;
                     this.papered = false;
                     console.log("goal " + m.goals[0].toString() + "-" + m.goals[1].toString() + " " + m.minute.toString());
                     let by = kKits[this.view.kits[m.scored]].name;
+                    let real = m.scorer >= 0 ? this.view.player(m.scorer) : null;
+                    if (real != null) {
+                        by = real.name + " " + (<i32>m.minute).toString() + "'";
+                        if (m.scored == 0) {
+                            hud.ten.set(real.number.toString());
+                        }
+                    }
                     hud.show("GOAL", m.ownGoal ? "Own goal" : by, m.scored == 0 ? kTeal : kCoral);
                     break;
                 }
@@ -318,6 +353,14 @@ export class Game {
             }
         }
         m.events = [];
+    }
+
+    // What the referee says, with the name of the man if he has one.
+    private call(before: string, man: i32): void {
+        let name = man >= 0 ? this.view.nameOf(man) : "";
+        if (name.length > 0) {
+            this.match.announce(before + name);
+        }
     }
 
     // The result for the card at the end.

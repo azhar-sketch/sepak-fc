@@ -27,6 +27,8 @@ export class Actor {
     number: f32 = 0;
     pattern: f32 = 0;
     face: f32 = 0;
+    traits: StaticArray<f32> = new StaticArray<f32>(kColors); // of a face of his own, see roster.as
+    size: f32 = 1;           // only how he is drawn
     palette: StaticArray<u32> = new StaticArray<u32>(kColors);
     joints: Array<Mat4> = [];
     // Points to hold to, when set.
@@ -313,6 +315,10 @@ export class Actor {
 
     write(to: ArrayBuffer): void {
         let at = changetype<usize>(to) + <usize>(this.slot * kActorBytes);
+        // Taller or smaller from where he stands.
+        let s = this.size;
+        let ox = this.x * (1 - s);
+        let oz = this.z * (1 - s);
         for (let i = 0; i < kBones; i++) {
             // The bone's place now, after taking away its place at rest.
             let m = this.joints[i].m;
@@ -320,17 +326,17 @@ export class Actor {
             let y = kRest[i * 3 + 1];
             let z = kRest[i * 3 + 2];
             let b = at + <usize>i * 64;
-            vec4(b, m[0], m[1], m[2], 0);
-            vec4(b + 16, m[4], m[5], m[6], 0);
-            vec4(b + 32, m[8], m[9], m[10], 0);
+            vec4(b, m[0] * s, m[1] * s, m[2] * s, 0);
+            vec4(b + 16, m[4] * s, m[5] * s, m[6] * s, 0);
+            vec4(b + 32, m[8] * s, m[9] * s, m[10] * s, 0);
             vec4(b + 48,
-                m[12] - m[0] * x - m[4] * y - m[8] * z,
-                m[13] - m[1] * x - m[5] * y - m[9] * z,
-                m[14] - m[2] * x - m[6] * y - m[10] * z, 1);
+                (m[12] - m[0] * x - m[4] * y - m[8] * z) * s + ox,
+                (m[13] - m[1] * x - m[5] * y - m[9] * z) * s,
+                (m[14] - m[2] * x - m[6] * y - m[10] * z) * s + oz, 1);
         }
         for (let i = 0; i < kColors; i++) {
             let c = this.palette[i];
-            vec4(at + 1024 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, 1);
+            vec4(at + 1024 + <usize>i * 16, <f32>((c >> 16) & 255) / 255, <f32>((c >> 8) & 255) / 255, <f32>(c & 255) / 255, this.traits[i]);
         }
         vec4(at + kInfo, <f32>(40 + ((this.slot + 11) % 12 + 1) * 16), this.number, this.pattern, this.face);
         vec4(at + kSway, this.sway.x, this.sway.y, this.sway.z, this.blink);

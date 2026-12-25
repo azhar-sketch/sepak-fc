@@ -32,6 +32,8 @@ export class MatchHud {
     private say: Label;
     private hint: Label;
     private title: Label;
+    private ourMan: Label;
+    private theirMan: Label;
     private rows: Array<Label> = [];
     private card: f32 = 0;
     private seen: f32 = 0;     // of the score and the map
@@ -45,6 +47,8 @@ export class MatchHud {
         this.say = new Label(font, 21);
         this.hint = new Label(font, 19);
         this.title = new Label(bold, 58);
+        this.ourMan = new Label(font, 17);
+        this.theirMan = new Label(font, 17);
         for (let i = 0; i < 18; i++) {
             this.rows.push(new Label(font, 23));
         }
@@ -194,6 +198,25 @@ export class MatchHud {
         r.drawPath(p, this.fill);
     }
 
+    // His name under his feet, if he is somebody.
+    private who(r: Renderer, h: Hud, g: Game, m: Man): void {
+        let text = g.view.nameOf(m.id);
+        let c = g.camera;
+        let v = c.project(Vector.xyz(m.x, 0, m.z));
+        if (text.length == 0 || v.x < -20 || v.x > c.width + 20 || v.y < 60 || v.y > c.height - 20) {
+            return;
+        }
+        let name = m.side == 0 ? this.ourMan : this.theirMan;
+        name.set(text);
+        this.line.color = kInk;
+        this.fill.color = 0xFFFFFFFF;
+        r.save();
+        r.transform(Mat2D.withTranslation(v.x, v.y + 20 * h.k));
+        r.transform(Mat2D.withScale(h.k, h.k));
+        name.draw(r, 0, 0, this.fill, this.line, 3);
+        r.restore();
+    }
+
     private dots(r: Renderer, c: Camera, x0: f32, z0: f32, x1: f32, z1: f32, color: Color): void {
         let dx = x1 - x0;
         let dz = z1 - z0;
@@ -247,12 +270,15 @@ export class MatchHud {
                     this.dots(r, c, o.x, o.z, m.goX, m.goZ, kGold);
                 }
                 this.mark(r, c, o, 10 * k, kGold);
+                this.who(r, h, g, o);
             } else if (m.aim != null) {
                 this.mark(r, c, m.aim!, 8 * k, kGold);
+                this.who(r, h, g, m.aim!);
             }
         } else {
             if (o != null) {
                 this.mark(r, c, o, 10 * k, kCoral);
+                this.who(r, h, g, o);
             }
             let help: Man? = m.huntFor > 0 && m.helper >= 0 ? m.men[m.helper] : m.nearest(0, m.ball.pos.x, m.ball.pos.z);
             if (help != null) {
@@ -260,6 +286,9 @@ export class MatchHud {
                     this.dots(r, c, help.x, help.z, m.huntX, m.huntZ, m.hunt > 0 ? kCoral : kTeal);
                 }
                 this.mark(r, c, help, 8 * k, 0xFF4FC3F7);
+                if (o == null || o.gap(help.x, help.z) > 2.5) {
+                    this.who(r, h, g, help);
+                }
             }
         }
     }

@@ -7,6 +7,7 @@ import { Gfx, MeshBuffers } from "./gfx";
 import { Clip, Follow, Spring, ease } from "./clip";
 import { running, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
+import { Player, kStars, playerOf } from "./roster";
 import { Look, Sleeve, Socks, Wrap, kKeeperKit, kKits, kRivals } from "./kit";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
@@ -21,6 +22,7 @@ const kLooks: Array<Look> = [
     new Look(Sleeve.short, Wrap.left, Socks.medium), new Look(Sleeve.long), new Look(Sleeve.inner, Wrap.none, Socks.full),
     new Look(Sleeve.short, Wrap.none, Socks.short), new Look(Sleeve.long),
 ];
+const kOwnSkin: u32 = 0xD8996B;
 const kCuts: StaticArray<Hair> = [Hair.fade, Hair.afro, Hair.curtains, Hair.hawk, Hair.locs, Hair.tail];
 const kGravity: f32 = 9.81;
 const kKeeperX: f32 = 0.42;
@@ -169,6 +171,8 @@ export class Cast {
     private stood: Vector = Vector.xyz(0, 0, 0); // where he was when he was glad
     private stance: Pose = new Pose();
     look: Look = new Look();  // what the kicker wears, on top of his kit
+    private own: Look = new Look();
+    star: i32 = 6;            // which of the club's eleven he is
     kit: i32 = 0;             // of kKits
     hair: Hair = kCuts[0];
     private cover: Pose = covered();
@@ -244,7 +248,7 @@ export class Cast {
     }
 
     private dress(): void {
-        let skins: StaticArray<u32> = [0xD8996B, 0xB9784E, 0xF0BC93, 0x8B5638, 0xE2A778, 0xEBB288];
+        let skins: StaticArray<u32> = [kOwnSkin, 0xB9784E, 0xF0BC93, 0x8B5638, 0xE2A778, 0xEBB288];
         let faces: StaticArray<f32> = [1, 3, 0, 1, 2, 1];
         for (let i = 0; i < 6; i++) {
             let a = i == 0 ? this.kicker : i == 5 ? this.keeper : this.wall[i - 1];
@@ -272,6 +276,8 @@ export class Cast {
         let mine = kKits[kit];
         mine.dress(this.me.palette);
         this.me.pattern = <f32>mine.pattern;
+        this.star = kStars[kit];
+        this.become();
         let theirs = kRivals[mine.red ? 1 : 0];
         for (let i = 0; i < kWallMen; i++) {
             let a = this.wall[i];
@@ -290,6 +296,45 @@ export class Cast {
         this.cut(gfx, kCuts[0]);
     }
 
+    // Who wears it: one of the club's players, or your own man.
+    get player(): Player? { return playerOf(this.kit, this.star); }
+
+    // The next of the club's ten outfield players, or the one before.
+    swap(by: i32): void {
+        this.star = (this.star - 1 + by + 10) % 10 + 1;
+        this.become();
+    }
+
+    private become(): void {
+        let me = this.me;
+        let p = this.player;
+        let own = this.own;
+        if (p != null) {
+            p.paint(me);
+        } else {
+            let c = me.palette;
+            c[0] = kOwnSkin;
+            c[6] = kHairColors[<i32>this.hair];
+            c[7] = kOwnSkin;
+            c[8] = kOwnSkin;
+            c[10] = kHairLights[<i32>this.hair];
+            me.face = 1;
+            me.number = 10;
+            me.size = 1;
+        }
+        let from = p != null ? p.look : own;
+        this.look.sleeve = from.sleeve;
+        this.look.wrap = from.wrap;
+        this.look.socks = from.socks;
+    }
+
+    // Your own man keeps what he is given in the locker.
+    keep(): void {
+        if (this.player == null) {
+            this.own = new Look(this.look.sleeve, this.look.wrap, this.look.socks);
+        }
+    }
+
     // Gives the kicker a haircut.
     cut(gfx: Gfx, hair: Hair): void {
         this.hair = hair;
@@ -301,7 +346,12 @@ export class Cast {
     // Builds the kicker anew, after a change of hair, sleeves, tape or socks.
     shape(gfx: Gfx): void {
         let m = new Mesh();
-        buildBody(m, this.hair, false, this.look);
+        let p = this.player;
+        if (p != null) {
+            buildBody(m, p.cut, false, this.look, p.shape);
+        } else {
+            buildBody(m, this.hair, false, this.look);
+        }
         gfx.meshes[1] = new MeshBuffers(m);
     }
 

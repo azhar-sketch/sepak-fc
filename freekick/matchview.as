@@ -12,6 +12,7 @@ import { Mover, wrap } from "./gait";
 import { Hair, kHairColors, kHairLights } from "./hair";
 import { Kit, kKeeperKit, kKits } from "./kit";
 import { RefView, kFirstRef } from "./refview";
+import { Player, playerOf } from "./roster";
 import { Card, Deed, Man, Match, Restart, Stage, kLong, kMen, kNumbers, kWide, up } from "./match";
 import { fall, mirrored, skillFlows, stumble, tackleFlows } from "./moves";
 import { clampf, kBallRadius } from "./physics";
@@ -37,7 +38,7 @@ function apart(a: u32, b: u32): i32 {
 export function rival(kit: i32, after: i32): i32 {
     for (let i = 1; i < kKits.length; i++) {
         let k = (after + i) % kKits.length;
-        if (k != kit && apart(kKits[k].shirt, kKits[kit].shirt) > 270) {
+        if (k != kit && (k != 0 || kit == 0) && apart(kKits[k].shirt, kKits[kit].shirt) > 270) {
             return k;
         }
     }
@@ -147,13 +148,27 @@ export class MatchView {
         }
     }
 
-    // Which body a man has. Your number ten looks like the kicker you dressed.
+    // The real player he is, if his team has any.
+    player(i: i32): Player? {
+        return playerOf(this.kits[i / 11], i % 11);
+    }
+
+    nameOf(i: i32): string {
+        let p = this.player(i);
+        return p != null ? p.name : "";
+    }
+
+    // The one you dressed in the locker.
+    get mine(): i32 { return this.cast.star; }
+
+    // Which body a man has, for a team without real players. Your number ten
+    // looks like the kicker you dressed.
     body(i: i32): i32 {
         let n = i % 11;
         if (n == 0) {
             return 5;
         }
-        if (i == 6) {
+        if (i == this.mine) {
             return 0;
         }
         let k = (i * 3 + i / 11) % 8;
@@ -168,11 +183,12 @@ export class MatchView {
             let p = a.palette;
             let b = this.body(i);
             let skin = kSkins[(i * 5 + 2) % kSkins.length];
-            if (i == 6) {
+            a.size = 1;
+            if (i == this.mine) {
                 for (let c = 0; c < p.length; c++) {
                     p[c] = this.cast.me.palette[c];
                 }
-                a.face = Mathf.floor(this.cast.me.face);
+                a.face = 1;
             } else {
                 p[0] = skin;
                 p[7] = skin;
@@ -192,6 +208,13 @@ export class MatchView {
                 p[5] = kBoots[(i * 5 + 1) % kBoots.length];
             }
             a.number = <f32>kNumbers[i % 11];
+            let real = this.player(i);
+            if (real != null) {
+                real.paint(a);
+                if (i % 11 == 0) {
+                    p[7] = 0xF6F3EA; // gloves
+                }
+            }
         }
     }
 
