@@ -7,6 +7,8 @@ import { kActorBytes, kBones, vec4 } from "./gfx";
 import { Ball, clampf } from "./physics";
 import { P, Pose } from "./pose";
 
+const kHead: f32 = 0.92; // heads are built a little large
+
 export class Actor {
     slot: i32;
     pose: Pose = new Pose();
@@ -77,6 +79,7 @@ export class Actor {
         this.joints[0] = root;
         this.hang(Bone.chest, Mat4.fromRotationY(v[P.chestYaw]) * Mat4.fromRotationX(v[P.chestPitch]) * Mat4.fromRotationZ(-v[P.chestRoll]));
         this.hang(Bone.head, Mat4.fromRotationY(v[P.headYaw]) * Mat4.fromRotationX(v[P.headPitch]) * Mat4.fromRotationZ(-v[P.headRoll]));
+        this.joints[Bone.head] = this.joints[Bone.head] * Mat4.fromScale(kHead, kHead, kHead);
         for (let side = 0; side < 2; side++) {
             let s: f32 = side == 0 ? 1 : -1;
             let a = side == 0 ? <i32>P.armL : <i32>P.armR;

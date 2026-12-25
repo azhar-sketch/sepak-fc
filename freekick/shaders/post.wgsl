@@ -4,6 +4,19 @@ struct Post { size: vec4<f32>, depth: vec4<f32> };  // w, h, flash, line scale /
 @group(0) @binding(1) var colorTex: texture_2d<f32>;
 @group(0) @binding(2) var depthTex: texture_depth_2d;
 
+struct Frame {
+    vp: mat4x4<f32>,
+    light: vec4<f32>,   // xyz towards the sun
+    cam: vec4<f32>,     // xyz eye
+    params: vec4<f32>,  // time, crowd excitement, canvas w, canvas h
+    region: vec4<f32>,  // shadow map: centre x, centre z, half x, half z
+    bake: vec4<f32>,    // how much of the painting shows, x y; pixels a metre covers at 1 m
+    right: vec4<f32>,   // camera axes, scaled by the lens
+    up: vec4<f32>,
+    fwd: vec4<f32>,
+};
+@group(0) @binding(3) var<uniform> F: Frame;
+
 @vertex fn vs(@builtin(vertex_index) v: u32) -> @builtin(position) vec4<f32> {
     var t = array<vec2<f32>, 3>(vec2<f32>(-1.0, -1.0), vec2<f32>(3.0, -1.0), vec2<f32>(-1.0, 3.0));
     return vec4<f32>(t[v], 0.0, 1.0);
@@ -67,4 +80,44 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
     c *= 1.0 - dot(uv, uv) * 0.16;
     c = mix(c, vec3<f32>(1.0, 0.97, 0.86), P.size.z);
     return vec4<f32>(c, 1.0);
+}
+
+// ---- Trail, grass, confetti, stars: small shapes that face the camera,
+// laid over the ink ----
+struct POut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32>, @location(1) uv: vec2<f32>, @location(2) @interpolate(flat) kind: f32, @location(3) away: f32 };
+
+// `at.w` holds the size; whole metres on top of it pick the shape:
+// 0 soft dot, 1 leaf that spins, 2 four pointed star.
+@vertex fn vsFx(@builtin(vertex_index) v: u32, @location(0) at: vec4<f32>, @location(1) col: vec4<f32>) -> POut {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0));
+    let kind = floor(at.w);
+    let size = at.w - kind;
+    let q = corners[v];
+    var r = q * size;
+    if (kind == 1.0) {
+        let a = F.params.x * 6.0 + at.x * 9.0 + at.z * 5.0;
+        r = vec2<f32>(q.x * cos(a) - q.y * sin(a) * 0.45, q.x * sin(a) + q.y * cos(a) * 0.45) * size;
+    }
+    var o: POut;
+    let c = F.vp * vec4<f32>(at.xyz, 1.0);
+    let half = F.params.zw * 0.5;
+    o.clip = vec4<f32>(c.xy + r * F.bake.z / half, c.zw);
+    o.col = col;
+    o.uv = q;
+    o.kind = kind;
+    o.away = c.w;
+    return o;
+}
+
+@fragment fn fsFx(i: POut) -> @location(0) vec4<f32> {
+    // Behind something: the depth of the scene decides, as this pass has none.
+    let behind = far(vec2<i32>(i.clip.xy)) < i.away - 0.06;
+    var a = select(i.col.a, 0.0, behind);
+    let d = length(i.uv);
+    if (i.kind < 0.5) { a *= smoothstep(1.0, 0.72, d); }
+    else if (i.kind < 1.5) { a *= step(d, 1.0); }
+    else { a *= step(sqrt(abs(i.uv.x)) + sqrt(abs(i.uv.y)), 1.0); }
+    return vec4<f32>(i.col.rgb, a);
 }

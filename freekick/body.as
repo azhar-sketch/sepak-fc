@@ -219,11 +219,14 @@ function head(m: Mesh, hair: Hair): void {
     switch (hair) {
         case Hair.crop:
             m.egg(Vector.xyz(0, 1.606, -0.022), 0.131, 0.126, 0.132, 18, 10, skin, h);
-            locks(m, 40, 0.078, 0.55, 0.030, 0.35, 5, skin, h);
+            m.egg(Vector.xyz(0, 1.545, -0.052), 0.108, 0.115, 0.098, 16, 9, skin, h);
+            locks(m, 34, 0.105, 0.42, 0.046, 0.40, 5, skin, h);
+            nape(m, 7, skin, h);
             break;
         case Hair.quiff:
             m.egg(Vector.xyz(0, 1.600, -0.024), 0.128, 0.124, 0.130, 18, 10, skin, h);
-            locks(m, 30, 0.060, 0.80, 0.034, -0.35, 9, skin, h);
+            m.egg(Vector.xyz(0, 1.545, -0.050), 0.108, 0.105, 0.096, 14, 8, skin, h);
+            locks(m, 26, 0.080, 0.70, 0.044, -0.35, 9, skin, h);
             for (let i = 0; i < 5; i++) {
                 let x = (<f32>i - 2) * 0.036;
                 lock(m, Vector.xyz(x, 1.690, 0.062), Vector.xyz(x * 1.5 + 0.02, 1.775 - Mathf.abs(x) * 0.4, 0.120), Vector.xyz(x * 1.7 + 0.05, 1.770, 0.030), 0.036, skin, h);
@@ -245,11 +248,14 @@ function head(m: Mesh, hair: Hair): void {
         case Hair.bun:
             m.egg(Vector.xyz(0, 1.602, -0.022), 0.129, 0.124, 0.131, 18, 10, skin, h);
             m.egg(Vector.xyz(0, 1.700, -0.095), 0.046, 0.044, 0.046, 11, 8, skin, h);
-            locks(m, 18, 0.040, 0.95, 0.026, 0.2, 3, skin, h);
+            m.egg(Vector.xyz(0, 1.550, -0.050), 0.108, 0.100, 0.096, 14, 8, skin, h);
+            locks(m, 18, 0.050, 0.95, 0.036, 0.2, 3, skin, h);
             break;
         default:
             m.egg(Vector.xyz(0, 1.602, -0.026), 0.134, 0.128, 0.134, 18, 10, skin, h);
-            locks(m, 44, 0.105, 0.75, 0.032, 0.25, 7, skin, h);
+            m.egg(Vector.xyz(0, 1.540, -0.052), 0.112, 0.120, 0.100, 14, 8, skin, h);
+            locks(m, 36, 0.120, 0.70, 0.046, 0.25, 7, skin, h);
+            nape(m, 7, skin, h);
             let t = pack(sTrim, 12, 0, 0);
             m.loft([
                 ring(0, 1.672, -0.006, 0.112, 0.116, skin, t), ring(0, 1.668, -0.006, 0.140, 0.146, skin, t),
@@ -283,6 +289,16 @@ function locks(m: Mesh, count: i32, length: f32, fall: f32, width: f32, part: f3
         let tip = from + way * len + Vector.xyz(0, front ? -len * 0.45 : -len * 0.12, 0);
         let bend = from + n * (len * 0.55) + way * (len * 0.30);
         lock(m, from, bend, tip, width * (0.9 + 0.25 * wild), skin, h);
+    }
+}
+
+// Short points down the neck.
+function nape(m: Mesh, count: i32, skin: u32, h: u32): void {
+    for (let i = 0; i < count; i++) {
+        let a = (<f32>i / <f32>(count - 1) - 0.5) * 2.5;
+        let from = Vector.xyz(Mathf.sin(a) * 0.092, 1.490, -0.045 - Mathf.cos(a) * 0.075);
+        let tip = Vector.xyz(Mathf.sin(a) * 0.082, 1.405 + 0.016 * <f32>(i % 2), -0.040 - Mathf.cos(a) * 0.052);
+        lock(m, from, Vector.lerp(from, tip, 0.5) + Vector.xyz(Mathf.sin(a) * 0.014, 0, -Mathf.cos(a) * 0.016), tip, 0.034, skin, h);
     }
 }
 

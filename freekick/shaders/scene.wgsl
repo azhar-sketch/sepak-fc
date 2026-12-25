@@ -451,39 +451,3 @@ struct NOut { @builtin(position) clip: vec4<f32>, @location(0) glow: f32 };
 @fragment fn fsNet(i: NOut) -> @location(0) vec4<f32> {
     return vec4<f32>(vec3<f32>(0.97, 0.98, 0.97), clamp(0.72 + i.glow, 0.0, 1.0));
 }
-
-// ---- Trail, grass, confetti, stars: small shapes that face the camera ----
-struct POut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32>, @location(1) uv: vec2<f32>, @location(2) @interpolate(flat) kind: f32 };
-
-// `at.w` holds the size; whole metres on top of it pick the shape:
-// 0 soft dot, 1 leaf that spins, 2 four pointed star.
-@vertex fn vsFx(@builtin(vertex_index) v: u32, @location(0) at: vec4<f32>, @location(1) col: vec4<f32>) -> POut {
-    var corners = array<vec2<f32>, 6>(
-        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
-        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0));
-    let kind = floor(at.w);
-    let size = at.w - kind;
-    let q = corners[v];
-    var r = q * size;
-    if (kind == 1.0) {
-        let a = F.params.x * 6.0 + at.x * 9.0 + at.z * 5.0;
-        r = vec2<f32>(q.x * cos(a) - q.y * sin(a) * 0.45, q.x * sin(a) + q.y * cos(a) * 0.45) * size;
-    }
-    var o: POut;
-    let c = F.vp * vec4<f32>(at.xyz, 1.0);
-    let half = F.params.zw * 0.5;
-    o.clip = vec4<f32>(c.xy + r * F.bake.z / half, c.zw);
-    o.col = col;
-    o.uv = q;
-    o.kind = kind;
-    return o;
-}
-
-@fragment fn fsFx(i: POut) -> @location(0) vec4<f32> {
-    var a = i.col.a;
-    let d = length(i.uv);
-    if (i.kind < 0.5) { a *= smoothstep(1.0, 0.72, d); }
-    else if (i.kind < 1.5) { a *= step(d, 1.0); }
-    else { a *= step(sqrt(abs(i.uv.x)) + sqrt(abs(i.uv.y)), 1.0); }
-    return vec4<f32>(i.col.rgb, a);
-}

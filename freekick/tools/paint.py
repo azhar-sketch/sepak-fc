@@ -286,9 +286,8 @@ def shop(x, z, w, h, wall, shut, seed, awning=None, deep=8.0, roof=0xD8552F, yaw
                 gw, gh = r.uniform(.07, .16), r.uniform(.12, .32)
                 C.drawRect(skia.Rect.MakeXYWH(gx, gy - gh, gw, gh), paint(mixc([0xE7A24C, 0xB5512F, 0x6E7F5A, 0xE9CE95, 0x7E3B2A][r.integers(0, 5)], 0x4A2C22, r.uniform(.1, .5)), .9)); gx += gw + r.uniform(.03, .16)
         C.drawRect(skia.Rect.MakeXYWH(x0, g + 2.5, ww * .42, .85), paint(0x6A3B26)); C.drawRect(skia.Rect.MakeXYWH(x0, g + 2.45, ww * .45, .12), paint(0xD39A5C))
-        for q in range(2):
-            C.drawCircle(x0 + ww * (.3 + .4 * q), g + .75, .34, paint(0xFFD98A, .55, blur=.18))
-            C.drawCircle(x0 + ww * (.3 + .4 * q), g + .75, .10, paint(0xFFF6D6))
+        C.drawCircle(x0 + ww * .5, g + .80, .50, paint(0xFFD98A, .50, blur=.25))
+        C.drawCircle(x0 + ww * .5, g + .80, .11, paint(0xFFF6D6))
         C.restore(); C.drawPath(path, paint(LINE, .7, w=.05))
     if sign:
         C.drawRRect(skia.RRect.MakeRectXY(skia.Rect.MakeXYWH(w * .16, g - 1.02, w * .68, .66), .08, .08), paint(0x7A2028))

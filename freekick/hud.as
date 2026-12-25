@@ -9,16 +9,16 @@ import { Font, Text, TextOrigin, TextRunStyle } from "rive/text";
 import { Vector } from "rive/vector";
 import { Shot, clampf, shotBend } from "./physics";
 
-const kInk: Color = 0xFF0E0B18;
-const kPanel: Color = 0xF01B2140;
-const kPanelLow: Color = 0xF0121630;
-const kCream: Color = 0xFFF6EFD9;
-const kDim: Color = 0xFF8E97BD;
-const kTeal: Color = 0xFF1BA39C;
-const kCoral: Color = 0xFFFF6B4A;
+const kInk: Color = 0xFF2A1B2E;
+const kNavy: Color = 0xFF1E2A52;
+const kPaper: Color = 0xFFFFF7E2;
+const kPaperLow: Color = 0xFFF3E4C0;
+const kShade: Color = 0x4D1A1230;
+const kTeal: Color = 0xFF1E9A95;
+const kCoral: Color = 0xFFF0593A;
 const kGold: Color = 0xFFFFC93C;
 const kShots: i32 = 5;
-const kNames: Array<string> = ["CURVE", "KNUCKLE", "POWER", "CHIP", "TRIVELA"];
+const kNames: Array<string> = ["Curve", "Knuckle", "Power", "Chip", "Trivela"];
 
 // Text kept between frames and laid out again only when it changes.
 class Label {
@@ -40,13 +40,14 @@ class Label {
         this.value = value;
         this.text.clear();
         this.text.append(value, this.style);
-        this.width = this.style.size * <f32>value.length;
+        let box = this.text.bounds();
+        this.width = box.v1.x - box.v0.x;
     }
 
     // Centred on x, with an inked edge when `edge` is above 0.
     draw(r: Renderer, x: f32, y: f32, fill: Paint, ink: Paint, edge: f32): void {
         r.save();
-        r.transform(Mat2D.withTranslation(Mathf.round(x - this.width * 0.5), Mathf.round(y)));
+        r.transform(Mat2D.withTranslation(x - this.width * 0.5, y));
         if (edge > 0) {
             ink.thickness = edge * 2;
             this.text.draw(r, ink);
@@ -93,30 +94,31 @@ export class Hud {
     private pop: f32 = 1;
     private k: f32 = 1; // size of the controls
 
-    constructor(font: Font) {
-        this.big = new Label(font, 50);
-        this.mid = new Label(font, 14);
-        this.small = new Label(font, 10);
-        this.name = new Label(font, 12);
-        this.left = new Label(font, 16);
-        this.right = new Label(font, 16);
-        this.foot = new Label(font, 10);
-        this.left.set("L");
-        this.right.set("R");
-        this.foot.set("FOOT");
+    constructor(font: Font, bold: Font) {
+        this.big = new Label(bold, 104);
+        this.mid = new Label(font, 25);
+        this.small = new Label(font, 21);
+        this.name = new Label(font, 25);
+        this.left = new Label(font, 25);
+        this.right = new Label(font, 25);
+        this.foot = new Label(font, 17);
+        this.left.set("Left");
+        this.right.set("Right");
+        this.foot.set("Kicking foot");
         this.fill.style = PaintStyle.fill;
         this.line.style = PaintStyle.stroke;
-        this.line.join = StrokeJoin.miter;
-        this.line.cap = StrokeCap.butt;
+        this.line.join = StrokeJoin.round;
+        this.line.cap = StrokeCap.round;
         this.ink.style = PaintStyle.stroke;
-        this.ink.join = StrokeJoin.miter;
+        this.ink.join = StrokeJoin.round;
         this.ink.color = kInk;
         this.build();
     }
 
     static create(context: Context): Hud? {
-        let font = context.font("PressStart2P");
-        return font == null ? null : new Hud(font);
+        let font = context.font("CaveatBrush");
+        let bold = context.font("BarlowCondensedBlackItalic");
+        return font == null || bold == null ? null : new Hud(font, bold);
     }
 
     resize(width: f32, height: f32): void {
@@ -136,16 +138,16 @@ export class Hud {
     }
 
     private build(): void {
-        let outer = 72 * this.k;
-        let inner = 22 * this.k;
-        let gap = 2.2 * this.k;
+        let outer = 70 * this.k;
+        let inner = 23 * this.k;
+        let gap = 1.4 * this.k;
         this.wedges = [];
         for (let i = 0; i < kShots; i++) {
             let half = Mathf.PI / <f32>kShots;
             let mid = this.slice(i);
             let p = new Path();
-            for (let s = 0; s <= 8; s++) {
-                let a = mid - half + gap / outer + (half - gap / outer) * 2 * <f32>s / 8;
+            for (let s = 0; s <= 14; s++) {
+                let a = mid - half + gap / outer + (half - gap / outer) * 2 * <f32>s / 14;
                 let v = Vector.xy(Mathf.cos(a) * outer, Mathf.sin(a) * outer);
                 if (s == 0) {
                     p.moveTo(v);
@@ -160,8 +162,8 @@ export class Hud {
             p.close();
             this.wedges.push(p);
         }
-        this.rim = polygon(outer + 6 * this.k, 40);
-        this.hub = polygon(15 * this.k, 20);
+        this.rim = torn(outer + 9 * this.k, 72, 2.2 * this.k);
+        this.hub = polygon(16 * this.k, 28);
     }
 
     // The slice under a point, or -1.
@@ -179,7 +181,7 @@ export class Hud {
 
     footAt(p: Vector): bool {
         let k = this.k;
-        return p.x < 136 * k && p.x > 8 * k && p.y > this.height - 78 * k && p.y < this.height - 14 * k;
+        return p.x < 158 * k && p.x > 6 * k && p.y > this.height - 78 * k && p.y < this.height - 14 * k;
     }
 
     pick(i: i32): void {
@@ -215,13 +217,29 @@ export class Hud {
             r.restore();
         }
         if (this.hint && !this.aiming && this.result.length == 0) {
-            this.small.set("PULL BACK ANYWHERE TO SHOOT");
-            this.fill.color = kCream;
-            this.small.draw(r, this.width * 0.5, this.height * 0.075 + Mathf.round(Mathf.sin(this.time * 3) * 2), this.fill, this.ink, 3);
+            this.small.set("Pull back anywhere, let go to shoot");
+            let w = this.small.width + 34;
+            let y = this.height * 0.070 + Mathf.sin(this.time * 2.4) * 2;
+            this.slip(r, this.width * 0.5, y, w, 36);
+            this.fill.color = kNavy;
+            this.small.draw(r, this.width * 0.5, y + 7, this.fill, this.ink, 0);
         }
         if (this.result.length > 0) {
             this.drawResult(r);
         }
+    }
+
+    // A slip of torn paper with its shadow.
+    private slip(r: Renderer, cx: f32, cy: f32, w: f32, h: f32, color: Color = kPaper): void {
+        let path = this.path;
+        path.reset();
+        paper(path, cx - w * 0.5, cy - h * 0.5 + 3, w, h);
+        this.fill.color = kShade;
+        r.drawPath(path, this.fill);
+        path.reset();
+        paper(path, cx - w * 0.5, cy - h * 0.5, w, h);
+        this.fill.color = color;
+        r.drawPath(path, this.fill);
     }
 
     // A dotted line from where the finger landed to where it is.
@@ -230,51 +248,77 @@ export class Hud {
         let len = d.length();
         let path = this.path;
         path.reset();
-        box(path, this.grab.x, this.grab.y, 6);
-        let n = <i32>(len / 13);
+        dot(path, this.grab.x, this.grab.y, 8);
+        let n = <i32>(len / 14);
         for (let i = 1; i <= n; i++) {
             let p = this.grab + d * (<f32>i / <f32>(n + 1));
-            box(path, p.x, p.y, 2.5);
+            dot(path, p.x, p.y, 2.6);
         }
-        this.fill.color = 0xB3F6EFD9;
-        this.ink.thickness = 4;
-        r.drawPath(path, this.ink);
+        this.fill.color = 0xD9FFF7E2;
         r.drawPath(path, this.fill);
     }
 
-    // Blocks that march from the ball, away from the finger. They lean the
-    // way the shot will bend.
+    // One brush stroke from the ball, away from the finger. It leans the way
+    // the shot will bend, and dashes of light run along it.
     private drawArrow(r: Renderer): void {
-        let length = 60 + this.power * 170;
+        let length = 70 + this.power * 175;
         let side = Vector.xy(-this.dir.y, this.dir.x);
         let bend = shotBend(this.shot, this.rightFoot) * length * 0.24;
-        let start = this.root + this.dir * 26;
+        let start = this.root + this.dir * 24;
         let path = this.path;
         path.reset();
-        let march = this.time * 1.7 - Mathf.floor(this.time * 1.7);
-        let blocks = 6;
-        let pitch = (length - 30) / <f32>blocks;
-        for (let i = 0; i < blocks; i++) {
-            let a = <f32>i * pitch + march * pitch;
-            let b = Mathf.min(a + pitch * 0.62, length - 30);
-            if (b - a < 2) {
-                continue;
+        let body = length - 26;
+        let steps = 16;
+        // Up the left edge, round the head, down the right one.
+        for (let i = 0; i <= steps; i++) {
+            let at = body * <f32>i / <f32>steps;
+            let e = this.edge(start, side, bend, length, at, -1);
+            if (i == 0) {
+                path.moveTo(e);
+            } else {
+                path.lineTo(e);
             }
-            this.strip(path, start, side, bend, length, a, b);
         }
-        // The head follows the bend.
-        let neck = this.along(start, side, bend, length, length - 30);
-        let tip = this.along(start, side, bend, length, length);
-        let ahead = (tip - neck).normalized();
+        let neck = this.along(start, side, bend, length, body);
+        let ahead = (this.along(start, side, bend, length, length) - neck).normalized();
         let across = Vector.xy(-ahead.y, ahead.x);
-        path.moveTo(neck + ahead * 32);
-        path.lineTo(neck + across * 21);
-        path.lineTo(neck - across * 21);
+        path.lineTo(neck - across * 25 - ahead * 7);
+        path.quadTo(neck - across * 8 + ahead * 16, neck + ahead * 40);
+        path.quadTo(neck + across * 8 + ahead * 16, neck + across * 25 - ahead * 7);
+        for (let i = steps; i >= 0; i--) {
+            path.lineTo(this.edge(start, side, bend, length, body * <f32>i / <f32>steps, 1));
+        }
         path.close();
-        this.ink.thickness = 8;
+        r.save();
+        r.transform(Mat2D.withTranslation(3, 5));
+        this.fill.color = kShade;
+        r.drawPath(path, this.fill);
+        r.restore();
+        this.ink.color = kInk;
+        this.ink.thickness = 7;
         r.drawPath(path, this.ink);
         this.fill.color = powerColor(this.power);
         r.drawPath(path, this.fill);
+        path.reset();
+        let march = this.time * 1.5 - Mathf.floor(this.time * 1.5);
+        for (let i = 0; i < 4; i++) {
+            let a = (<f32>i + march) * body / 4;
+            let b = Mathf.min(a + body * 0.11, body);
+            if (a > 6 && b - a > 3) {
+                path.moveTo(this.along(start, side, bend, length, a));
+                path.lineTo(this.along(start, side, bend, length, b));
+            }
+        }
+        this.line.color = 0xCCFFFFFF;
+        this.line.thickness = 4;
+        r.drawPath(path, this.line);
+    }
+
+    // An edge of the stroke: thin at the ball, a little uneven.
+    private edge(start: Vector, side: Vector, bend: f32, length: f32, at: f32, hand: f32): Vector {
+        let t = at / length;
+        let w = 3.5 + 8.5 * t + Mathf.sin(at * 0.21 + hand) * 0.8;
+        return this.along(start, side, bend, length, at) + side * (hand * w);
     }
 
     private along(start: Vector, side: Vector, bend: f32, length: f32, at: f32): Vector {
@@ -282,47 +326,48 @@ export class Hud {
         return start + this.dir * at + side * (bend * t * t);
     }
 
-    private strip(path: Path, start: Vector, side: Vector, bend: f32, length: f32, a: f32, b: f32): void {
-        let pa = this.along(start, side, bend, length, a);
-        let pb = this.along(start, side, bend, length, b);
-        let d = (pb - pa).normalized();
-        let n = Vector.xy(-d.y, d.x);
-        let wa = 5 + 5 * a / length;
-        let wb = 5 + 5 * b / length;
-        // Clockwise, as every filled path here has to be.
-        path.moveTo(pa - n * wa);
-        path.lineTo(pb - n * wb);
-        path.lineTo(pb + n * wb);
-        path.lineTo(pa + n * wa);
-        path.close();
-    }
-
     private drawWheel(r: Renderer): void {
         let k = this.k;
         let c = this.wheel;
         r.save();
         r.transform(Mat2D.withTranslation(c.x, c.y));
-        this.fill.color = kInk;
+        r.save();
+        r.transform(Mat2D.withTranslation(0, 4 * k));
+        this.fill.color = kShade;
+        r.drawPath(this.rim, this.fill);
+        r.restore();
+        this.fill.color = kPaper;
         r.drawPath(this.rim, this.fill);
         for (let i = 0; i < kShots; i++) {
             let on = i == <i32>this.shot;
             let a = this.slice(i);
-            let push = on ? (3 + 5 * Mathf.sin(this.pop * Mathf.PI)) * k : 0;
+            let push = on ? (2 + 5 * Mathf.sin(this.pop * Mathf.PI)) * k : 0;
             r.save();
             r.transform(Mat2D.withTranslation(Mathf.cos(a) * push, Mathf.sin(a) * push));
-            this.fill.color = on ? kGold : (i & 1) == 1 ? kPanelLow : kPanel;
+            this.fill.color = on ? kTeal : kPaperLow;
             r.drawPath(this.wedges[i], this.fill);
             r.transform(Mat2D.withTranslation(Mathf.cos(a) * 48 * k, Mathf.sin(a) * 48 * k));
             r.transform(Mat2D.withScale(k, k));
-            this.drawIcon(r, <Shot>i, on ? kInk : kCream);
+            this.drawIcon(r, <Shot>i, on ? kPaper : kNavy);
             r.restore();
         }
         this.fill.color = kCoral;
         r.drawPath(this.hub, this.fill);
+        this.line.color = kPaper;
+        this.line.thickness = 2.5 * k;
+        r.drawPath(this.hub, this.line);
         r.restore();
         this.name.set(kNames[<i32>this.shot]);
-        this.fill.color = kGold;
-        this.name.draw(r, Mathf.min(c.x, this.width - this.name.width * 0.5 - 12), c.y - 90 * k, this.fill, this.ink, 3);
+        let w = this.name.width + 26;
+        let x = Mathf.min(c.x, this.width - w * 0.5 - 8);
+        let y = c.y - 103 * k;
+        r.save();
+        r.transform(Mat2D.withTranslation(x, y));
+        r.transform(Mat2D.withRotation(-0.04));
+        this.slip(r, 0, 0, w, 34, kGold);
+        this.fill.color = kNavy;
+        this.name.draw(r, 0, 8, this.fill, this.ink, 0);
+        r.restore();
     }
 
     // How each shot travels, drawn from a small ball.
@@ -348,7 +393,7 @@ export class Hud {
             from = Vector.xy(5, 0);
             tip = Vector.xy(-4, -14);
         } else if (shot == Shot.power) {
-            this.line.thickness = 6;
+            this.line.thickness = 5.5;
             path.moveTo(Vector.xy(0, 12));
             path.lineTo(Vector.xy(0, -5));
             from = Vector.xy(0, 0);
@@ -378,50 +423,127 @@ export class Hud {
 
     private drawFoot(r: Renderer): void {
         let k = this.k;
-        let x = 20 * k;
-        let y = this.height - 70 * k;
-        let w = 52 * k;
-        let h = 46 * k;
+        let w = 62 * k;
+        let h = 42 * k;
+        let x = 16 * k;
+        let y = this.height - 42 * k;
+        this.slip(r, x + w, y, w * 2 + 12 * k, h + 10 * k);
         let path = this.path;
         path.reset();
-        rect(path, x - 5, y - 5, w * 2 + 10, h + 10);
-        this.fill.color = kInk;
+        paper(path, x + (this.rightFoot ? w : 0) + 1, y - h * 0.5, w - 2, h);
+        this.fill.color = kTeal;
         r.drawPath(path, this.fill);
         for (let i = 0; i < 2; i++) {
             let on = (i == 1) == this.rightFoot;
-            path.reset();
-            rect(path, x + <f32>i * w + (i == 1 ? <f32>1.5 : 0), y, w - 1.5, h);
-            this.fill.color = on ? kGold : kPanel;
-            r.drawPath(path, this.fill);
-            this.fill.color = on ? kInk : kDim;
-            let label = i == 0 ? this.left : this.right;
-            label.draw(r, x + (<f32>i + 0.5) * w + 1, y + h * 0.5 + 9, this.fill, this.ink, 0);
+            this.fill.color = on ? kPaper : 0xFF8B84A0;
+            r.save();
+            r.transform(Mat2D.withTranslation(x + (<f32>i + 0.5) * w, y));
+            r.transform(Mat2D.withScale(k, k));
+            (i == 0 ? this.left : this.right).draw(r, 0, 8, this.fill, this.ink, 0);
+            r.restore();
         }
-        this.fill.color = kCream;
-        this.foot.draw(r, x + w, y - 14 * k, this.fill, this.ink, 3);
+        this.fill.color = kPaper;
+        this.ink.color = kInk;
+        this.foot.draw(r, x + w, y - h * 0.5 - 13 * k, this.fill, this.ink, 2.5);
     }
 
+    // The result as a slanted title: white, a dark blue edge, a colour behind.
     private drawResult(r: Renderer): void {
-        let t = clampf(this.resultAge / 0.22, 0, 1);
-        let s = 1 + (1 - t) * (1 - t) * 1.1 - Mathf.sin(t * Mathf.PI) * 0.12;
-        let size = Mathf.min(1, this.width / 380);
+        let t = clampf(this.resultAge / 0.20, 0, 1);
+        let s = 1 + (1 - t) * (1 - t) * 1.3 - Mathf.sin(t * Mathf.PI) * 0.10;
+        this.big.set(this.result + "!");
+        let size = Mathf.min(1.15, (this.width - 56) / Mathf.max(this.big.width, 1));
         let cx = this.width * 0.5;
-        let cy = this.height * 0.165;
-        this.big.set(this.result);
+        let cy = this.height * 0.155;
         r.save();
         r.transform(Mat2D.withTranslation(cx, cy));
+        r.transform(Mat2D.withRotation(-0.085));
         r.transform(Mat2D.withScale(s * size, s * size));
-        this.fill.color = kInk;
-        this.big.draw(r, 0, 32, this.fill, this.ink, 9);
+        this.ink.color = kNavy;
+        this.fill.color = kNavy;
+        this.big.draw(r, 5, 43, this.fill, this.ink, 10);
         this.fill.color = this.resultColor;
-        this.big.draw(r, 0, 25, this.fill, this.ink, 7);
+        this.ink.color = this.resultColor;
+        this.big.draw(r, 4, 40, this.fill, this.ink, 3);
+        this.ink.color = kNavy;
+        this.fill.color = 0xFFFFFFFF;
+        this.big.draw(r, 0, 34, this.fill, this.ink, 4.5);
         r.restore();
         if (t >= 1 && this.detail.length > 0) {
             this.mid.set(this.detail);
-            this.fill.color = kCream;
-            this.mid.draw(r, cx, cy + 62 * size, this.fill, this.ink, 4);
+            let grow = smooth(clampf((this.resultAge - 0.2) / 0.15, 0, 1));
+            r.save();
+            r.transform(Mat2D.withTranslation(cx, cy + 74 * size));
+            r.transform(Mat2D.withRotation(-0.085));
+            r.transform(Mat2D.withScale(grow, 1));
+            this.slip(r, 0, 0, this.mid.width + 32, 36);
+            this.fill.color = kNavy;
+            this.mid.draw(r, 0, 8.5, this.fill, this.ink, 0);
+            r.restore();
         }
     }
+}
+
+function smooth(t: f32): f32 {
+    return t * t * (3 - 2 * t);
+}
+
+// A rectangle torn by hand, clockwise.
+function paper(p: Path, x: f32, y: f32, w: f32, h: f32): void {
+    let nx = <i32>Mathf.max(w / 9, 3);
+    let ny = <i32>Mathf.max(h / 9, 2);
+    let k = 0;
+    for (let i = 0; i <= nx; i++) {
+        let v = Vector.xy(x + w * <f32>i / <f32>nx, y + tear(k++));
+        if (i == 0) {
+            p.moveTo(v);
+        } else {
+            p.lineTo(v);
+        }
+    }
+    for (let i = 1; i <= ny; i++) {
+        p.lineTo(Vector.xy(x + w + tear(k++), y + h * <f32>i / <f32>ny));
+    }
+    for (let i = nx - 1; i >= 0; i--) {
+        p.lineTo(Vector.xy(x + w * <f32>i / <f32>nx, y + h + tear(k++)));
+    }
+    for (let i = ny - 1; i > 0; i--) {
+        p.lineTo(Vector.xy(x + tear(k++), y + h * <f32>i / <f32>ny));
+    }
+    p.close();
+}
+
+function tear(k: i32): f32 {
+    return Mathf.sin(<f32>k * 2.7) * 0.9 + Mathf.sin(<f32>k * 7.3 + 1) * 0.7;
+}
+
+function dot(p: Path, x: f32, y: f32, radius: f32): void {
+    for (let i = 0; i < 12; i++) {
+        let a = <f32>i * Mathf.PI / 6;
+        let v = Vector.xy(x + Mathf.cos(a) * radius, y + Mathf.sin(a) * radius);
+        if (i == 0) {
+            p.moveTo(v);
+        } else {
+            p.lineTo(v);
+        }
+    }
+    p.close();
+}
+
+function torn(radius: f32, sides: i32, depth: f32): Path {
+    let p = new Path();
+    for (let i = 0; i < sides; i++) {
+        let a = <f32>i * Mathf.PI * 2 / <f32>sides;
+        let r = radius + tear(i) * depth * 0.5;
+        let v = Vector.xy(Mathf.cos(a) * r, Mathf.sin(a) * r);
+        if (i == 0) {
+            p.moveTo(v);
+        } else {
+            p.lineTo(v);
+        }
+    }
+    p.close();
+    return p;
 }
 
 export function powerColor(p: f32): Color {

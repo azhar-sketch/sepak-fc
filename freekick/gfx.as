@@ -23,7 +23,7 @@ export const kBones: i32 = 13;
 export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
 const kActorUsed: u32 = 1056;
 const kFrameBytes: i32 = 256;
-const kFxMax: i32 = 420;
+const kFxMax: i32 = 1000;
 const kFxStride: i32 = 20;
 const kShadowW: u32 = 1024;
 const kShadowH: u32 = 2048;
@@ -107,6 +107,7 @@ export class Gfx {
     private actorGroup: GPUBindGroup;
     private shadowFrameGroup: GPUBindGroup;
     private shadowActorGroup: GPUBindGroup;
+    private postLayout: GPUBindGroupLayout;
     private postGroup: GPUBindGroup? = null;
 
     private shadowView: GPUTextureView;
@@ -171,7 +172,6 @@ export class Gfx {
         this.actorPipe = pipe(scene, "vsActor", "fsActor", [person], [g0, g1], true, false);
         this.crowdPipe = pipe(scene, "vsCrowd", "fsCrowd", [person, fanAt], [g0], true, false);
         this.netPipe = pipe(scene, "vsNet", "fsNet", [cord], [g0], false, true);
-        this.fxPipe = pipe(scene, "vsFx", "fsFx", [square], [g0], false, true);
         this.actorGroup = new GPUBindGroup(g1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
 
         let s0 = GPUBindGroupLayout.fromShader(shadow, 0)!;
@@ -181,7 +181,10 @@ export class Gfx {
         this.shadowFrameGroup = new GPUBindGroup(s0, [new GPUBindGroupUBO(0, this.frameBuffer)]);
         this.shadowActorGroup = new GPUBindGroup(s1, [new GPUBindGroupUBO(0, this.actorBuffer, 0, kActorUsed)]);
 
-        this.postPipe = flat(post, "vs", [], [], <TextureFormat>canvas.format);
+        let p0 = GPUBindGroupLayout.fromShader(post, 0)!;
+        this.postLayout = p0;
+        this.postPipe = flat(post, "vs", [], [p0], <TextureFormat>canvas.format);
+        this.fxPipe = flat(post, "vsFx", [square], [p0], <TextureFormat>canvas.format, "fsFx");
 
         for (let i = 0; i < kSlots; i++) {
             this.meshes.push(null);
@@ -267,8 +270,8 @@ export class Gfx {
         this.scenePass.color = [attach];
         this.scenePass.depthView = depth.view();
         this.scenePass.depthStoreOp = StoreOp.store;
-        this.postGroup = new GPUBindGroup(this.postPipe.getBindGroupLayout(0),
-            [new GPUBindGroupUBO(0, this.postBuffer)],
+        this.postGroup = new GPUBindGroup(this.postLayout,
+            [new GPUBindGroupUBO(0, this.postBuffer), new GPUBindGroupUBO(3, this.frameBuffer)],
             [new GPUBindGroupTexture(1, colorView), new GPUBindGroupTexture(2, depth.view(look))]);
         if (oldGroup != null) {
             oldGroup.release();
@@ -355,18 +358,18 @@ export class Gfx {
         pass.setBindGroup(0, this.frameGroup!);
         pass.setVertexBuffer(0, this.netBuffer);
         pass.draw(6, this.netCount);
-        if (this.fxCount > 0) {
-            pass.setPipeline(this.fxPipe);
-            pass.setBindGroup(0, this.frameGroup!);
-            pass.setVertexBuffer(0, this.fxBuffer);
-            pass.draw(6, <u32>this.fxCount);
-        }
         pass.finish();
 
         pass = this.canvas.beginRenderPass(this.postPass);
         pass.setPipeline(this.postPipe);
         pass.setBindGroup(0, this.postGroup!);
         pass.draw(3);
+        if (this.fxCount > 0) {
+            pass.setPipeline(this.fxPipe);
+            pass.setBindGroup(0, this.postGroup!);
+            pass.setVertexBuffer(0, this.fxBuffer);
+            pass.draw(6, <u32>this.fxCount);
+        }
         pass.finish();
     }
 
@@ -416,14 +419,25 @@ function pipe(shader: GPUShaderModule, vs: string, fs: string, buffers: Array<GP
 }
 
 function flat(shader: GPUShaderModule, vs: string, buffers: Array<GPUVertexBufferLayout>,
-              groups: Array<GPUBindGroupLayout?>, format: TextureFormat): GPUPipeline {
+              groups: Array<GPUBindGroupLayout?>, format: TextureFormat, fs: string = ""): GPUPipeline {
     let desc = new GPUPipelineDesc();
     desc.vertexModule = shader;
     desc.vertexEntryPoint = vs;
+    if (fs.length == 0 && vs == "vs") {
+        desc.fragmentEntryPoint = "fs";
+    }
     desc.vertexBuffers = buffers;
     desc.bindGroupLayouts = groups;
     let target = new GPUColorTargetDesc();
     target.format = format;
+    if (fs.length > 0) {
+        desc.fragmentEntryPoint = fs;
+        let state = new GPUBlendState();
+        state.srcColor = BlendFactor.srcAlpha;
+        state.dstColor = BlendFactor.oneMinusSrcAlpha;
+        target.blend = state;
+        target.writeMask = <u32>ColorWriteMask.red | <u32>ColorWriteMask.green | <u32>ColorWriteMask.blue;
+    }
     desc.colorTargets = [target];
     return new GPUPipeline(desc);
 }

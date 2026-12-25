@@ -8,6 +8,7 @@ import { Renderer } from "rive/renderer";
 import { Vector } from "rive/vector";
 import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
+import { Fx } from "./fx";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
 import { Hud } from "./hud";
 import { Mesh, pack } from "./mesh";
@@ -27,6 +28,7 @@ export class Main extends Layout {
     gfx: Gfx? = null;
     hud: Hud? = null;
     camera: Camera = new Camera();
+    fx: Fx = new Fx();
     ball: Ball = new Ball();
     net: Net = new Net();
     cast: Cast = new Cast(kSpotX, Mathf.sqrt(kShotDistance * kShotDistance - kSpotX * kSpotX));
@@ -220,6 +222,7 @@ export class Main extends Layout {
         let hud = this.hud!;
         kick(this.ball, hud.shot, hud.rightFoot, this.power, this.aimX, this.aimZ, <f32>(Math.random() * 6.283));
         this.cast.struck(this.ball);
+        this.fx.turf(this.ball.pos, Vector.xyz(this.aimX, 0, this.aimZ), 26);
         this.phase = Phase.fly;
         this.age = 0;
     }
@@ -257,6 +260,7 @@ export class Main extends Layout {
             }
         }
         this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 5);
+        this.fx.advance(dt);
         this.flash = Mathf.max(0, this.flash - dt * 2.4);
         this.net.advance(dt, this.ball.pos, this.inside);
         hud.advance(dt, this.phase == Phase.aim);
@@ -270,11 +274,18 @@ export class Main extends Layout {
         if (this.cast.held) {
             return;
         }
-        this.hits |= ball.ground();
-        this.hits |= this.cast.touch(ball);
-        if (Mathf.abs(ball.pos.z) < 0.5) {
-            this.hits |= ball.frame();
+        let ground = ball.ground();
+        let hit = this.cast.touch(ball);
+        if (ground != 0 && ball.vel.length() > 6) {
+            this.fx.turf(ball.pos, ball.vel * 0.1, 8);
         }
+        if (Mathf.abs(ball.pos.z) < 0.5) {
+            hit |= ball.frame();
+        }
+        if ((hit & ~this.hits) != 0) {
+            this.fx.knock(ball.pos);
+        }
+        this.hits |= ground | hit;
         // Over the line: in the goal, or past it.
         if (before.z > 0 && ball.pos.z <= 0) {
             if (Mathf.abs(ball.pos.x) < kGoalHalf && ball.pos.y < kGoalHeight) {
@@ -311,13 +322,14 @@ export class Main extends Layout {
     judge(dt: f32): void {
         let ball = this.ball;
         if (this.inside && ball.pos.z < -kBallRadius) {
-            this.end("GOAL", "", 0xFFFFC93C);
+            this.end("GOAL", "", 0xFF1E9A95);
             this.joyWant = 1;
-            this.flash = 0.55;
+            this.flash = 0.45;
+            this.fx.goal(ball.pos);
             return;
         }
         if (this.cast.held) {
-            this.end("SAVED", "SAFE HANDS", 0xFFFFD45E);
+            this.end("SAVED", "Safe hands", 0xFFF2A21E);
             return;
         }
         // Dead: past the line, stopped, or no longer coming.
@@ -326,18 +338,18 @@ export class Main extends Layout {
         let saved = (this.hits & kHitKeeper) != 0;
         if (this.past || this.idle > (saved ? <f32>0.22 : 0.45) || this.age > 5) {
             if (saved) {
-                this.end("SAVED", "", 0xFFFFD45E);
+                this.end("SAVED", "", 0xFFF2A21E);
                 return;
             }
             let detail = "";
             if ((this.hits & kHitPost) != 0) {
-                detail = "OFF THE POST";
+                detail = "Off the post";
             } else if ((this.hits & kHitWall) != 0) {
-                detail = "INTO THE WALL";
+                detail = "Into the wall";
             } else if (this.past) {
-                detail = Mathf.abs(ball.pos.x) > kGoalHalf ? "WIDE" : "OVER THE BAR";
+                detail = Mathf.abs(ball.pos.x) > kGoalHalf ? "Wide" : "Over the bar";
             }
-            this.end("MISSED", detail, 0xFFFF7A52);
+            this.end("MISSED", detail, 0xFFF0593A);
         }
     }
 
@@ -361,6 +373,7 @@ export class Main extends Layout {
         this.placeBall(gfx);
         this.cast.write(gfx);
         this.drawTrail(gfx);
+        this.fx.draw(gfx);
         gfx.draw(this.camera, this.net, this.clock, this.joy, this.flash * this.flash);
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
@@ -380,13 +393,18 @@ export class Main extends Layout {
         vec4(at + 1040, 0, 0, 0, 0);
     }
 
+    // One brush streak that thins out and turns from white to sea green.
     drawTrail(gfx: Gfx): void {
         let n = this.trailCount;
-        for (let i = 0; i < n; i++) {
-            let fresh = <f32>(i + 1) / <f32>n;
-            let alpha = <u32>(clampf(0.55 + fresh * 0.45, 0, 1) * this.trailFade * 255);
-            let color: u32 = fresh > 0.72 ? 0xE8F9FF : fresh > 0.4 ? 0x3CC9FF : 0x4A6BFF;
-            gfx.spark(Vector.xyz(this.trailX[i], this.trailY[i], this.trailZ[i]), 0.034 + 0.050 * fresh, (alpha << 24) | color);
+        for (let i = 0; i + 1 < n; i++) {
+            let a = Vector.xyz(this.trailX[i], this.trailY[i], this.trailZ[i]);
+            let b = Vector.xyz(this.trailX[i + 1], this.trailY[i + 1], this.trailZ[i + 1]);
+            for (let k = 0; k < 4; k++) {
+                let fresh = (<f32>i + <f32>k * 0.25 + 1) / <f32>n;
+                let alpha = <u32>((0.30 + 0.55 * fresh * fresh) * this.trailFade * 255);
+                let red = <u32>(150 + 105 * fresh);
+                gfx.spark(Vector.lerp(a, b, <f32>k * 0.25), 0.022 + 0.060 * fresh, (alpha << 24) | 0xF4FF00 | red);
+            }
         }
     }
 }
