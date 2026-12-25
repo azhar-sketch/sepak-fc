@@ -93,6 +93,14 @@ export class Hud {
     private foot: Label;
     hair: Label;
     run: Label;
+    party: Label;
+    cinema: f32 = 0;     // 0 to 1: bars like in a film
+    wipe: f32 = 0;       // 2 coming in, 1 over everything, 0 gone
+    move: string = "";   // the celebration now on
+    private moveAge: f32 = 0;
+    private moveName: Label;
+    private ten: Label;
+    private partyTitle: Label;
     private hairTitle: Label;
     private runTitle: Label;
     private pop: f32 = 1;
@@ -110,6 +118,12 @@ export class Hud {
         this.run = new Label(font, 23);
         this.hairTitle = new Label(font, 17);
         this.runTitle = new Label(font, 17);
+        this.party = new Label(font, 23);
+        this.partyTitle = new Label(font, 17);
+        this.partyTitle.set("Celebration");
+        this.moveName = new Label(font, 34);
+        this.ten = new Label(bold, 40);
+        this.ten.set("10");
         this.hairTitle.set("Hair");
         this.runTitle.set("Run-up");
         this.left.set("Left");
@@ -194,16 +208,14 @@ export class Hud {
         return p.x < 158 * k && p.x > 6 * k && p.y > this.height - 78 * k && p.y < this.height - 14 * k;
     }
 
-    // The paper tag under a point: 1 hair, 2 run-up, negative on its left
+    // The paper tag under a point: 1 hair, 2 run-up, 3 celebration, negative on its left
     // half, which goes back; 0 for none.
     tagAt(p: Vector): i32 {
         let k = this.k;
-        if (p.y < 14 * k || p.y > 72 * k) {
-            return 0;
-        }
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 3; i++) {
             let x = p.x - this.tagX(i);
-            if (Mathf.abs(x) < 88 * k) {
+            let y = p.y - this.tagY(i);
+            if (Mathf.abs(x) < 88 * k && y > -34 * k && y < 23 * k) {
                 return (i + 1) * (x < 0 ? -1 : 1);
             }
         }
@@ -211,7 +223,11 @@ export class Hud {
     }
 
     private tagX(i: i32): f32 {
-        return this.width * 0.5 + (i == 0 ? <f32>-92 : 92) * this.k;
+        return this.width * 0.5 + (i == 0 ? <f32>-92 : i == 1 ? 92 : 0) * this.k;
+    }
+
+    private tagY(i: i32): f32 {
+        return (i < 2 ? <f32>50 : 113) * this.k;
     }
 
     pick(i: i32): void {
@@ -224,6 +240,8 @@ export class Hud {
         this.pop = Mathf.min(1, this.pop + dt * 6);
         this.resultAge += dt;
         let want: f32 = controls ? 1 : 0;
+        this.moveAge = this.move.length > 0 ? this.moveAge + dt : 0;
+        this.wipe = this.wipe > 1 ? Mathf.max(1, this.wipe - dt * 4.6) : Mathf.max(0, this.wipe - dt * 3.4);
         this.controls += clampf(want - this.controls, -dt * 7, dt * 7);
     }
 
@@ -235,6 +253,7 @@ export class Hud {
     }
 
     draw(r: Renderer): void {
+        this.drawCinema(r);
         if (this.aiming) {
             this.drawPull(r);
             this.drawArrow(r);
@@ -246,15 +265,16 @@ export class Hud {
             this.drawFoot(r);
             r.restore();
             r.save();
-            r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 90 * this.k));
+            r.transform(Mat2D.withTranslation(0, (this.controls - 1) * 150 * this.k));
             this.drawTag(r, 0, this.hairTitle, this.hair);
             this.drawTag(r, 1, this.runTitle, this.run);
+            this.drawTag(r, 2, this.partyTitle, this.party);
             r.restore();
         }
         if (this.hint && !this.aiming && this.result.length == 0) {
             this.small.set("Pull back anywhere, let go to shoot");
             let w = this.small.width + 34;
-            let y = 104 * this.k + Mathf.sin(this.time * 2.4) * 2;
+            let y = 166 * this.k + Mathf.sin(this.time * 2.4) * 2;
             this.slip(r, this.width * 0.5, y, w, 36);
             this.fill.color = kNavy;
             this.small.draw(r, this.width * 0.5, y + 7, this.fill, this.ink, 0);
@@ -262,13 +282,70 @@ export class Hud {
         if (this.result.length > 0) {
             this.drawResult(r);
         }
+        this.drawWipe(r);
+    }
+
+    // Bars above and below, and the name of the move by the lower one.
+    private drawCinema(r: Renderer): void {
+        let path = this.path;
+        if (this.cinema > 0.002) {
+            let h = this.height * 0.062 * this.cinema;
+            path.reset();
+            rect(path, 0, 0, this.width, h);
+            rect(path, 0, this.height - h, this.width, h);
+            this.fill.color = 0xFF120D1C;
+            r.drawPath(path, this.fill);
+        }
+        if (this.moveAge <= 0) {
+            return;
+        }
+        this.moveName.set(this.move);
+        let k = this.k;
+        let t = smooth(clampf(this.moveAge / 0.35, 0, 1));
+        let w = this.moveName.width + 34;
+        r.save();
+        r.transform(Mat2D.withTranslation(22 * k - (1 - t) * (w + 110) * k, this.height * 0.885));
+        r.transform(Mat2D.withScale(k, k));
+        r.transform(Mat2D.withRotation(-0.035));
+        this.slip(r, 32, 0, 64, 52, kCoral);
+        this.slip(r, 62 + w * 0.5, 0, w, 46);
+        this.fill.color = 0xFFFFFFFF;
+        this.ten.draw(r, 30, 14, this.fill, this.ink, 0);
+        this.fill.color = kNavy;
+        this.moveName.draw(r, 62 + w * 0.5, 11, this.fill, this.ink, 0);
+        r.restore();
+    }
+
+    // Slanted sheets of paper that cross the screen between two shots.
+    private drawWipe(r: Renderer): void {
+        if (this.wipe <= 0) {
+            return;
+        }
+        let lean = this.height * 0.22;
+        let edge = this.width * 0.16;
+        let half = this.width * 0.5 + lean * 0.5 + edge * 2;
+        let go = 1 - this.wipe;
+        let x = this.width * 0.5 + go * Mathf.abs(go) * (half + this.width * 0.5 + lean * 0.5);
+        let colors: Array<Color> = [kCoral, kPaper, kTeal];
+        for (let i = 0; i < 3; i++) {
+            let h = half - <f32>i * edge * 0.5;
+            let path = this.path;
+            path.reset();
+            path.moveTo(Vector.xy(x - h + lean * 0.5, 0));
+            path.lineTo(Vector.xy(x + h + lean * 0.5, 0));
+            path.lineTo(Vector.xy(x + h - lean * 0.5, this.height));
+            path.lineTo(Vector.xy(x - h - lean * 0.5, this.height));
+            path.close();
+            this.fill.color = colors[i];
+            r.drawPath(path, this.fill);
+        }
     }
 
     // What he wears or does, with an arrow to either side to change it.
     private drawTag(r: Renderer, i: i32, title: Label, value: Label): void {
         let k = this.k;
         r.save();
-        r.transform(Mat2D.withTranslation(this.tagX(i), 50 * k));
+        r.transform(Mat2D.withTranslation(this.tagX(i), this.tagY(i)));
         r.transform(Mat2D.withScale(k, k));
         this.slip(r, 0, 0, 172, 36);
         let path = this.path;
@@ -515,7 +592,9 @@ export class Hud {
         this.big.set(this.result + "!");
         let size = Mathf.min(1.15, (this.width - 56) / Mathf.max(this.big.width, 1));
         let cx = this.width * 0.5;
-        let cy = this.height * 0.155;
+        // In a celebration it makes room for the scorer.
+        let gone = smooth(clampf((this.resultAge - 1.35) / 0.35, 0, 1)) * (this.cinema > 0 ? <f32>1 : 0);
+        let cy = this.height * (0.155 - 0.34 * gone);
         r.save();
         r.transform(Mat2D.withTranslation(cx, cy));
         r.transform(Mat2D.withRotation(-0.085));

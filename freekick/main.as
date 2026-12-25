@@ -6,8 +6,10 @@ import { Mat2D } from "rive/mat2d";
 import { BlendMode } from "rive/paint";
 import { Renderer } from "rive/renderer";
 import { Vector } from "rive/vector";
+import { Bone } from "./body";
 import { Camera } from "./camera";
 import { Cast, Mood } from "./cast";
+import { Cine } from "./cine";
 import { Fx } from "./fx";
 import { Gfx, MeshBuffers, vec4 } from "./gfx";
 import { Hair, kHairNames } from "./hair";
@@ -29,7 +31,10 @@ const kTrail: i32 = 150;
 export class Main extends Layout {
     gfx: Gfx? = null;
     hud: Hud? = null;
-    camera: Camera = new Camera();
+    camera: Camera = new Camera(); // of play: it never moves
+    cine: Cine = new Cine();       // what is seen
+    papered: bool = false;
+    dug: f32 = 0;
     fx: Fx = new Fx();
     ball: Ball = new Ball();
     coming: Ball = new Ball(); // the flight worked out before the run-up
@@ -88,6 +93,7 @@ export class Main extends Layout {
         this.cast.build(gfx);
         hud.hair.set(kHairNames[this.cut]);
         hud.run.set(kRunNames[this.style]);
+        hud.party.set("Surprise");
 
         // Behind the ball on its line to the goal; tools/paint.py has the same.
         let to = Vector.xyz(-kSpotX, 0, -this.spotZ).normalized();
@@ -102,6 +108,7 @@ export class Main extends Layout {
             return;
         }
         this.camera.resize(<f32>width, <f32>height);
+        this.cine.camera.resize(<f32>width, <f32>height);
         let gfx = this.gfx;
         let hud = this.hud;
         if (gfx != null && hud != null) {
@@ -122,12 +129,14 @@ export class Main extends Layout {
         this.hits = 0;
         this.idle = 0;
         this.joyWant = 0;
+        this.papered = false;
         this.trailCount = 0;
         this.trailFade = 1;
         this.dragging = false;
         let hud = this.hud;
         if (hud != null) {
             hud.result = "";
+            hud.move = "";
             hud.aiming = false;
         }
     }
@@ -141,6 +150,9 @@ export class Main extends Layout {
         }
         event.hit();
         if (this.phase == Phase.done && this.age > 0.25) {
+            if (this.cine.mix > 0.02) {
+                hud.wipe = 1;
+            }
             this.reset();
         }
         if (this.phase != Phase.aim || this.dragging) {
@@ -186,6 +198,11 @@ export class Main extends Layout {
                 this.cut = (this.cut + this.tag + kHairNames.length) % kHairNames.length;
                 this.cast.cut(this.gfx!, <Hair>this.cut);
                 hud.hair.set(kHairNames[this.cut]);
+            } else if (this.tag == 3 || this.tag == -3) {
+                // One more than there are: the surprise comes before the first.
+                let n = this.cast.parties.length + 1;
+                this.cast.chosen = (this.cast.chosen + 1 + this.tag / 3 + n) % n - 1;
+                hud.party.set(this.cast.chosen < 0 ? "Surprise" : this.cast.parties[this.cast.chosen].name);
             } else if (this.tag != 0) {
                 this.style = (this.style + this.tag / 2 + kRunNames.length) % kRunNames.length;
                 this.cast.style(this.style);
@@ -256,6 +273,9 @@ export class Main extends Layout {
         if (hud == null || gfx == null) {
             return false;
         }
+        // The best moment of a celebration runs slowly, for all that moves.
+        let real = dt;
+        dt *= this.cast.pace;
         this.clock += dt;
         this.age += dt;
         let held = this.cast.held;
@@ -275,16 +295,45 @@ export class Main extends Layout {
             this.judge(dt);
         } else if (this.phase == Phase.done) {
             this.trailFade = Mathf.max(0, this.trailFade - dt * 0.9);
-            if (this.age > 2.4) {
+            this.enjoy(dt, hud);
+            if (this.cast.mood == Mood.goal ? this.cast.partyAge > this.cast.party.long && hud.wipe <= 1 : this.age > 2.4) {
                 this.reset();
             }
         }
+        let k = this.cast.kicker;
+        this.cine.advance(dt, this.cast.partyAge, this.cast.party, Vector.xyz(k.x, k.lift, k.z), this.camera);
         this.joy += (this.joyWant - this.joy) * Mathf.min(1, dt * 5);
         this.fx.advance(dt);
         this.flash = Mathf.max(0, this.flash - dt * 2.4);
         this.net.advance(dt, this.ball.pos, this.inside);
-        hud.advance(dt, this.phase == Phase.aim);
+        hud.cinema = this.cine.mix;
+        hud.advance(real, this.phase == Phase.aim);
         return true;
+    }
+
+    // Paper, torn grass, the name of the move and the wipe that ends it.
+    enjoy(dt: f32, hud: Hud): void {
+        let cast = this.cast;
+        if (cast.partyAge < 0) {
+            return;
+        }
+        let k = cast.kicker;
+        if (!this.papered && cast.partyAge > cast.party.paper) {
+            this.papered = true;
+            this.fx.shower(Vector.xyz(k.x, 0, k.z));
+        }
+        if (cast.scrape > 0.1) {
+            this.dug += dt * 60 * cast.scrape;
+            while (this.dug > 1) {
+                this.dug -= 1;
+                let knee = k.joint(this.kicks % 2 == 0 ? Bone.shinL : Bone.shinR);
+                this.fx.turf(Vector.xyz(knee.x, 0.02, knee.z), Vector.xyz(Mathf.sin(k.facing), 0, Mathf.cos(k.facing)) * 0.5, 2);
+            }
+        }
+        hud.move = cast.partyAge > 0.9 ? cast.party.name : "";
+        if (cast.partyAge > cast.party.long - 0.24 && hud.wipe <= 0) {
+            hud.wipe = 2;
+        }
     }
 
     step(): void {
@@ -394,7 +443,7 @@ export class Main extends Layout {
         this.cast.write(gfx);
         this.drawTrail(gfx);
         this.fx.draw(gfx);
-        gfx.draw(this.camera, this.net, this.clock, this.joy, this.flash * this.flash);
+        gfx.draw(this.cine.camera, this.camera, this.net, this.clock, this.joy, this.flash * this.flash, this.cine.focus, this.cine.mix);
         renderer.save();
         renderer.transform(Mat2D.withScale(gfx.pixel, gfx.pixel));
         renderer.drawImage(gfx.canvas.image, this.sampler, BlendMode.srcOver, 1);

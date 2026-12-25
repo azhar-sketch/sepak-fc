@@ -19,6 +19,7 @@ export class Actor {
     facing: f32 = 0;
     lift: f32 = 0;           // feet off the grass
     grounded: bool = true;   // rest the lower foot on the grass
+    air: f32 = 0;            // 1 while nothing carries him and `lift` and the pose set the height
     springy: f32 = 0;        // how fast the height follows the feet, 0 for at once
     private ride: f32 = 0;
     private rideSpeed: f32 = 0;
@@ -101,6 +102,14 @@ export class Actor {
             let right = this.sole(Bone.footR);
             let near = Mathf.max(0.06 - Mathf.abs(left - right), 0);
             let low = Mathf.min(left, right) - near * near * 4;
+            // Or he is down on a knee, or lies there.
+            let knee = Mathf.min(this.joint(Bone.shinL).y, this.joint(Bone.shinR).y) - 0.062;
+            knee = Mathf.min(knee, Mathf.min(this.joint(Bone.footL).y, this.joint(Bone.footR).y) - 0.040);
+            knee = Mathf.min(knee, this.joint(Bone.hips).y - 0.15);
+            knee = Mathf.min(knee, Mathf.min(this.joint(Bone.armL).y, this.joint(Bone.armR).y) - 0.080);
+            knee = Mathf.min(knee, Mathf.min(this.joint(Bone.foreL).y, this.joint(Bone.foreR).y) - 0.045);
+            let both = Mathf.max(0.06 - Mathf.abs(low - knee), 0);
+            low = (Mathf.min(low, knee) - both * both * 4 - this.lift) * (1 - this.air);
             if (this.springy > 0) {
                 // The weight rides on the legs like on a spring.
                 if (this.fresh || dt <= 0) {
@@ -116,7 +125,7 @@ export class Actor {
                 low = this.ride;
             }
             for (let i = 0; i < kBones; i++) {
-                this.joints[i].m[13] -= low - this.lift;
+                this.joints[i].m[13] -= low;
             }
         }
         let forward = Vector.xyz(sin, 0, cos);
@@ -132,8 +141,24 @@ export class Actor {
             this.grasp(Bone.armL, this.reachAt + side, this.reach);
             this.grasp(Bone.armR, this.reachAt - side, this.reach);
         }
+        this.hold(Bone.armL, P.gripL, 1);
+        this.hold(Bone.armR, P.gripR, -1);
         this.trackCloth(dt);
         this.trackSpeed(dt);
+    }
+
+    // Takes a hand to its place by the chest, the elbow out and down.
+    private hold(arm: i32, grip: i32, side: f32): void {
+        let v = this.pose.v;
+        let firm = v[grip];
+        if (firm < 0.01) {
+            return;
+        }
+        let chest = this.joints[Bone.chest];
+        let at = chest.transformPoint(v[grip + 1] / firm, v[grip + 2] / firm, v[grip + 3] / firm);
+        let m = chest.m;
+        let pole = Vector.xyz(m[0], m[1], m[2]) * (side * 0.66) - Vector.xyz(m[4], m[5], m[6]) * 0.72 - Vector.xyz(m[8], m[9], m[10]) * 0.22;
+        this.bend(arm, at, kUpperArm, kForeArm, pole.normalized(), Mathf.min(firm, 1));
     }
 
     // Height of a boot's sole at heel or toe, whichever is lower.

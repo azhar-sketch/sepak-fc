@@ -13,7 +13,7 @@ import {
 } from "rive/gpu_enums";
 import { Image } from "rive/image";
 import { Vector } from "rive/vector";
-import { Camera } from "./camera";
+import { Camera, kPainted } from "./camera";
 import { Mesh } from "./mesh";
 import { Net } from "./net";
 import { buildSet, buildCrowd, buildFan, buildTufts, kFanStride, kTuftStride } from "./stadium";
@@ -22,7 +22,7 @@ export const kSlots: i32 = 7;      // the ball, the kicker, four in the wall, th
 export const kBones: i32 = 13;
 export const kActorBytes: i32 = 1280; // bones, palette, info, sway; a multiple of 256
 const kActorUsed: u32 = 1056;
-const kFrameBytes: i32 = 256;
+const kFrameBytes: i32 = 288;
 const kFxMax: i32 = 1000;
 const kFxStride: i32 = 20;
 const kShadowW: u32 = 1024;
@@ -299,7 +299,9 @@ export class Gfx {
         this.fxCount++;
     }
 
-    draw(camera: Camera, net: Net, time: f32, joy: f32, flash: f32): void {
+    // `home` is the camera the backdrop was painted for. Things further than
+    // `focus` metres go soft by `blur`, from 0 to 1.
+    draw(camera: Camera, home: Camera, net: Net, time: f32, joy: f32, flash: f32, focus: f32, blur: f32): void {
         let f = changetype<usize>(this.frame);
         camera.vp.writeToBuffer(this.frame, 0);
         vec4(f + 64, -0.560, 0.720, 0.410, 0);
@@ -308,15 +310,20 @@ export class Gfx {
         vec4(f + 112, 0, 12.5, 8.5, 16.5);
         let lens = camera.lens;
         let rows = <f32>this.canvas.height;
-        vec4(f + 128, camera.seenX, camera.seenY, lens * rows * 0.5, 0);
+        vec4(f + 128, 0, 0, lens * rows * 0.5, 0);
         let wide = camera.width / camera.height / lens;
         vec4(f + 144, camera.right.x * wide, camera.right.y * wide, camera.right.z * wide, 0);
         vec4(f + 160, camera.up.x / lens, camera.up.y / lens, camera.up.z / lens, 0);
         vec4(f + 176, camera.forward.x, camera.forward.y, camera.forward.z, 0);
+        let k: f32 = 0.5 / kPainted;
+        vec4(f + 192, home.eye.x, home.eye.y, home.eye.z, 0);
+        vec4(f + 208, home.right.x * k, home.right.y * k, home.right.z * k, 0);
+        vec4(f + 224, home.up.x * k, home.up.y * k, home.up.z * k, 0);
+        vec4(f + 240, home.forward.x, home.forward.y, home.forward.z, 0);
         this.frameBuffer.update(0, this.frame);
         let p = changetype<usize>(this.post);
         vec4(p, <f32>this.canvas.width, rows, flash, Mathf.max(rows / 1688 * 3.0, 1));
-        vec4(p + 16, camera.near, camera.far, 0, 0);
+        vec4(p + 16, camera.near, camera.far, focus, blur);
         this.postBuffer.update(0, this.post);
         this.actorBuffer.update(0, this.actors);
         this.netBuffer.update(0, net.lines);

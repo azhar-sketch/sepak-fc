@@ -10,8 +10,12 @@ export enum P {
     armR = 16, armROut = 17, armRTwist = 18, elbowR = 19,
     legL = 20, legLOut = 21, kneeL = 22, toeL = 23,
     legR = 24, legROut = 25, kneeR = 26, toeR = 27,
+    // A hand held to a place by the chest: how firmly, and the place in
+    // metres from the chest's joint times that. Blends keep the place.
+    gripL = 28, gripLx = 29, gripLy = 30, gripLz = 31,
+    gripR = 32, gripRx = 33, gripRy = 34, gripRz = 35,
 }
-export const kPoseSize: i32 = 28;
+export const kPoseSize: i32 = 36;
 
 export class Pose {
     v: StaticArray<f32> = new StaticArray<f32>(kPoseSize);
@@ -65,6 +69,15 @@ export class Pose {
         return this;
     }
 
+    // Holds a hand to a place by the chest; x grows to his left.
+    handL(x: f32, y: f32, z: f32): Pose {
+        return this.four(P.gripL, 1, x, y, z);
+    }
+
+    handR(x: f32, y: f32, z: f32): Pose {
+        return this.four(P.gripR, 1, x, y, z);
+    }
+
     copy(from: Pose): void {
         for (let i = 0; i < kPoseSize; i++) {
             this.v[i] = from.v[i];
@@ -87,8 +100,11 @@ export class Pose {
             let b = this.v[P.legL + i];
             this.v[P.legL + i] = this.v[P.legR + i];
             this.v[P.legR + i] = b;
+            let c = this.v[P.gripL + i];
+            this.v[P.gripL + i] = this.v[P.gripR + i];
+            this.v[P.gripR + i] = c;
         }
-        let flip: StaticArray<i32> = [P.x, P.roll, P.yaw, P.chestRoll, P.chestYaw, P.headRoll, P.headYaw];
+        let flip: StaticArray<i32> = [P.x, P.roll, P.yaw, P.chestRoll, P.chestYaw, P.headRoll, P.headYaw, P.gripLx, P.gripRx];
         for (let i = 0; i < flip.length; i++) {
             this.v[flip[i]] = -this.v[flip[i]];
         }

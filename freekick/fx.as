@@ -87,6 +87,15 @@ export class Fx {
         }
     }
 
+    // Paper that sinks round someone.
+    shower(at: Vector): void {
+        let papers: StaticArray<u32> = [0x3A53E4, 0x959A1E, 0x2FC0F8, 0xDFF6FF, 0xF0EDE0, 0x5A7AF0];
+        for (let i = 0; i < 90; i++) {
+            let from = at + Vector.xyz(spread() * 1.9, 2.5 + 2.0 * random(), spread() * 1.7 - 0.5);
+            this.add(from, Vector.xyz(spread() * 0.7, -0.3 - 0.6 * random(), spread() * 0.5), 2.6 + 1.6 * random(), 0.026 + 0.022 * random(), papers[i % 6], Mark.leaf, 1.6, 1.8);
+        }
+    }
+
     advance(dt: f32): void {
         this.time += dt;
         for (let i = 0; i < kMax; i++) {

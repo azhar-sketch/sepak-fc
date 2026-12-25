@@ -1,10 +1,11 @@
-// The one fixed camera: behind the kicker, looking at the goal.
+// The camera. Play has one that never moves: behind the kicker, looking at
+// the goal. cine.as moves another one when a goal is celebrated.
 import { Mat4 } from "rive/mat4";
 import { Vector } from "rive/vector";
 
 // tools/paint.py paints for this same camera: change the two together.
 const kHalf: f32 = 0.3247;      // tan of half the height of the view on a phone
-const kPainted: f32 = 0.345;    // the same for the painting, both ways
+export const kPainted: f32 = 0.345; // the same for the painting, both ways
 const kNear: f32 = 2;
 const kFar: f32 = 95;
 
@@ -17,9 +18,6 @@ export class Camera {
     lens: f32 = 1;   // 1 / tan(half the vertical field of view)
     width: f32 = 390;
     height: f32 = 844;
-    // How much of the painting shows.
-    seenX: f32 = 1;
-    seenY: f32 = 1;
     near: f32 = kNear;
     far: f32 = kFar;
 
@@ -38,11 +36,22 @@ export class Camera {
         // Keeps the goal in frame on narrow screens and stays inside the
         // painting on wide ones.
         let half = Mathf.min(Mathf.max(kHalf, 0.150 / aspect), kPainted / Mathf.max(aspect, 1));
-        this.seenX = half * aspect / kPainted;
-        this.seenY = half / kPainted;
+        this.set(half);
+    }
+
+    // Anywhere, along `forward`, with the tan of half the height of the view.
+    view(eye: Vector, forward: Vector, half: f32): void {
+        this.eye = eye;
+        this.forward = forward;
+        this.right = Vector.cross3(forward, Vector.xyz(0, 1, 0)).normalized();
+        this.up = Vector.cross3(this.right, forward);
+        this.set(half);
+    }
+
+    private set(half: f32): void {
         this.lens = 1 / half;
         let t = this.eye + this.forward;
-        this.vp = Mat4.perspective(Mathf.atan(half) * 2, aspect, kNear, kFar)
+        this.vp = Mat4.perspective(Mathf.atan(half) * 2, this.width / this.height, kNear, kFar)
             * Mat4.lookAt(this.eye.x, this.eye.y, this.eye.z, t.x, t.y, t.z, 0, 1, 0);
     }
 

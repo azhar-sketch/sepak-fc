@@ -1,16 +1,16 @@
 // How the free kick taker comes to the ball. A run-up is two curves over time,
 // how far along the way he is and how many steps are still to come, with
-// bends, hops, a way to wait and a way to celebrate.
+// bends, hops and a way to wait.
 import { P, Pose } from "./pose";
 import { clampf } from "./physics";
 
-// A smooth curve through keys. It starts at rest and may end at speed.
+// A smooth curve through keys. It starts at rest, and ends at rest or at speed.
 export class Track {
     private t: Array<f32> = [];
     private v: Array<f32> = [];
     private m: Array<f32> = []; // second derivatives
 
-    constructor(times: Array<f32>, values: Array<f32>) {
+    constructor(times: Array<f32>, values: Array<f32>, stops: bool = false) {
         this.t = times;
         this.v = values;
         let n = times.length;
@@ -27,6 +27,11 @@ export class Track {
         }
         for (let i = 0; i < n; i++) {
             this.m.push(0);
+        }
+        if (stops) {
+            let h = times[n - 1] - times[n - 2];
+            let into = (values[n - 1] - values[n - 2]) / h;
+            this.m[n - 1] = (-6 * into - h * d[n - 2]) / (2 * h - h * c[n - 2]);
         }
         for (let i = n - 2; i >= 0; i--) {
             this.m[i] = d[i] - c[i] * this.m[i + 1];
@@ -52,8 +57,6 @@ export class Track {
         return (this.at(t + 0.004) - this.at(t - 0.004)) / 0.008;
     }
 }
-
-export enum Cheer { jump = 0, arms = 1, plane = 2, pump = 3, sky = 4 }
 
 export const kRunNames: Array<string> = ["Classic", "Stutter", "Power stance", "Hop skip", "Wide arc", "Slow walk", "Two step", "Zigzag"];
 
@@ -89,9 +92,8 @@ export class RunUp {
     hops: Array<f32> = []; // the middle of each hop
     bounce: f32 = 0;    // up and down while he waits
     stand: Pose;
-    cheer: Cheer;
 
-    constructor(back: f32, side: f32, times: Array<f32>, way: Array<f32>, steps: Array<f32>, stand: Pose, cheer: Cheer, flair: Flair) {
+    constructor(back: f32, side: f32, times: Array<f32>, way: Array<f32>, steps: Array<f32>, stand: Pose, flair: Flair) {
         this.flair = flair;
         this.time = -times[0];
         this.back = back;
@@ -99,7 +101,6 @@ export class RunUp {
         this.way = new Track(times, way);
         this.steps = new Track(times, steps);
         this.stand = stand;
-        this.cheer = cheer;
     }
 
     hop(t: f32): f32 {
@@ -116,37 +117,37 @@ export class RunUp {
 export function runUps(): Array<RunUp> {
     let all: Array<RunUp> = [];
     all.push(new RunUp(2.45, 1.02, [-1.10, -0.825, -0.55, -0.275, 0], [0, 0.109, 0.375, 0.703, 1],
-        [2.9, 2.5, 1.6, 0.55, -0.42], easy(), Cheer.jump, new Flair(1, 0, 0, 0, 0, 0)));
+        [2.9, 2.5, 1.6, 0.55, -0.42], easy(), new Flair(1, 0, 0, 0, 0, 0)));
 
     // Runs, chops his steps to make the keeper move, and goes again.
     all.push(new RunUp(3.00, 0.86, [-1.90, -1.50, -1.15, -0.85, -0.60, -0.30, 0], [0, 0.14, 0.38, 0.50, 0.57, 0.76, 1],
-        [6.6, 5.7, 4.2, 2.7, 1.5, 0.52, -0.42], easy(), Cheer.pump, new Flair(0.82, -0.25, -0.06, 0, 0, 0.10)));
+        [6.6, 5.7, 4.2, 2.7, 1.5, 0.52, -0.42], easy(), new Flair(0.82, -0.25, -0.06, 0, 0, 0.10)));
 
     // Feet apart, a deep breath, then flat out.
     let power = new RunUp(3.30, 0.80, [-1.85, -1.25, -0.90, -0.60, -0.30, 0], [0, 0.012, 0.13, 0.39, 0.71, 1],
-        [4.15, 3.9, 3.15, 1.92, 0.60, -0.42], astride(), Cheer.arms, new Flair(1.22, 0.22, 0.04, 0.20, 0, 0));
+        [4.15, 3.9, 3.15, 1.92, 0.60, -0.42], astride(), new Flair(1.22, 0.22, 0.04, 0.20, 0, 0));
     power.hold = 0.50;
     all.push(power);
 
     let skip = new RunUp(3.00, 0.90, [-1.55, -1.15, -0.72, -0.35, 0], [0, 0.16, 0.47, 0.76, 1],
-        [4.2, 3.4, 2.0, 0.72, -0.42], easy(), Cheer.plane, new Flair(1.05, 0.30, 0.02, 0.14, 0.25, 0));
+        [4.2, 3.4, 2.0, 0.72, -0.42], easy(), new Flair(1.05, 0.30, 0.02, 0.14, 0.25, 0));
     skip.hops = [-1.10, -0.66];
     all.push(skip);
 
     let arc = new RunUp(2.55, 1.00, [-1.35, -1.00, -0.65, -0.32, 0], [0, 0.12, 0.40, 0.72, 1],
-        [3.7, 3.2, 2.05, 0.68, -0.42], easy(), Cheer.sky, new Flair(1.10, 0.26, 0.20, 0, 0.10, 0.06));
+        [3.7, 3.2, 2.05, 0.68, -0.42], easy(), new Flair(1.10, 0.26, 0.20, 0, 0.10, 0.06));
     arc.arc = 0.50;
     all.push(arc);
 
     // Hands on hips, a stroll, and a burst at the end.
     all.push(new RunUp(3.10, 0.84, [-2.10, -1.70, -1.20, -0.75, -0.40, 0], [0, 0.08, 0.26, 0.46, 0.69, 1],
-        [5.4, 4.7, 3.2, 1.9, 0.85, -0.42], akimbo(), Cheer.arms, new Flair(0.78, -0.45, -0.08, 0, 0, 0.24)));
+        [5.4, 4.7, 3.2, 1.9, 0.85, -0.42], akimbo(), new Flair(0.78, -0.45, -0.08, 0, 0, 0.24)));
 
     all.push(new RunUp(1.40, 0.66, [-0.85, -0.58, -0.28, 0], [0, 0.15, 0.53, 1],
-        [1.8, 1.45, 0.50, -0.42], casual(), Cheer.pump, new Flair(0.70, -0.30, -0.04, 0, 0, 0)));
+        [1.8, 1.45, 0.50, -0.42], casual(), new Flair(0.70, -0.30, -0.04, 0, 0, 0)));
 
     let zig = new RunUp(3.00, 0.80, [-1.80, -1.40, -1.00, -0.60, -0.30, 0], [0, 0.13, 0.36, 0.61, 0.80, 1],
-        [6.6, 5.6, 4.0, 2.0, 0.66, -0.42], easy(), Cheer.plane, new Flair(1.10, 0.15, 0.06, 0.08, 0.70, 0));
+        [6.6, 5.6, 4.0, 2.0, 0.66, -0.42], easy(), new Flair(1.10, 0.15, 0.06, 0.08, 0.70, 0));
     zig.zig = 0.24;
     zig.bounce = 1;
     all.push(zig);

@@ -1,5 +1,5 @@
 // Ink lines round people and things, from ids and depth.
-struct Post { size: vec4<f32>, depth: vec4<f32> };  // w, h, flash, line scale / near, far
+struct Post { size: vec4<f32>, depth: vec4<f32> };  // w, h, flash, line scale / near, far, focus, blur
 @group(0) @binding(0) var<uniform> P: Post;
 @group(0) @binding(1) var colorTex: texture_2d<f32>;
 @group(0) @binding(2) var depthTex: texture_depth_2d;
@@ -10,7 +10,7 @@ struct Frame {
     cam: vec4<f32>,     // xyz eye
     params: vec4<f32>,  // time, crowd excitement, canvas w, canvas h
     region: vec4<f32>,  // shadow map: centre x, centre z, half x, half z
-    bake: vec4<f32>,    // how much of the painting shows, x y; pixels a metre covers at 1 m
+    bake: vec4<f32>,    // z: pixels a metre covers at 1 m
     right: vec4<f32>,   // camera axes, scaled by the lens
     up: vec4<f32>,
     fwd: vec4<f32>,
@@ -27,6 +27,38 @@ fn far(p: vec2<i32>) -> f32 {
     return P.depth.x * P.depth.y / (P.depth.y - d * (P.depth.y - P.depth.x));
 }
 
+// How far out of focus something `d` metres away is.
+fn haze(d: f32) -> f32 { return smoothstep(1.2, 10.0, d - P.depth.z) * P.depth.w; }
+
+// The same for a pixel; the painting has no depth, so its grass is worked out.
+fn hazeAt(p: vec2<i32>) -> f32 {
+    if (textureLoad(depthTex, p, 0) < 0.99999) { return haze(far(p)); }
+    let ndc = vec2<f32>((f32(p.x) + 0.5) / P.size.x * 2.0 - 1.0, 1.0 - (f32(p.y) + 0.5) / P.size.y * 2.0);
+    let ray = F.fwd.xyz + F.right.xyz * ndc.x + F.up.xyz * ndc.y;
+    return haze(select(90.0, -F.cam.y / min(ray.y, -0.0001), ray.y < 0.0));
+}
+
+// What lies behind the focus melts into soft discs. Sharp things in front
+// lend it no colour.
+fn melt(p: vec2<i32>, hi: vec2<i32>, amount: f32, own: vec3<f32>) -> vec3<f32> {
+    let radius = amount * P.size.y * 0.0085;
+    var sum = own;
+    var n = 1.0;
+    let turn = fract(sin(dot(vec2<f32>(p), vec2<f32>(12.9898, 78.233))) * 43758.547) * 6.283;
+    for (var k = 0; k < 18; k++) {
+        let r = sqrt((f32(k) + 0.5) / 18.0) * radius;
+        let a = f32(k) * 2.39996 + turn;
+        let q = clamp(p + vec2<i32>(round(vec2<f32>(cos(a), sin(a)) * r)), vec2<i32>(0), hi);
+        let w = step(0.12, hazeAt(q));
+        let c = textureLoad(colorTex, q, 0).rgb;
+        // Bright spots glow through.
+        let light = w * (1.0 + 2.0 * smoothstep(0.75, 1.0, dot(c, vec3<f32>(0.3, 0.6, 0.1))));
+        sum += c * light;
+        n += light;
+    }
+    return sum / n;
+}
+
 fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
 
 @fragment fn fs(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
@@ -35,6 +67,10 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
     let me = textureLoad(colorTex, p, 0);
     let id = me.a * 255.0;
     var c = me.rgb;
+    if (P.depth.w > 0.0) {
+        let soft = hazeAt(p);
+        if (soft > 0.02) { c = melt(p, hi, soft, c); }
+    }
     let r = P.size.w;   // half the widest line, in pixels
     // Most of the picture is painting with nobody near it.
     let q0 = textureLoad(colorTex, clamp(p + vec2<i32>(vec2<f32>(r, r)), vec2<i32>(0), hi), 0).a * 255.0;
@@ -62,7 +98,7 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
                 // Lines thin out with distance.
                 let wide = r * clamp(12.5 / zN, 0.34, 1.0) * press;
                 if (far1 > wide + 0.5) { continue; }
-                let ink = clamp(wide - far1 + 0.9, 0.0, 1.0);
+                let ink = clamp(wide - far1 + 0.9, 0.0, 1.0) * (1.0 - min(haze(zN) * 1.15, 1.0));
                 if (idN > 39.5) {
                     if (id > 39.5 && body(id) == body(idN)) {
                         if (zN < z - 0.004 && far1 <= wide * 0.75 + 0.2) { soft = max(soft, ink); }
@@ -77,7 +113,7 @@ fn body(id: f32) -> f32 { return floor((id - 40.0) / 16.0); }
     }
     // The flash of a goal, and light falling off towards the corners.
     let uv = at.xy / P.size.xy - 0.5;
-    c *= 1.0 - dot(uv, uv) * 0.16;
+    c *= 1.0 - dot(uv, uv) * (0.16 + 0.42 * P.depth.w);
     c = mix(c, vec3<f32>(1.0, 0.97, 0.86), P.size.z);
     return vec4<f32>(c, 1.0);
 }

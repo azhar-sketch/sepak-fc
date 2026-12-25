@@ -6,10 +6,15 @@ struct Frame {
     cam: vec4<f32>,     // xyz eye
     params: vec4<f32>,  // time, crowd excitement, canvas w, canvas h
     region: vec4<f32>,  // shadow map: centre x, centre z, half x, half z
-    bake: vec4<f32>,    // how much of the painting shows, x y; pixels a metre covers at 1 m
+    bake: vec4<f32>,    // z: pixels a metre covers at 1 m
     right: vec4<f32>,   // camera axes, scaled by the lens
     up: vec4<f32>,
     fwd: vec4<f32>,
+    // The camera of the painting, its axes scaled to the picture.
+    homeCam: vec4<f32>,
+    homeRight: vec4<f32>,
+    homeUp: vec4<f32>,
+    homeFwd: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> F: Frame;
 @group(0) @binding(1) var shadowTex: texture_2d<f32>;
@@ -20,7 +25,7 @@ struct Frame {
 struct Actor {
     bones: array<mat4x4<f32>, 13>,
     pal: array<vec4<f32>, 12>,  // skin, shirt, trim, shorts, sock, boot, hair, hand, arm, number, light hair, -
-    info: vec4<f32>,            // id base, shirt number, shirt pattern, face style
+    info: vec4<f32>,            // id base, shirt number, shirt pattern, face style and a fraction for the laugh
     sway: vec4<f32>,            // cloth offset, blink
 };
 @group(1) @binding(0) var<uniform> A: Actor;
@@ -66,20 +71,28 @@ struct BOut { @builtin(position) clip: vec4<f32>, @location(0) ndc: vec2<f32> };
     return o;
 }
 
-fn paintingUv(ndc: vec2<f32>) -> vec2<f32> {
-    return vec2<f32>(0.5 + ndc.x * F.bake.x * 0.5, 0.5 - ndc.y * F.bake.y * 0.5);
+// Where a place in the world was painted. Past an edge the picture is folded
+// back rather than smeared.
+fn paintingUv(world: vec3<f32>) -> vec2<f32> {
+    let d = world - F.homeCam.xyz;
+    let z = max(dot(d, F.homeFwd.xyz), 0.5);
+    let uv = vec2<f32>(0.5 + dot(d, F.homeRight.xyz) / z, 0.5 - dot(d, F.homeUp.xyz) / z);
+    return 1.0 - abs(1.0 - abs(uv));
 }
 
 @fragment fn fsBack(i: BOut) -> @location(0) vec4<f32> {
     let t = F.params.x;
-    let uv = paintingUv(i.ndc);
-    // Clouds drift.
-    let sky = textureSampleLevel(skyTex, smp, vec2<f32>(uv.x * 0.95 + 0.025 + 0.024 * sin(t * 0.035), uv.y * 2.0), 0.0).rgb;
-    var f = textureSampleLevel(fieldTex, smp, uv, 0.0);
+    // The painting lies on the grass and stands up where the town begins, so
+    // that it holds when the camera moves.
     let ray = F.fwd.xyz + F.right.xyz * i.ndc.x + F.up.xyz * i.ndc.y;
     let reach = -F.cam.y / min(ray.y, -0.0001);
     let spot = F.cam.xz + ray.xz * reach;
     let onGrass = ray.y < 0.0 && spot.y > -10.4;
+    let wall = F.cam.xyz + ray * ((-10.4 - F.cam.z) / min(ray.z, -0.0001));
+    let uv = paintingUv(select(wall, vec3<f32>(spot.x, 0.0, spot.y), onGrass));
+    var f = textureSampleLevel(fieldTex, smp, uv, 0.0);
+    // Clouds drift.
+    let sky = textureSampleLevel(skyTex, smp, vec2<f32>(uv.x * 0.95 + 0.025 + 0.024 * sin(t * 0.035), uv.y * 2.0), 0.0).rgb;
     if (!onGrass) {
         // Only leaves move: they are the green parts of the town.
         let leafy = clamp((f.g - max(f.r * 0.98, f.b * 1.12)) * 9.0, 0.0, 1.0);
@@ -120,8 +133,7 @@ struct TOut { @builtin(position) clip: vec4<f32>, @location(0) col: vec3<f32> };
     var p = base + vec3<f32>(side[v] * wide * (1.0 - h * 0.35), h * at.z, 0.0);
     p.x += lean * at.z * h * h;
     p.y -= abs(lean) * at.z * h * h * 0.25;
-    let root = F.vp * vec4<f32>(base, 1.0);
-    let tone = textureSampleLevel(fieldTex, smp, paintingUv(root.xy / root.w), 0.0).rgb;
+    let tone = textureSampleLevel(fieldTex, smp, paintingUv(base), 0.0).rgb;
     let s = groundShadow(at.xy);
     var o: TOut;
     o.clip = F.vp * vec4<f32>(p, 1.0);
@@ -251,7 +263,8 @@ fn creases(p: vec3<f32>, back: f32) -> f32 {
 fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     let p = (i.rest - vec3<f32>(0.0, 1.565, 0.0)) / vec3<f32>(0.122, 0.155, 0.132);
     if (p.z < 0.12) { return skin; }
-    let f = i32(A.info.w + 0.5);
+    let f = i32(A.info.w + 0.005);
+    let glad = clamp(fract(A.info.w + 0.005) * 2.05, 0.0, 1.0);
     let hair = A.pal[6].rgb;
     let ink = vec3<f32>(0.13, 0.08, 0.11);
     let ax = abs(p.x);
@@ -263,7 +276,16 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     c = mix(c, skin * vec3<f32>(1.0, 0.72, 0.66), smoothstep(0.20, 0.05, length((vec2<f32>(ax - 0.56, p.y + 0.34)) * vec2<f32>(0.8, 1.2))) * 0.45);
     // Mouth, and the shade under the nose.
     let smile = select(0.0, 0.10, f == 2);
-    if (abs(p.y + 0.60 - smile * ax * 2.0) < 0.030 && ax < 0.21) { c = vec3<f32>(0.36, 0.13, 0.13); }
+    if (glad < 0.25) {
+        if (abs(p.y + 0.60 - smile * ax * 2.0) < 0.030 && ax < 0.21) { c = vec3<f32>(0.36, 0.13, 0.13); }
+    } else {
+        // An open laugh: corners up, teeth above.
+        let w = 0.20 + 0.10 * glad;
+        let top = -0.55 + ax * ax * 1.1;
+        let low = top - (0.05 + 0.24 * glad) * sqrt(max(1.0 - ax * ax / (w * w), 0.0));
+        if (ax < w && p.y < top + 0.022 && p.y > low - 0.022) { c = vec3<f32>(0.36, 0.10, 0.12); }
+        if (ax < w * 0.88 && p.y < top && p.y > max(low, top - 0.085)) { c = vec3<f32>(0.99, 0.97, 0.92); }
+    }
     if (abs(p.y + 0.36) < 0.030 && ax < 0.085) { c = skin * vec3<f32>(0.68, 0.50, 0.50); }
     // Eyes: narrow, with a heavy upper lid.
     let ex = ax - 0.40;
@@ -271,14 +293,14 @@ fn face(i: AOut, skin: vec3<f32>) -> vec3<f32> {
     if (A.sway.w > 0.5) {
         if (abs(ey) < 0.030 && abs(ex) < 0.18) { c = ink; }
     } else {
-        if (abs(ex) < 0.175 && abs(ey) < 0.115 - abs(ex) * 0.22) {
+        if (abs(ex) < 0.175 && abs(ey) < 0.115 - abs(ex) * 0.22 && ey > -0.115 + glad * (0.075 - ex * ex * 1.6)) {
             c = vec3<f32>(0.98, 0.96, 0.92);
             if (abs(ex + 0.02) < 0.085) { c = vec3<f32>(0.20, 0.11, 0.09); }
             if (length(vec2<f32>(ex + 0.045, ey - 0.045)) < 0.034) { c = vec3<f32>(1.0); }
         }
         if (abs(ey - 0.115 + abs(ex) * 0.20) < 0.032 && abs(ex) < 0.20) { c = ink; }
     }
-    let brow = 0.17 + (ax - 0.4) * 0.17;
+    let brow = 0.17 + (ax - 0.4) * 0.17 + glad * 0.05;
     if (abs(p.y - brow) < 0.040 - (ax - 0.4) * 0.05 && ax > 0.17 && ax < 0.66) { c = hair * 0.55; }
     return c;
 }

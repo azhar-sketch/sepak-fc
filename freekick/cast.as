@@ -4,11 +4,13 @@ import { Vector } from "rive/vector";
 import { Actor } from "./actor";
 import { Bone, buildBody, kHips } from "./body";
 import { Gfx, MeshBuffers } from "./gfx";
+import { Clip, Follow, Spring, ease, lobe } from "./clip";
 import { Hair, kHairColors, kHairLights } from "./hair";
 import { Mesh } from "./mesh";
 import { Ball, Shot, clampf, kBallRadius, kGoalHalf, kGoalHeight, kStep, kWallDistance, smooth01 } from "./physics";
-import { P, Pose, kPoseSize } from "./pose";
-import { Cheer, Flair, RunUp, runUps } from "./runup";
+import { Beat, Party, parties } from "./party";
+import { P, Pose } from "./pose";
+import { Flair, RunUp, runUps } from "./runup";
 
 const kWallMen: i32 = 4;
 // The kicker's first cut, the wall's from the left, the keeper's.
@@ -16,87 +18,6 @@ const kCuts: StaticArray<Hair> = [Hair.fade, Hair.afro, Hair.curtains, Hair.hawk
 const kGravity: f32 = 9.81;
 const kKeeperX: f32 = 0.42;
 const kKeeperZ: f32 = 0.42;
-
-// Poses at moments, joined by a natural cubic spline: speed and acceleration
-// both run on through every key, so no key can be seen going by.
-class Clip {
-    times: Array<f32> = [];
-    poses: Array<Pose> = [];
-    private curve: Array<Pose> = []; // second derivatives at the keys
-
-    key(time: f32, pose: Pose): void {
-        this.times.push(time);
-        this.poses.push(pose);
-    }
-
-    // After the last key.
-    finish(): void {
-        let n = this.times.length;
-        for (let i = 0; i < n; i++) {
-            this.curve.push(new Pose());
-        }
-        let t = this.times;
-        let c = new StaticArray<f32>(n);
-        let d = new StaticArray<f32>(n);
-        for (let k = 0; k < kPoseSize; k++) {
-            // The motion starts and ends at rest.
-            for (let i = 0; i < n; i++) {
-                let left: f32 = i > 0 ? t[i] - t[i - 1] : 0;
-                let right: f32 = i < n - 1 ? t[i + 1] - t[i] : 0;
-                let into: f32 = i > 0 ? (this.poses[i].v[k] - this.poses[i - 1].v[k]) / left : 0;
-                let out: f32 = i < n - 1 ? (this.poses[i + 1].v[k] - this.poses[i].v[k]) / right : 0;
-                let m = 2 * (left + right) - (i > 0 ? left * c[i - 1] : 0);
-                c[i] = right / m;
-                d[i] = (6 * (out - into) - (i > 0 ? left * d[i - 1] : 0)) / m;
-            }
-            let next: f32 = 0;
-            for (let i = n - 1; i >= 0; i--) {
-                next = d[i] - c[i] * next;
-                this.curve[i].v[k] = next;
-            }
-        }
-    }
-
-    sample(at: f32, out: Pose): void {
-        let n = this.times.length;
-        let t = clampf(at, this.times[0], this.times[n - 1]);
-        let i = 0;
-        while (i < n - 2 && t > this.times[i + 1]) {
-            i++;
-        }
-        let h = this.times[i + 1] - this.times[i];
-        let b = (t - this.times[i]) / h;
-        let a = 1 - b;
-        let p = this.poses[i].v;
-        let q = this.poses[i + 1].v;
-        let pc = this.curve[i].v;
-        let qc = this.curve[i + 1].v;
-        for (let k = 0; k < kPoseSize; k++) {
-            out.v[k] = a * p[k] + b * q[k] + ((a * a * a - a) * pc[k] + (b * b * b - b) * qc[k]) * h * h / 6;
-        }
-        // Joints that only fold one way.
-        out.v[P.kneeL] = soft(out.v[P.kneeL]);
-        out.v[P.kneeR] = soft(out.v[P.kneeR]);
-        out.v[P.elbowL] = soft(out.v[P.elbowL]);
-        out.v[P.elbowR] = soft(out.v[P.elbowR]);
-    }
-}
-
-// Like max(0, v), but round at the corner.
-function soft(v: f32): f32 {
-    return 0.5 * (v + Mathf.sqrt(v * v + 0.012));
-}
-
-// One round hill a turn, for c = 1, and flat on the far side.
-function lobe(c: f32): f32 {
-    return (0.5 + 0.5 * c) * (0.5 + 0.5 * c);
-}
-
-// From 0 to 1 with no kink in speed or in acceleration at either end.
-function ease(v: f32): f32 {
-    let t = clampf(v, 0, 1);
-    return t * t * t * (t * (t * 6 - 15) + 10);
-}
 
 // The strike of a right footed player: 0 is the touch. Each shot has its own
 // lean, swing and finish.
@@ -207,26 +128,6 @@ function slumped(): Pose {
         .armL(0.10, 0.08, 0.12).armR(0.10, 0.08, 0.12).legL(0.14, 0.12, 0.22).legR(0.08, 0.12, 0.18);
 }
 
-function folded(): Pose { // arms crossed, chin up
-    return new Pose().hips(0, -0.02).chest(-0.08).head(-0.14)
-        .armL(0.62, 0.10, 1.95, -1.15).armR(0.74, 0.10, 1.95, -1.15).legL(0.03, 0.26, 0.03).legR(0.03, 0.26, 0.03);
-}
-
-function wings(): Pose {
-    return new Pose().hips(0, 0.12).chest(0.10).head(-0.15)
-        .armL(0.15, 1.52, 0.08).armR(0.15, 1.52, 0.08).legL(0.30, 0.16, 0.50, 0).legR(-0.05, 0.16, 0.35, -0.1);
-}
-
-function pumping(): Pose {
-    return new Pose().hips(0, 0.10).chest(0.04).head(-0.18)
-        .armL(0.30, 0.45, 1.30).armR(1.95, 0.45, 1.35).legL(0.40, 0.18, 0.55, 0).legR(-0.10, 0.18, 0.30, -0.1);
-}
-
-function skyward(): Pose {
-    return new Pose().hips(0, -0.04).chest(-0.16).head(-0.42)
-        .armL(2.70, 0.30, 0.10).armR(2.70, 0.30, 0.10).legL(0.08, 0.14, 0.10).legR(0.02, 0.14, 0.08);
-}
-
 export enum Mood { none = 0, goal = 1, saved = 2, missed = 3 }
 
 export class Cast {
@@ -245,7 +146,6 @@ export class Cast {
     private watch: Pose = watching();
     private despair: Pose = handsOnHead();
     private joy: Pose = cheering();
-    private joys: Array<Pose> = [cheering(), folded(), wings(), pumping(), skyward()];
     private runs: Array<RunUp> = runUps();
     private runUp: RunUp;
     private bodies: Array<MeshBuffers?> = []; // the kicker in each haircut
@@ -267,9 +167,23 @@ export class Cast {
     private stride: f32 = 0;
     private before: Pose = new Pose();  // as he stood when the run began
     private faced: f32 = 0;
-    private mood: Mood = Mood.none;
+    mood: Mood = Mood.none;
     private moodAge: f32 = 0;
     private moodMix: f32 = 0;
+
+    // The celebration.
+    parties: Array<Party> = parties();
+    party: Party;
+    chosen: i32 = -1;              // -1 for a surprise each time
+    partyAge: f32 = -1;            // seconds into it, below 0 before it starts
+    scrape: f32 = 0;               // how hard he slides over the grass
+    private lastParty: i32 = -1;
+    private chase: Follow = new Follow();
+    private turning: Spring = new Spring();
+    private act: Pose = new Pose();
+    private last: Pose = new Pose(); // the pose one frame ago
+    private heading: f32 = 0;
+    private steps: f32 = 0;
 
     private jumps: StaticArray<f32> = new StaticArray<f32>(kWallMen);
     private leaps: StaticArray<f32> = new StaticArray<f32>(kWallMen);
@@ -293,6 +207,7 @@ export class Cast {
 
     constructor(spotX: f32, spotZ: f32) {
         this.spot = Vector.xyz(spotX, 0, spotZ);
+        this.party = this.parties[0];
         this.runUp = this.runs[0];
         this.clip = strikeClip(Shot.curve, this.runUp.flair);
         for (let i = 0; i < kWallMen; i++) {
@@ -369,6 +284,11 @@ export class Cast {
         this.since = -100;
         this.mood = Mood.none;
         this.moodMix = 0;
+        this.partyAge = -1;
+        this.scrape = 0;
+        this.kicker.air = 0;
+        this.kicker.springy = 24;
+        this.kicker.face = Mathf.floor(this.kicker.face);
         this.planned = false;
         this.held = false;
         this.down = false;
@@ -458,6 +378,17 @@ export class Cast {
     feel(mood: Mood): void {
         this.mood = mood;
         this.moodAge = 0;
+        if (mood == Mood.goal) {
+            let i = this.chosen;
+            if (i < 0) {
+                // Not the same surprise twice in a row.
+                let n = this.parties.length;
+                i = <i32>((Math.random() + <f64>this.time * 7.3) % 1 * <f64>n) % n;
+                i = i == this.lastParty ? (i + 1) % n : i;
+            }
+            this.lastParty = i;
+            this.party = this.parties[i];
+        }
     }
 
     advance(dt: f32, rightFoot: bool, ball: Ball, power: f32): void {
@@ -584,37 +515,145 @@ export class Cast {
             k.lift = hop * 0.19 + this.leap * jump * jump;
         }
         if (this.moodMix > 0) {
-            let w = smooth01(this.moodMix);
             if (this.mood == Mood.goal) {
-                this.celebrate(k, pose, w);
+                this.celebrate(dt, k, pose);
             } else {
-                pose.blend(this.despair, w);
+                pose.blend(this.despair, smooth01(this.moodMix));
             }
         }
-        k.blink = blinkAt(this.time, 0.3);
+        this.last.copy(pose);
+        k.blink = this.partyAge > 0 ? Mathf.max(blinkAt(this.time, 0.3), ease((this.partyAge - this.party.sleep) / 0.4)) : blinkAt(this.time, 0.3);
         k.solve(dt);
     }
 
-    // Each run-up has its own way to enjoy a goal.
-    private celebrate(k: Actor, pose: Pose, w: f32): void {
-        let kind = this.runUp.cheer;
-        let t = this.moodAge;
-        pose.blend(this.joys[<i32>kind], w);
-        let beat = Mathf.sin(t * 6);
-        k.lift = kind == Cheer.jump ? Mathf.abs(beat) * 0.30 * w : kind == Cheer.pump ? Mathf.abs(beat) * 0.10 * w : 0;
-        if (kind == Cheer.jump) {
-            pose.v[P.armL] += Mathf.sin(t * 12) * 0.16 * w;
-            pose.v[P.armR] -= Mathf.sin(t * 12) * 0.16 * w;
-        } else if (kind == Cheer.pump) {
-            pose.v[P.armR] += Mathf.sin(t * 12) * 0.40 * w;
-            pose.v[P.elbowR] -= Mathf.sin(t * 12) * 0.30 * w;
-        } else if (kind == Cheer.plane) {
-            pose.v[P.roll] += Mathf.sin(t * 4.2) * 0.24 * w;
+    // How fast time runs: it slows down for the best moment.
+    get pace(): f32 {
+        let p = this.party;
+        if (this.partyAge < 0 || p.slowFor <= 0) {
+            return 1;
         }
-        if (kind != Cheer.jump) {
-            // Round to face the camera.
-            let round = this.side * -0.25;
-            k.facing += wrap(round - k.facing) * ease(t / 0.75);
+        let t = this.partyAge - p.slowAt;
+        return 1 - (1 - p.slowTo) * ease((t + 0.10) / 0.16) * (1 - ease((t - p.slowFor) / 0.24));
+    }
+
+    // Out of the strike, a run round to face the camera, then the party piece.
+    private celebrate(dt: f32, k: Actor, pose: Pose): void {
+        let t = this.moodAge - 0.16;
+        if (t < 0) {
+            return;
+        }
+        let p = this.party;
+        if (this.partyAge < 0) {
+            this.chase.start(this.last, pose, dt);
+            this.heading = k.facing;
+            this.turning.start(k.facing);
+            this.steps = 0;
+        }
+        this.partyAge = t;
+        // Firmer on the ground, so that he does not hang above it when he drops.
+        k.springy = 24 + 26 * ease(t / 0.6);
+        k.plantL *= 1 - ease(t / 0.25);
+        k.plantR *= 1 - ease(t / 0.25);
+        k.x += p.x.at(t);
+        k.z += p.z.at(t);
+        let vx = p.x.slope(t);
+        let vz = p.z.slope(t);
+        let speed = Mathf.sqrt(vx * vx + vz * vz);
+        let going = ease((t - 0.06) / 0.30) * (1 - ease((t - p.stop) / 0.34));
+
+        // Legs from the run, arms from the run until the piece wants them.
+        let reach = clampf(speed / 2.5, 0.42, 1.05);
+        this.steps += speed * dt / (0.78 * reach) * Mathf.PI;
+        this.running(this.steps, clampf(speed / 2.8, 0, 1), reach);
+        p.flow.sample(t, this.act);
+        let arms = going * (1 - ease((t - p.arms) / 0.32));
+        for (let i = 0; i < this.act.v.length; i++) {
+            let legs = i < P.chestPitch || (i >= P.legL && i < P.gripL);
+            this.act.v[i] += (this.mix.v[i] - this.act.v[i]) * (legs ? going : arms);
+        }
+        this.move(p, t, going, k);
+        pose.blend(this.act, ease(t / 0.30));
+        this.chase.step(pose, dt, this.act);
+        // The springs take over little by little.
+        pose.blend(this.act, ease(t / 0.30));
+
+        // He looks where he runs, then to where the piece is played.
+        if (speed > 0.15) {
+            this.heading += wrap(Mathf.atan2(vx, vz) - this.heading) * going;
+        }
+        let look = p.face.at(t);
+        k.facing = this.turning.step(this.heading + wrap(look - this.heading) * (1 - going) + p.spin.at(t), 15, dt);
+        k.air = ease((t - p.air0) / 0.14) * (1 - ease((t - p.air1) / 0.14));
+        let up = Mathf.sin(clampf((t - p.leapAt) / p.leapFor, 0, 1) * Mathf.PI);
+        k.lift += p.leap * up * up;
+        this.scrape = p.slide1 > p.slide0 ? clampf(speed / 2, 0, 1) * ease((t - p.slide0) / 0.08) * (1 - ease((t - p.slide1) / 0.2)) : 0;
+        k.face = Mathf.floor(k.face) + 0.49 * p.grin * ease((t - 0.05) / 0.25);
+    }
+
+    // What goes on under the poses: breath, beat, engine, wobble.
+    private move(p: Party, t: f32, going: f32, k: Actor): void {
+        let v = this.act.v;
+        let on = 1 - going;
+        let breath = Mathf.sin(t * 5.2);
+        v[P.chestPitch] += breath * 0.022 * on;
+        v[P.armLOut] += breath * 0.018 * on;
+        v[P.armROut] += breath * 0.018 * on;
+        if (p.beat == Beat.dance) {
+            // Hops from side to side, a knee and a fist up on every one.
+            let w = ease((t - p.stop) / 0.4);
+            let b = (t - p.stop) * 2.15 * Mathf.PI;
+            let s = Mathf.sin(b);
+            let c = Mathf.cos(b);
+            k.lift += s * s * 0.17 * w;
+            v[P.x] += c * 0.17 * w;
+            v[P.roll] += c * 0.16 * w;
+            v[P.chestRoll] -= c * 0.20 * w;
+            v[P.headRoll] += c * 0.12 * w;
+            let l = 0.5 + 0.5 * c;
+            let r = 0.5 - 0.5 * c;
+            v[P.legR] += l * l * 0.95 * w;
+            v[P.kneeR] += l * l * 1.25 * w;
+            v[P.legROut] += l * 0.16 * w;
+            v[P.legL] += r * r * 0.95 * w;
+            v[P.kneeL] += r * r * 1.25 * w;
+            v[P.legLOut] += r * 0.16 * w;
+            v[P.armL] += (l - 0.5) * 0.9 * w;
+            v[P.armR] += (r - 0.5) * 0.9 * w;
+        } else if (p.beat == Beat.ride) {
+            // The engine shakes him and he works the throttle.
+            let w = ease((t - p.stop) / 0.3);
+            let rev = Mathf.max(0, Mathf.sin(t * 8.5));
+            v[P.pitch] += Mathf.sin(t * 17) * 0.018 * w;
+            v[P.gripRy] += rev * 0.045 * w;
+            v[P.gripRz] -= rev * 0.030 * w;
+            v[P.roll] += Mathf.sin(t * 3.4) * 0.13 * w;
+            v[P.headRoll] -= Mathf.sin(t * 3.4) * 0.10 * w;
+            v[P.legL] += Mathf.max(0, Mathf.sin(t * 9)) * 0.20 * w;
+            v[P.kneeL] += Mathf.max(0, Mathf.sin(t * 9)) * 0.30 * w;
+            v[P.legR] += Mathf.max(0, -Mathf.sin(t * 9)) * 0.20 * w;
+            v[P.kneeR] += Mathf.max(0, -Mathf.sin(t * 9)) * 0.30 * w;
+        } else if (p.beat == Beat.wobble) {
+            let w = ease((t - p.stop) / 0.5);
+            let a = Mathf.sin(t * 5.6) * 0.6 + Mathf.sin(t * 9.1 + 1) * 0.4;
+            v[P.roll] += a * 0.055 * w;
+            v[P.chestRoll] += a * 0.10 * w;
+            v[P.armLOut] -= a * 0.24 * w;
+            v[P.armROut] += a * 0.24 * w;
+        } else if (p.beat == Beat.bank) {
+            // Leans into the bends like a plane.
+            let bend = p.x.slope(t + 0.12) * p.z.slope(t - 0.12) - p.z.slope(t + 0.12) * p.x.slope(t - 0.12);
+            let lean = clampf(bend * 0.20, -0.45, 0.45) * going + Mathf.sin(t * 3.6) * 0.20 * on;
+            v[P.roll] += lean * 0.6;
+            v[P.chestRoll] += lean * 0.7;
+        } else if (p.beat == Beat.strut) {
+            v[P.chestYaw] += Mathf.sin(this.steps) * 0.12 * going;
+            v[P.chestRoll] += Mathf.cos(this.steps) * 0.07 * going;
+            v[P.headRoll] -= Mathf.cos(this.steps) * 0.05 * going;
+        } else if (p.beat == Beat.sway) {
+            let w = ease((t - p.stop) / 0.6);
+            v[P.roll] += Mathf.sin(t * 3.2) * 0.07 * w;
+            v[P.chestRoll] += Mathf.sin(t * 3.2 - 0.5) * 0.10 * w;
+            v[P.headRoll] += Mathf.sin(t * 3.2 - 0.9) * 0.10 * w;
         }
     }
 
@@ -628,6 +667,9 @@ export class Cast {
             .armL((-0.15 - 0.85 * s) * e, 0.20, 0.35 + 1.15 * e).armR((-0.15 + 0.85 * s) * e, 0.20, 0.35 + 1.15 * e)
             .legL((0.22 + 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(c)) * e + 0.02, (0.10 - 0.45 * lobe(-s) * reach) * e)
             .legR((0.22 - 0.74 * s * reach) * e, 0.03, (0.26 + 1.30 * lobe(-c)) * e + 0.02, (0.10 - 0.45 * lobe(s) * reach) * e);
+        for (let i = <i32>P.gripL; i < this.mix.v.length; i++) {
+            this.mix.v[i] = 0;
+        }
         this.mix.v[P.x] = 0;
         this.mix.v[P.z] = 0;
         this.mix.v[P.chestRoll] = 0;

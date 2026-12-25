@@ -66,10 +66,10 @@ function shirt(m: Mesh): void {
         ring(0, 1.170, 0.004, 0.186, 0.124, chest, d, 0.01),
         ring(0, 1.080, 0.002, 0.182, 0.124, pack(Bone.chest, Bone.hips, 200, 20), d, 0.02),
         ring(0, 0.990, 0, 0.184, 0.128, pack(Bone.chest, Bone.hips, 110, 70), d, 0.03),
-        ring(0, 0.910, 0, 0.192, 0.136, pack(Bone.hips, Bone.chest, 255, 140), d, 0.05),
-        ring(0, 0.840, 0, 0.204, 0.148, pack(Bone.hips, Bone.chest, 255, 210), d, 0.08),
-        ring(0, 0.785, 0, 0.214, 0.157, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
-        ring(0, 0.790, 0, 0.196, 0.140, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
+        ring(0, 0.910, 0, 0.196, 0.147, pack(Bone.hips, Bone.chest, 255, 140), d, 0.05),
+        ring(0, 0.840, 0, 0.212, 0.168, pack(Bone.hips, Bone.chest, 255, 210), d, 0.08),
+        ring(0, 0.785, 0, 0.224, 0.180, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
+        ring(0, 0.790, 0, 0.208, 0.164, pack(Bone.hips, Bone.chest, 255, 255), d, 0.10),
     ], 26, true, false);
 }
 
@@ -144,9 +144,9 @@ function leg(m: Mesh, s: f32, side: i32): void {
     let x = s * 0.086;
     let cloth = pack(sShorts, 9 + side, 0, 0);
     m.loft([
-        ring(x, 0.930, 0, 0.074, 0.096, pack(Bone.hips, thigh, 210, 0), cloth),
-        ring(x, 0.850, 0, 0.094, 0.120, pack(Bone.hips, thigh, 120, 0), cloth),
-        ring(x + s * 0.004, 0.770, 0, 0.100, 0.122, pack(thigh, Bone.hips, 235, 20), cloth, 0.02),
+        ring(x, 0.930, 0, 0.070, 0.082, pack(Bone.hips, thigh, 210, 0), cloth),
+        ring(x, 0.850, 0, 0.088, 0.102, pack(Bone.hips, thigh, 120, 0), cloth),
+        ring(x + s * 0.004, 0.770, 0, 0.098, 0.114, pack(thigh, Bone.hips, 235, 20), cloth, 0.02),
         ring(x + s * 0.008, 0.670, 0, 0.107, 0.124, pack(thigh, thigh, 255, 60), cloth, 0.05),
         ring(x + s * 0.011, 0.590, 0, 0.115, 0.130, pack(thigh, thigh, 255, 100), cloth, 0.08),
         ring(x + s * 0.012, 0.560, 0, 0.118, 0.133, pack(thigh, thigh, 255, 110), cloth, 0.09),

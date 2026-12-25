@@ -22,10 +22,11 @@ The window shows the FPS in its stats strip. Make it phone shaped with
   first and bend back onto that line.
 - The wheel picks curve, knuckle, power, chip or trivela.
 - Left / Right switches the kicking foot, which also flips the bend.
-- The tags at the top change the taker's hair (10 cuts) and run-up (8, each with
-  its own stance, strike and celebration). Tap the right half for the next one,
+- The tags at the top change the taker's hair (10 cuts), run-up (8, each with
+  its own stance and strike) and celebration (16, or a surprise). Tap the right half for the next one,
   the left half for the one before.
-- Tap after a result to go again at once.
+- A goal ends in a short film with a camera of its own. Tap after any result,
+  also during the film, to go again at once.
 
 ## Check it
 
@@ -41,9 +42,12 @@ The window shows the FPS in its stats strip. Make it phone shaped with
 | `physics.as` | Ball flight, spin, bounces (`physics_test.as` tests it) |
 | `cast.as`, `actor.as`, `pose.as`, `body.as` | Players and their moves (`motion_test.as` checks the kick for jerks) |
 | `runup.as` | The run-ups: pace, steps, bends, hops, habits |
+| `party.as` | The celebrations: way, poses, slow motion, camera (`party_test.as` checks them) |
+| `clip.as` | Curves through poses, and the springs that smooth them |
 | `hair.as` | The haircuts and their colours |
 | `stadium.as`, `net.as`, `fx.as` | Goal, crowd, grass, net, effects |
-| `gfx.as`, `camera.as`, `shaders/` | 3D drawing, cel shading, ink lines |
+| `gfx.as`, `camera.as`, `shaders/` | 3D drawing, cel shading, ink lines, soft focus |
+| `cine.as` | The camera of a celebration |
 | `hud.as` | Wheel, foot switch, arrow, titles |
 | `tools/paint.py` | Paints the backdrop into `art/` |
 
