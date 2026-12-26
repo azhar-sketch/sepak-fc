@@ -834,6 +834,11 @@ body:has(#psh.on) #siar{display:none!important}
 #gpb button+button{color:#fff;border-color:#8fa3cf}
 .psk .pkb{display:grid;gap:7px}.psk .pkb button{padding:12px}
 #iso:has(#gpb.on) #kwh{visibility:hidden}
+#epv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.epx,.epd{display:grid;grid-template-columns:1fr 1fr;gap:6px}.epx button{font-family:inherit;color:#fff;background:#1b2743;border:0;border-bottom:3px solid #0b1120;padding:10px 9px;min-height:48px;text-align:left;display:grid;gap:7px;align-content:center}.epx small{font-size:8px;color:#9fb0d0}.epx b{font-weight:400;font-size:8px;color:#ffd23f}
+.epd{margin-top:6px}.epd button{font-family:inherit;font-size:8px;color:#c6d3ec;background:#141c30;border:0;border-left:4px solid #2b3a5e;padding:10px 7px;min-height:38px;text-align:left}.epd button.on{border-left-color:#46d36b;color:#fff;background:#1b2743}
+.psg.epu{grid-template-columns:1fr 1fr;margin-top:5px}
+.pfm button{line-height:1.5}
 #menu,#end{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
 #menu h1{margin:0;text-align:center;font-size:24px;line-height:1.3;color:var(--hi);text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;font-weight:400}
 #menu h1.sfc{font-size:44px;letter-spacing:2px}#menu h1.sfc b{display:inline-block;margin-left:10px;padding:0 8px;background:#c8202a;color:#fff;text-shadow:3px 3px 0 #000;border:3px solid #000;font-weight:400}#menu h1 small{display:block;font-size:10px;color:#fff;margin-top:8px;letter-spacing:1px}
@@ -2490,7 +2495,7 @@ function mtSim(dt){const B=MT.ball,press=MT.shout&&MT.shout.k==='press',calm=MT.
     const pr=mtNear(own,1-own.h);
     if(pr&&!pr.act&&Math.hypot(pr.x-own.x,pr.y-own.y)<1.6&&Math.random()<dt*(press&&pr.h?1.5:.9)*(calm&&own.h?.6:1)){
       const slide=Math.random()<.45;act(pr,slide?'slide':'tackle',slide?.8:.4);if(slide){pr.vx=(own.x-pr.x)*3;pr.vy=(own.y-pr.y)*3;}
-      const foulP=(slide?.24:.12)*(press&&pr.h?1.4:1);
+      const foulP=(slide?.24:.12)*EPK.faul*(press&&pr.h?1.4:1);
       if(Math.random()<foulP){const fdeep=own.y*dir;mtFoul(pr,own);if(own.h===1&&MT.moments<9&&fdeep>16){setTimeout(()=>mtEvent(true,fdeep>36?'pen':'fk'),900);}return;}
       if(Math.random()<.68){MT.st.tk[pr.h?0:1]++;act(own,'fall',.6);MT.own=pr;MT.decT=rand(.6,1.4);if(Math.random()<.6)mtLog((slide?'Tekel gelongsor ':'Tekel bersih ')+pr.name+'!');}}
     MT.cd-=dt;
@@ -5020,26 +5025,28 @@ function gain(p,from){const h=p.h,dir=h?1:-1;let ahead=0;for(const o of MT.pl)if
 function startRun(q,fast){const dir=q.h?1:-1,L=offLine(q.h);let bx=q.x,bs=-1;for(let k=0;k<6;k++){const x=clamp(q.x+rand(-14,14),-28,28);let m=1e9;for(const o of MT.pl)if(o.h!==q.h&&o.i>0&&!o.out)m=Math.min(m,Math.hypot(o.x-x,o.y-(L+4)*dir));m-=Math.abs(x)*.08;if(m>bs){bs=m;bx=x;}}
   q.run={t:fast?2.4:rand(1.2,1.9),x:bx,y:Math.min(48,Math.max(L+9,q.y*dir+12))*dir};}
 function mtOffside(q,o){const h=q.h;MT.A.of[h?0:1]++;MT.ph='off';MT.offd={t:0,h,q,x:o.x,y:o.y,L:o.L*(h?1:-1)};MT.own=null;MT.fly=null;MT.ctr=null;MT.pl.forEach(p=>p.run=null);sfx.whistle();mtBanner('OFSAID',q.name+' terlalu awal','#ff9a5a',1.9);mtLog('Ofsaid! '+tName(q),'#ff9a5a');CRW.off(h);mtHud();}
-mtSim=function(dt){const B=MT.ball,shp=MT.shout&&MT.shout.k==='press',calm=MT.shout&&MT.shout.k==='calm';
+mtSim=function(dt){EPS.on=epAda()?1:0;const B=MT.ball,shp=MT.shout&&MT.shout.k==='press',calm=MT.shout&&MT.shout.k==='calm';
   for(const p of MT.pl.concat([MT.ref])){if(p.act){p.act.t+=dt;if(p.act.t>=p.act.dur)p.act=null;}}
   if(MT.ctr){MT.ctr.t-=dt;if(MT.ctr.t<=0)MT.ctr=null;}
-  if(MT.fly){const F=MT.fly;htSemak(F);F.t+=dt;const u=Math.min(1,F.t/F.dur);B.x=F.from.x+(F.to.x-F.from.x)*u;B.y=F.from.y+(F.to.y-F.from.y)*u;B.z=4*F.h*u*(1-u)+(F.z1||0)*u;if(F.cv&&u<1){const X=F.to.x-F.from.x,Y=F.to.y-F.from.y,L=Math.hypot(X,Y)||1,k=Math.sin(u*Math.PI)*F.cv;B.x-=Y/L*k;B.y+=X/L*k;}
+  if(MT.fly){const F=MT.fly;htSemak(F);F.t+=dt;const u=Math.min(1,F.t/F.dur);B.x=F.from.x+(F.to.x-F.from.x)*u;B.y=F.from.y+(F.to.y-F.from.y)*u;B.z=4*F.h*u*(1-u)+(F.z1||0)*u+(F.z0||0)*(1-u);if(F.cv&&u<1){const X=F.to.x-F.from.x,Y=F.to.y-F.from.y,L=Math.hypot(X,Y)||1,k=Math.sin(u*Math.PI)*F.cv;B.x-=Y/L*k;B.y+=X/L*k;}
     if(F.ic&&u>=F.ic.u&&!F.ic.o.out){const o=F.ic.o;if(Math.hypot(o.x-B.x,o.y-B.y)<1.7){MT.own=o;MT.fly=null;MT.decT=rand(.5,1.2);o.it++;MT.A.it[o.h?0:1]++;if(Math.random()<.5)mtLog(o.name+' membaca hantaran!');gain(o);}F.ic=null;}
-    if(MT.fly&&u>=1){let rc=htSampai(F);if(F.off&&!F.roll&&rc&&rc===F.tgt){mtOffside(rc,F.off);return;}
-      if(!rc&&!htGolek(F))rc=F.tgt.out?mtNear(B,F.team):F.tgt;if(rc){
+    if(MT.fly&&u>=1){let rc=htSampai(F);if(F.off&&!F.roll&&rc&&rc===F.tgt&&(!EPS.on||F.off.y*(F.team?1:-1)>F.off.L+.35)){mtOffside(rc,F.off);return;}
+      if(!rc&&!htGolek(F))rc=F.tgt.out?mtNear(B,F.team):F.tgt;if(rc&&!epSentuh(F,rc)){
       const H=F.team?0:1;if(F.ps&&rc===F.tgt){MT.A.pc[H]++;F.by.pC++;}
       if(F.fin&&rc===F.tgt&&gyTerima(F,rc))return;if(F.cross&&!F.gy&&rc===F.tgt&&Math.random()<(F.by&&hasT(F.by,'CR')?.78:.58)+(hasT(rc,'HD')?.14:0)){act(rc,'head',.5);MT.own=null;MT.fly=null;B.z=2;mtShot(rc,'head');return;}
       if(F.cross&&rc!==F.tgt&&Math.random()<.45){MT.fly=null;if(F.team===1&&MT.cd<=0&&MT.moments<9&&!onlineM()){mtEvent(true,'ck');return;}mtCorner(F.team===1);return;}
       MT.own=rc;MT.fly=null;rc.run=null;const T=MT.T[rc.h],k=(MT.ctr&&MT.ctr.h===rc.h?.45:[1.35,1,.68][T.tempo]);MT.decT=rand(.35,1.15)*k*SPF(rc.h).dk;if(rc.h!==F.team){rc.it++;MT.A.it[rc.h?0:1]++;gain(rc);if(Math.random()<.4)mtLog(rc.name+' memintas hantaran');}}}}
-  else if(MT.own){const p=MT.own,dir=p.h?1:-1;htKaki(B,p.x+p.lf*.45,p.y+dir*.6,dt);MT.pos[p.h?0:1]+=dt;}
+  else if(MT.own){const p=MT.own,dir=p.h?1:-1;if(EPS.on&&p.i>0)epBola(p,dt,B);else htKaki(B,p.x+p.lf*.45,p.y+dir*.6,dt);MT.pos[p.h?0:1]+=dt;}
   const own=MT.own,att=own?own.h:(MT.fly?MT.fly.team:1),ad=att?1:-1,Lo=offLine(att),bya=B.y*ad,Ld=offLine(1-att);
+  if(EPS.on)epOtak(dt,own,att);
   // larian ke ruang kosong
-  MT.runT=(MT.runT||0)-dt;if(MT.runT<=0&&own&&own.i>0&&bya>-24){const T=MT.T[att];MT.runT=rand(.5,1.1)*[1.3,1,.75][T.tempo];const act0=MT.pl.filter(q=>q.h===att&&q.run).length,cand=MT.pl.filter(q=>{if(q.h!==att||q.out||q===own||q.i===0||q.run||q.sta<12)return false;const f=fpos(q)[1];return f>2||(f>-16&&Math.random()<.35+T.ment*.12)||(f>-32&&Math.abs(q.x)>16&&(T.sty==='wing'||T.ment===2)&&Math.random()<.35);});if(cand.length&&act0<(MT.ctr?3:2))startRun(pick(cand));}
+  MT.runT=(MT.runT||0)-dt;if(MT.runT<=0&&own&&own.i>0&&bya>-24&&!EPS.on){const T=MT.T[att];MT.runT=rand(.5,1.1)*[1.3,1,.75][T.tempo];const act0=MT.pl.filter(q=>q.h===att&&q.run).length,cand=MT.pl.filter(q=>{if(q.h!==att||q.out||q===own||q.i===0||q.run||q.sta<12)return false;const f=fpos(q)[1];return f>2||(f>-16&&Math.random()<.35+T.ment*.12)||(f>-32&&Math.abs(q.x)>16&&(T.sty==='wing'||T.ment===2)&&Math.random()<.35);});if(cand.length&&act0<(MT.ctr?3:2))startRun(pick(cand));}
   // garisan pertahanan bergerak serentak
   const DL=[0,1].map(h=>{const T=MT.T[h],d=h?1:-1,by=B.y*d,isA=h===att;return isA?clamp(-31+by*.55+(T.line-1)*5+(T.ment-1)*4,-40,8):clamp(-25+by*.58+(T.line-1)*(T.line?6:4)+(T.ment-1)*2,-42,-4);});
   const presser=[];if(own){const d=1-own.h,T=MT.T[d],ls=MT.pl.filter(q=>q.h===d&&q.i>0&&!q.out).sort((a,b)=>Math.hypot(a.x-own.x,a.y-own.y)-Math.hypot(b.x-own.x,b.y-own.y));const dd=own.y*(d?1:-1);if(T.press>0||dd<8||shp&&d)presser.push(ls[0]);if((T.press===2||shp&&d||((T.ment===0||T.line===0)&&dd<-16))&&ls[1]&&Math.hypot(ls[1].x-own.x,ls[1].y-own.y)<15)presser.push(ls[1]);if(!presser.length)presser.push(null);}
   for(const p of MT.pl){if(p.out)continue;const h=p.h,dir=h?1:-1,T=MT.T[h],f=fpos(p),ctr=MT.ctr&&MT.ctr.h===h;let tx,ty,sp=6.2;if(p.act&&(p.act.k==='fall'||p.act.k==='slide')){p.vx*=.9;p.vy*=.9;p.x+=p.vx*dt;p.y+=p.vy*dt;continue;}
-    if(p===own){tx=p.x+Math.sin(MT.kick*.7+p.ph)*3;ty=p.y+dir*8;const dp=p.y*dir,clr=dp>-10&&!MT.pl.some(o=>o.h!==h&&o.i>0&&!o.out&&o.y*dir>dp+.5&&Math.abs(o.x-p.x)<16);p.clr=clr;sp=clr?7:calm&&h?4.6:ctr?6.7:5.4;if(dp>32&&Math.abs(p.x)<24)tx-=Math.sign(p.x)*2;const opp=mtNear(p,1-h);if(opp&&Math.hypot(opp.x-p.x,opp.y-p.y)<4)tx+=(p.x-opp.x)*1.2;if(p.i===0){ty=p.y;sp=3;}else{const g=gyBawa(p,dir,tx,ty,sp,opp);if(g){tx=g[0];ty=g[1];sp=g[2];}}}
+    if(p===own){tx=p.x+Math.sin(MT.kick*.7+p.ph)*3;ty=p.y+dir*8;const dp=p.y*dir,clr=dp>-10&&!MT.pl.some(o=>o.h!==h&&o.i>0&&!o.out&&o.y*dir>dp+.5&&Math.abs(o.x-p.x)<16);p.clr=clr;sp=clr?7:calm&&h?4.6:ctr?6.7:5.4;if(dp>32&&Math.abs(p.x)<24)tx-=Math.sign(p.x)*2;const opp=mtNear(p,1-h);if(opp&&Math.hypot(opp.x-p.x,opp.y-p.y)<4)tx+=(p.x-opp.x)*1.2;if(p.i===0){ty=p.y;sp=3;}else{const g=epBawa(p,dir,tx,ty,sp,opp)||gyBawa(p,dir,tx,ty,sp,opp);if(g){tx=g[0];ty=g[1];sp=g[2];}}}
+    else if(EPS.on&&p.i===0&&epGK(p,dt,own,att)||EPS.on&&p.i>0&&epT(p,dt,own,att)){tx=EPS.x;ty=EPS.y;sp=EPS.s;}
     else if(p.i===0){const by=B.y*dir;tx=clamp(B.x*.15,-3,3);ty=(by>5&&T.line===2?-44:by>-10?-48:-50)*dir;}
     else if(p.run&&h===att){p.run.t-=dt;tx=p.run.x;ty=p.run.y;sp=8.3;if(p.run.t<=0||(p.y*dir>Lo+6.5&&!(MT.fly&&MT.fly.tgt===p)))p.run=null;}
     else{const isA=h===att,by=B.y*dir,w=isA?[.82,1,1.16][T.width]:.8,D=f[1]<-24;p.run=null;tx=f[0]*dir*w+B.x*(isA?.3:.4);
@@ -5053,9 +5060,9 @@ mtSim=function(dt){const B=MT.ball,shp=MT.shout&&MT.shout.k==='press',calm=MT.sh
       if(!isA&&own&&presser[0]===null&&mtNear(own,h)===p){tx=own.x;ty=own.y-dir*4.5;}
       if(ctr)sp=7.4;}
     let kj=1.6;if(MT.fly){const F=MT.fly;if(F.tgt===p||F.o2===p){const q=F.kj||F.to;tx=q.x;ty=q.y;sp=Math.max(sp,F.tgt===p?7.6:F.roll?7.5:7);kj=6;}else if(F.ic&&F.ic.o===p){tx=F.from.x+(F.to.x-F.from.x)*F.ic.u;ty=F.from.y+(F.to.y-F.from.y)*F.ic.u;sp=8.4;kj=7;}}
-    sp*=gyL(p,p===own);if(p.burst>0){p.burst-=dt;if(p===own)sp=Math.max(sp,8.2*gyL(p,1));}tx=clamp(tx,-32,32);ty=clamp(ty,-50,50);const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);const v=d>(kj>2?.15:.4)?Math.min(sp,d*kj):0,ac=Math.min(1,dt*(kj>2?6.5:4));
+    sp*=gyL(p,p===own)*epLaju(p);if(p.burst>0){p.burst-=dt;if(p===own)sp=Math.max(sp,8.2*gyL(p,1));}tx=clamp(tx,-32,32);ty=clamp(ty,-50,50);const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);const v=d>(kj>2?.15:.4)?Math.min(sp,d*kj):0,ac=Math.min(1,dt*(kj>2?6.5:4)*epAc(p));
     p.vx+=((d>0?dx/d*v:0)-p.vx)*ac;p.vy+=((d>0?dy/d*v:0)-p.vy)*ac;p.x+=p.vx*dt;p.y+=p.vy*dt;const s=Math.hypot(p.vx,p.vy);p.ph+=s*dt*1.25;
-    if(p.i>0)p.sta=Math.max(5,p.sta-dt*(.14+s*s*.0078)*gyTk(p)*(T.press===2?1.25:T.press===0?.85:1)*[.92,1,1.1][T.tempo]);}
+    if(p.i>0)p.sta=Math.max(5,p.sta-dt*(.14+s*s*.0078)*gyTk(p)*epTen(p)*(T.press===2?1.25:T.press===0?.85:1)*[.92,1,1.1][T.tempo]);}
   {const r=MT.ref,tx=B.x*.6+8,ty=B.y-6,dx=tx-r.x,dy=ty-r.y,d=Math.hypot(dx,dy),v=d>1?Math.min(6,d):0;r.vx+=((d>0?dx/d*v:0)-r.vx)*Math.min(1,dt*3);r.vy+=((d>0?dy/d*v:0)-r.vy)*Math.min(1,dt*3);r.x+=r.vx*dt;r.y+=r.vy*dt;r.ph+=Math.hypot(r.vx,r.vy)*dt*1.25;}
   if(own){const dir=own.h?1:-1,T=MT.T[own.h],tk=(MT.ctr&&MT.ctr.h===own.h?.5:[1.35,1,.7][T.tempo]);own.y=clamp(own.y,-51,51);const deep=own.y*dir;
     if(deep>44&&Math.abs(own.x)<16&&!(own.h===1&&kwOn()&&kwAct()))MT.decT=Math.min(MT.decT,.12);MT.decT-=dt*(deep>30?2.2:1);if(MT.decT<=0){MT.decT=rand(.45,1.2)*tk;const evOk=own.h===1&&MT.cd<=0&&MT.moments<9;if(otTembak(own,dir,deep))return;if(gyFikir(own,dir,deep))return;
@@ -5063,12 +5070,12 @@ mtSim=function(dt){const B=MT.ball,shp=MT.shout&&MT.shout.k==='press',calm=MT.sh
       else if(deep>27&&Math.abs(own.x)<22&&Math.random()<SPF(own.h).ls*(hasT(own,'LS')?1.6:1)*(blk(own,12)>3?.6:1)&&!evOk){mtShot(own,'foot');return;}
       if(own.clr&&deep<36&&own.i>0&&Math.random()>(SPF(own.h).pp-.75)*3.4){}else if(own.i===0||Math.random()<SPF(own.h).pp)mtPass(own);if(!MT.own)return;}
     const pr=mtNear(own,1-own.h);
-    if(pr&&!pr.act&&Math.hypot(pr.x-own.x,pr.y-own.y)<1.9&&Math.random()<dt*((shp&&pr.h)||MT.T[pr.h].press===2?2.3:1.5)*(calm&&own.h?.6:1)*clamp(1+(pS(pr,'def')-pS(own,'dri'))/48+(hasT(pr,'TK')?.18:0),.3,2)*fit(pr)){
+    if(pr&&!pr.act&&Math.hypot(pr.x-own.x,pr.y-own.y)<1.9&&Math.random()<dt*((shp&&pr.h)||MT.T[pr.h].press===2?2.3:1.5)*(calm&&own.h?.6:1)*clamp(1+(pS(pr,'def')-pS(own,'dri'))/48+(hasT(pr,'TK')?.18:0),.3,2)*fit(pr)*epTekel(pr,own,dt)){
       if(trySkill(own,pr))return;
-      const slide=Math.random()<.4;act(pr,slide?'slide':'tackle',slide?.8:.4);if(slide){pr.vx=(own.x-pr.x)*3;pr.vy=(own.y-pr.y)*3;}
-      const foulP=(slide?.24:.12)*(MT.heat||1)*((shp&&pr.h)||MT.T[pr.h].press===2?1.35:1);
+      const slide=Math.random()<EPK.sl;act(pr,slide?'slide':'tackle',slide?.8:.4);if(slide){pr.vx=(own.x-pr.x)*3;pr.vy=(own.y-pr.y)*3;}
+      const foulP=(slide?.24:.12)*EPK.faul*(MT.heat||1)*((shp&&pr.h)||MT.T[pr.h].press===2?1.35:1);
       if(Math.random()<foulP){mtFoul(pr,own);return;}
-      if(Math.random()<.68){MT.st.tk[pr.h?0:1]++;pr.tk++;act(own,'fall',.6);MT.own=pr;pr.run=null;MT.decT=rand(.6,1.4);if(Math.random()<.6)mtLog((slide?'Tekel gelongsor ':'Tekel bersih ')+pr.name+'!');gain(pr);}}
+      if(Math.random()<EPK.ok){MT.st.tk[pr.h?0:1]++;pr.tk++;if(epPantul(pr,own))return;act(own,'fall',.6);MT.own=pr;pr.run=null;MT.decT=rand(.6,1.4);if(Math.random()<.6)mtLog((slide?'Tekel gelongsor ':'Tekel bersih ')+pr.name+'!');gain(pr);}}
     MT.cd-=dt;
     if(MT.own&&MT.cd<=0&&deep>12){const home=own.h===1,rate=(home?.45*[.65,1,1.45][T.ment]:.28*[.6,1,1.5][T.ment])*Math.pow(QD(1-own.h),1.5)*Math.exp(sDif(own.h)*.018);if(Math.random()<dt*rate)mtEvent(home);}
     if(MT.own&&MT.cd<-10&&deep>0)mtEvent(own.h===1);}
@@ -8515,12 +8522,12 @@ aiSetup=function(){let k=clubSty(pl.opp);try{let d=0;if(CAR&&CARL&&!AKR.play)d=t
  const _t=tacSave;tacSave=function(){try{localStorage.setItem('sfc_tacT',TEAMS[pl.team].s);}catch(e){}return _t();};window.tacSave2=tacSave;}
 /* hantaran ikut gaya */
 mtPass=function(p,force){const h=p.h,dir=h?1:-1,T=MT.T[h],S=SPF(h),sty=T.sty,shw=h&&MT.shout&&MT.shout.k==='wing',calm=h&&MT.shout&&MT.shout.k==='calm',ct=MT.ctr&&MT.ctr.h===h,L=offLine(h),by=p.y*dir,gk=p.i===0,boot=(gk&&(sty==='long'||sty==='bus'||sty==='ctr'&&Math.random()<.5))||(sty==='bus'&&by<-22&&Math.random()<.62);
- const kil=sty==='pos'&&MT.sq&&MT.sq.h===h&&MT.sq.n>5&&by>-12&&Math.random()<.5,wF=ct?1.7:calm?.45:boot?1.6:S.wF+(sty==='pos'&&MT.sq&&MT.sq.h===h?Math.min(1.1,MT.sq.n*.09):0),wO=calm?2.3:S.wO,maxD=boot?60:ct?46:kil?32:S.max,id=boot?40:ct?22:kil?17:S.id,dw=boot?.2:ct?.12:kil?.25:S.dw,wide=Math.abs(p.x)>15&&by>28,sw=(sty==='wing'||sty==='tot')&&Math.random()<.08;let best=null,bs=-1e9,B=null;
+ const kil=sty==='pos'&&MT.sq&&MT.sq.h===h&&MT.sq.n>5&&by>-12&&Math.random()<.5,wF=ct?1.7:calm?.45:boot?1.6:S.wF+(sty==='pos'&&MT.sq&&MT.sq.h===h?Math.min(1.1,MT.sq.n*.09):0),wO=calm?2.3:S.wO,maxD=boot?60:ct?46:kil?32:S.max,id=boot?40:ct?22:kil?17:S.id,dw=boot?.2:ct?.12:kil?.25:S.dw,wide=Math.abs(p.x)>15&&by>28,sw=(sty==='wing'||sty==='tot')&&Math.random()<.08;const bunyi=EPS.on?epBunyi(p):6;let best=null,bs=-1e9,B=null;
  for(const q of MT.pl){if(q.h!==h||q===p||q.i===0||q.out)continue;const d0=Math.hypot(q.x-p.x,q.y-p.y);if(d0<(S.min||5)||(d0>maxD&&!sw&&!wide))continue;if(d0>50&&!boot)continue;
-  const tau=.25+d0/26,run=q.run&&q.run.t>0,tx=clamp(q.x+q.vx*(run?tau*1.05:.4),-32.5,32.5),ty=clamp(q.y+q.vy*(run?tau*1.05:.4),-50,50),fw=(ty-p.y)*dir,off=q.y*dir>L+.5&&q.y*dir>0;
+  const tau=.25+d0/26,run=q.run&&q.run.t>0,ep=EPS.on?epTiba(q,tau+.12):null,tx=clamp(ep?ep[0]:q.x+q.vx*(run?tau*1.05:.4),-32.5,32.5),ty=clamp(ep?ep[1]:q.y+q.vy*(run?tau*1.05:.4),-50,50),fw=(ty-p.y)*dir,off=q.y*dir>L+.5&&q.y*dir>0;
   let open=1e9,lane=1e9,lo=null,lu=0;const dx=tx-p.x,dy=ty-p.y,dd=Math.hypot(dx,dy)||1;for(const o of MT.pl)if(o.h!==h&&!o.out){open=Math.min(open,Math.hypot(o.x-tx,o.y-ty));const u=((o.x-p.x)*dx+(o.y-p.y)*dy)/(dd*dd);if(u>.18&&u<.9){const ld=Math.hypot(o.x-p.x-dx*u,o.y-p.y-dy*u);if(ld<lane){lane=ld;lo=o;lu=u;}}}
-  let s=fw*wF+Math.min(open,10)*wO-Math.abs(dd-id)*dw+rand(-6,6)-(lane<1.6?(sty==='pos'?9:7):0)+(run&&fw>0?13:0)+(pS(q,'dri')-74)*.2+(hasT(q,'SK')||hasT(q,'FN')?2.5:0)+(shw||sty==='wing'?Math.abs(tx)*.55*(by<34?1:0):0);
-  if(MT.lp&&MT.lp.by===q&&sty==='pos')s+=3.5;if(sw&&Math.sign(tx)!==Math.sign(p.x)&&dd>30)s+=30;if(wide&&ty*dir>33&&Math.abs(tx)<14)s+=sty==='wing'?17:sty==='pos'?4:11;if(off)s-=Math.random()<.5?60:-6;s+=otHantar(p,q,dir,by,fw,tx,ty*dir,open);
+  let s=fw*wF+Math.min(open,10)*wO-Math.abs(dd-id)*dw+rand(-1,1)*bunyi-(lane<1.6?(sty==='pos'?9:7):0)+(run&&fw>0?13:0)+(pS(q,'dri')-74)*.2+(hasT(q,'SK')||hasT(q,'FN')?2.5:0)+(shw||sty==='wing'?Math.abs(tx)*.55*(by<34?1:0):0);
+  if(MT.lp&&MT.lp.by===q&&sty==='pos')s+=3.5;if(sw&&Math.sign(tx)!==Math.sign(p.x)&&dd>30)s+=30;if(wide&&ty*dir>33&&Math.abs(tx)<14)s+=sty==='wing'?17:sty==='pos'?4:11;if(off)s-=EPS.on?(Math.random()<(q.y*dir<L+2.4?.65:.06)*epTahap(h).bu?-4:60):Math.random()<.5?60:-6;s+=otHantar(p,q,dir,by,fw,tx,ty*dir,open);if(EPS.on)s+=epHantar(p,q,dir,tx,ty,dd);
   if(s>bs){bs=s;best=q;B={tx,ty,dd,lane,lo,lu,off,run,fw,open};}}
  if(!best){if(S.min>4.2||maxD<30){for(const q of MT.pl){if(q.h!==h||q===p||q.i===0||q.out)continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d>4&&-d>bs){bs=-d;best=q;B={tx:q.x,ty:q.y,dd:d,lane:9,lo:null,lu:0,off:0,run:0,fw:0,open:5};}}}if(!best)return;}
  const{tx,ty,dd}=B,cross=Math.abs(p.x)>15&&ty*dir>30&&Math.abs(tx)<14&&dd>9,hgt=cross?3.2:dd>S.loft||boot||(B.lane<1.5&&dd>13)?Math.max(1.6,dd*.12):dd*.02;
@@ -8539,11 +8546,11 @@ mtPass=function(p,force){const h=p.h,dir=h?1:-1,T=MT.T[h],S=SPF(h),sty=T.sty,shw
  const pull=(p,vx,vy,k)=>{p.vx+=(vx-p.vx)*k;p.vy+=(vy-p.vy)*k;};
  const _m=mtSim;mtSim=function(dt){_m(dt);if(MT.ph!=='play'||guestM()||!MT.T)return;const o=MT.own,B=MT.ball;
   if(o){const T=MT.T[o.h],dir=o.h?1:-1;
-   if((T.sty==='pos'||T.sty==='tot')&&o.i>0){const N=MT.pl.filter(q=>q.h===o.h&&q!==o&&q.i>0&&!q.out&&!q.run&&!q.act).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y)).slice(0,T.sty==='pos'&&!(MT.sq&&MT.sq.n>6&&o.y*dir>0)?4:3),R=T.sty==='pos'?9.5:12;
+   if(!EPS.on&&(T.sty==='pos'||T.sty==='tot')&&o.i>0){const N=MT.pl.filter(q=>q.h===o.h&&q!==o&&q.i>0&&!q.out&&!q.run&&!q.act).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y)).slice(0,T.sty==='pos'&&!(MT.sq&&MT.sq.n>6&&o.y*dir>0)?4:3),R=T.sty==='pos'?9.5:12;
      const S=[[-.85,.45],[.85,.45],[0,-1],[.1,1.15]];const used=new Set();for(const s of S){let b=null,bd=1e9;const tx=clamp(o.x+s[0]*R,-31,31),ty=clamp(o.y+s[1]*R*dir,-48,48);for(const q of N)if(!used.has(q)){const d=Math.hypot(q.x-tx,q.y-ty);if(d<bd){bd=d;b=q;}}if(!b||bd>17)continue;used.add(b);const v=Math.min(6.6,bd*1.7),k=Math.min(1,dt*7);pull(b,(tx-b.x)/(bd||1)*v,(ty-b.y)/(bd||1)*v,k);}}
-   const D=MT.T[1-o.h];if(D.sty==='bus'){const d=o.h?-1:1;let n=0;for(const q of MT.pl){if(q.h===o.h||q.out||q.i===0)continue;const lim=jR(q)===9?-14:jR(q)>=5&&jR(q)!==6?-29:-39,y=q.y*d,pr=Math.hypot(q.x-o.x,q.y-o.y)<4;if(y>lim&&!pr&&!q.act)pull(q,(clamp(q.x*.75+B.x*.12,-17,17)-q.x)*.9,-Math.min(6.4,(y-lim)*1.5)*d,Math.min(1,dt*6));if(q.y*d<-24)n++;}
+   const D=MT.T[1-o.h];if(D.sty==='bus'){const d=o.h?-1:1;let n=0;for(const q of MT.pl){if(q.h===o.h||q.out||q.i===0)continue;const lim=EPS.on?99:jR(q)===9?-14:jR(q)>=5&&jR(q)!==6?-29:-39,y=q.y*d,pr=Math.hypot(q.x-o.x,q.y-o.y)<4;if(y>lim&&!pr&&!q.act)pull(q,(clamp(q.x*.75+B.x*.12,-17,17)-q.x)*.9,-Math.min(6.4,(y-lim)*1.5)*d,Math.min(1,dt*6));if(q.y*d<-24)n++;}
     if(n>=8&&o.y*(o.h?1:-1)>12&&(MT.busT||0)<MT.min){MT.busT=MT.min+16;MT.chip={t:2.8,s:(o.h?opT():myT()).s+': PARK THE BUS',c:o.h?'#ff9a8a':'#46d36b'};mtLog('Sepuluh pemain '+(o.h?opT():myT()).n+' dalam kotak sendiri!','#d8c8a0');}}
-   if(MT.cp){MT.cp.t-=dt;if(MT.cp.t<=0||o.h===MT.cp.h)MT.cp=null;else{const C=MT.pl.filter(q=>q.h===MT.cp.h&&q.i>0&&!q.out&&!q.act).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y)).slice(0,4);let n=0;C.forEach((q,i)=>{const a=i*1.57+.6,tx=o.x+Math.cos(a)*(i?2.2:.8),ty=o.y+Math.sin(a)*(i?2.2:.8),d=Math.hypot(tx-q.x,ty-q.y);if(d<2.6)n++;if(d<20)pull(q,(tx-q.x)/(d||1)*Math.min(8.6,d*2.6),(ty-q.y)/(d||1)*Math.min(8.6,d*2.6),Math.min(1,dt*8));});
+   if(MT.cp&&!EPS.on){MT.cp.t-=dt;if(MT.cp.t<=0||o.h===MT.cp.h)MT.cp=null;else{const C=MT.pl.filter(q=>q.h===MT.cp.h&&q.i>0&&!q.out&&!q.act).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y)).slice(0,4);let n=0;C.forEach((q,i)=>{const a=i*1.57+.6,tx=o.x+Math.cos(a)*(i?2.2:.8),ty=o.y+Math.sin(a)*(i?2.2:.8),d=Math.hypot(tx-q.x,ty-q.y);if(d<2.6)n++;if(d<20)pull(q,(tx-q.x)/(d||1)*Math.min(8.6,d*2.6),(ty-q.y)/(d||1)*Math.min(8.6,d*2.6),Math.min(1,dt*8));});
      if(n>=2&&o.i>0&&Math.random()<dt*.85){const w=C[0];act(w,'tackle',.4);act(o,'fall',.6);MT.own=w;w.run=null;w.tk++;MT.st.tk[w.h?0:1]++;MT.decT=.3;MT.cp=null;mtLog(w.name+' rampas balik! Hasil gegenpress',w.h?'#46d36b':'#ff9a8a');gain(w);}}}}
  };}
 /* ================= SCENE MENDADAK: larian solo lepasi 3 orang + penyudah lintangan ================= */
@@ -9798,7 +9805,7 @@ function kwArah(g){const o=MT.own;KW.last=MT.kick;KW.n++;if(KW.n%4===0)try{local
  const w=kwTanah(g.x,g.y);if(w&&o.i>0){KW.cmd={x:clamp(w.x,-33,33),y:clamp(w.y,-51,51),t:3.2};KW.fx.push({k:'tap',x:g.x,y:g.y,w,t:0,c:'#ffd23f'});}}
 function kwBertahan(g){const o=MT.own;let x,y,k='lari';const near=o&&(()=>{const s=kwSkrin(o,1);return Math.hypot(s.x-g.x,s.y-g.y)<(g.k==='leret'?200:64);})();if(g.k==='tahan'){const w=kwTanah(g.x,g.y);if(!w)return;x=w.x;y=w.y;}
  else if(near||g.k==='leret'&&o){k=g.k==='leret'?'slaid':'tekel';x=o.x;y=o.y;KW.fx.push({k:'orang',p:o,t:0,r:1});}else{const w=kwTanah(g.x,g.y);if(!w)return;x=w.x;y=w.y;KW.fx.push({k:'tap',x:g.x,y:g.y,w,t:0,c:'#7cc4f0'});}
- let p=KW.def&&g.k==='tahan'?KW.def.p:mtNear({x,y},1);if(!p||p.out)return;KW.def={p,k,x:clamp(x,-33,33),y:clamp(y,-50,50),t:g.k==='tahan'?.6:2.6,h:g.k==='tahan'};}
+ let p=KW.def&&g.k==='tahan'?KW.def.p:epPilih({x,y},k);if(!p||p.out)return;KW.def={p,k,x:clamp(x,-33,33),y:clamp(y,-50,50),t:g.k==='tahan'?.6:2.6,h:g.k==='tahan'};}
 {const _m=mtSim;mtSim=function(dt){const o0=MT.own;
   if(kwLive()){const o=MT.own;if(o&&o!==KW.own){KW.own=o;KW.cmd=KW.cmd&&KW.cmd.h&&o.h===1?KW.cmd:null;if(o.h===1){KW.rx=MT.kick;KW.def=null;if(o.i>0&&(!kmOn()||o===plMe()))MT.decT=Math.max(MT.decT,kwAct()?2.6:1);const q=KW.q;KW.q=null;if(q&&MT.kick-KW.last<4){kwArah(q);if(MT.ph!=='play'||!MT.own)return;}}else KW.q=null;}
    if(o&&o.h===1&&o.i>0&&(!kmOn()||o===plMe())&&(KW.cmd||KW.p&&kwAct()))MT.decT=Math.max(MT.decT,.5);}
@@ -10652,7 +10659,7 @@ function arkHidup(on){if(on===ARK.on)return;ARK.on=on;ARK.cv.style.display=on?'b
 {const _r=resize;resize=function(){_r.apply(this,arguments);if(ARK.on&&ARK.rtH)arkSaiz(1);};const _t=applyTOD;applyTOD=function(){const on=ARK.on;if(on)arkHidup(false);const r=_t.apply(this,arguments);if(on)arkHidup(true);return r;};}
 /* ---------- kamera ---------- */
 {const _c=mtCam;mtCam=function(dt){if(!arkOn()){arkHidup(false);return _c(dt);}arkHidup(true);if(VS.on)dt=Math.max(dt,.04);if(ARK.asp!==innerWidth+'x'+innerHeight)arkSaiz(1);
- const por=innerHeight>innerWidth,H=ARK.rtH,B=MT.ball,[bx,bz]=W3(B.x,B.y),D=ARK.D,A=MT.ph==='auto'?MT.auto:null,base=ARK.zb=(ARKU?[30,25.5,21]:[19,16,13.4])[GYA.z]*(por?1:.92),want=MT.ph==='tukar'&&TKR.on?base*1.42:MT.ph==='sm'?base*1.16:VS.on?base*vsSkala():MT.own&&MT.own.s3&&MT.ph==='play'&&MT.spd<=1?base*1.36:D&&D.z?base*1.42:A?base*1.12:MT.ph==='cel'?base*1.3:MT.ph==='foul'&&MT.foul?base*(MT.foul.pt?1.95:1.7):MT.ph==='sp'&&MT.sp?base*({penalti:1.22,pegang:1.35,gawang:1.2,keluar:1.2}[MT.sp.k]||1.05):MT.fly&&MT.fly.dur>1.1?base*.92:base;
+ const por=innerHeight>innerWidth,H=ARK.rtH,B=MT.ph==='sp'&&MT.sp&&MT.sp.k==='lontar'?{x:MT.ball.x*.74,y:MT.ball.y+MT.sp.dir*2,z:0}:MT.ball,[bx,bz]=W3(B.x,B.y),D=ARK.D,A=MT.ph==='auto'?MT.auto:null,base=ARK.zb=(ARKU?[30,25.5,21]:[19,16,13.4])[GYA.z]*(por?1:.92),want=MT.ph==='tukar'&&TKR.on?base*1.42:MT.ph==='sm'?base*1.16:VS.on?base*vsSkala():MT.own&&MT.own.s3&&MT.ph==='play'&&MT.spd<=1?base*1.36:D&&D.z?base*1.42:A?base*1.12:MT.ph==='cel'?base*1.3:MT.ph==='foul'&&MT.foul?base*(MT.foul.pt?1.95:1.7):MT.ph==='sp'&&MT.sp?base*({penalti:1.22,pegang:1.35,gawang:1.2,keluar:1.2}[MT.sp.k]||1.05):MT.fly&&MT.fly.dur>1.1?base*.92:base;
  if(ARK.cut||!ARK.ppm){ARK.ppm=want;}else ARK.ppm+=(want-ARK.ppm)*(1-Math.pow(want>ARK.ppm?.09:.16,dt));if(Math.abs(want-ARK.ppm)<.06)ARK.ppm=want;const cmd=Math.abs(want-ARK.ppm)<want*.14?want:ARK.ppm;ARK.nT=cmd;
  let tx=bx,tz=bz;const o=MT.own,F=MT.fly;if(F&&F.to&&!A){const[x,z]=W3(F.to.x,F.to.y),k=clamp(F.t/F.dur+.25,0,1)*.5;tx+=(x-bx)*k;tz+=(z-bz)*k;}else if(o&&!D){const s=o.h?1:-1,q=clamp(((o.h?50-bz:bz-50)-16)/16,0,1)*(Math.abs(o.x)>15&&(o.gm||o.wg)?.22:1);tz-=s*(3.2+q*4);tx=lerp(bx,0,q*.28);}if(A){const gz=A.dir>0?0:100;tx=lerp(bx,0,.3);tz=lerp(bz,gz,.35);}
  if(MT.ph==='foul'&&MT.foul){const f=MT.foul,q=f.x!=null?f:f.on||B;[tx,tz]=W3(q.x,q.y);if(f.pt&&MT.ref){const[rx,rz]=W3(MT.ref.x,MT.ref.y);tx=(tx+rx)/2;tz=(tz+rz)/2;}}else if(MT.ph==='sp'&&MT.sp){const P=MT.sp,gz=P.dir>0?0:100;if((P.k==='pegang'||P.k==='gawang')&&P.kp&&P.t<1.6)[tx,tz]=W3(P.kp.x,P.kp.y);else if(P.k==='penalti'){tx=0;tz=gz+P.dir*5.5;}else if(P.k==='percuma'&&P.m!=='pendek'){tx=lerp(bx,0,.3);tz=lerp(bz,gz,.3);}}
@@ -12042,11 +12049,12 @@ function otTembak(p,dir,deep){if(!p||p.i===0||p.s3||deep<14||MT.ph!=='play')retu
  else if(D<=23)k=n===0?.8:n===1?.4:.16;
  else if(D<=30)k=(n===0&&od>2.4?clamp(.34+(sho-66)*.017+(LS?.28:0),.14,.86):n===1&&od>3.4?clamp(.1+(sho-70)*.012+(LS?.2:0),.03,.42):LS?.1:.02);
  else k=n===0&&od>3.4&&(LS||sho>=80)?.2:0;
+ if(EPS.on&&!(n===0&&D<13&&A>16))k=epTembakK(p,dir,n,A,D);
  if(A<13)k*=.18;else if(A<19)k*=.6;
  /* berseorangan dengan penjaga gol: bawa dekat dulu, jangan hantar */
  if(n===0&&D>15&&D<=30&&od>2.6&&A>15&&(!near||(near.y-p.y)*dir<6)){if(D>19||r<.55){if(!(D>22&&r<k*.55)){p.wg=null;MT.decT=.22;OT.v++;if(MT.ctr==null)p.burst=Math.max(p.burst||0,.4);return true;}}k=1;}
  if(n&&k>.2&&D<26){const q=otRakan(p,dir,D);if(q&&Math.random()<.72){gyBola(p,q,q.x+q.vx*.35,q.y+q.vy*.35,{v:27});MT.lp={by:p,to:q,h:p.h,min:MT.min};return true;}}
- if(r<k){p.wg=null;mtShot(p,'foot');return true;}
+ if(r<k){p.wg=null;if(epSekat(p,dir))return true;mtShot(p,'foot');return true;}
  /* depan gol tetapi tersekat: kekal pegang bola sekejap kalau tak ditekan */
  if(D<27&&od>2.8&&Math.random()<.45){MT.decT=rand(.25,.45);return true;}
  return false;}
@@ -12164,12 +12172,12 @@ function t6Rembat(A){const p=A.p,a=p.act;if(!A.v3||A.kd==='head'||A.fin||!gyOn()
 /* ---------- ketepatan: bola pergi ke arah yang dibidik, ralat ikut kemahiran, jarak, tekanan, tenaga dan kuasa ---------- */
 const t6N=()=>{let s=0;for(let i=0;i<5;i++)s+=Math.random();return(s-2.5)*1.55;};
 const t6Phi=x=>1/(1+Math.exp(-1.7*x));
-function otBidik(p,kind){if(!p||kind==='pen'||kind==='fk'||p.i===0||onlineM()||guestM())return null;const dir=p.h?1:-1,HG=3.66*GSK,D=lgD(p.x,p.y,dir),gk=MT.pl.find(o=>o.h!==p.h&&o.i===0),gx=gk&&!gk.out?gk.x*LGW:0,sho=pS(p,'sho'),gv=gk?povr(gk):60,op=mtNear(p,1-p.h),pr=op?Math.hypot(op.x-p.x,op.y-p.y):9,U=MT.aim,hd=kind==='head',sp=Math.hypot(p.vx,p.vy),n=otHadang(p,dir).filter(h=>h.d>1).length;
+function otBidik(p,kind){if(!p||kind==='pen'||kind==='fk'||p.i===0||onlineM()||guestM())return null;const dir=p.h?1:-1,HG=3.66*GSK,D=lgD(p.x,p.y,dir),gk=MT.pl.find(o=>o.h!==p.h&&o.i===0),gx=gk&&!gk.out?gk.x*LGW:0,sho=EPS.on?epA(p,kind==='head'?'hea':D>19?'lsh':'fin'):pS(p,'sho'),gv=gk?povr(gk):60,op=mtNear(p,1-p.h),pr=op?Math.hypot(op.x-p.x,op.y-p.y):9,U=MT.aim,hd=kind==='head',sp=Math.hypot(p.vx,p.vy),n=otHadang(p,dir).filter(h=>h.d>1).length;
  let x,pw=.6;if(U){x=U.x;pw=U.pw==null?.6:U.pw;const a=Math.abs(x);if(a>HG-.35)x=Math.sign(x)*(HG-.35+Math.min(3,a-HG+.35)*.4);}
  else{const s=MT.kwS||(Math.abs(gx)>.45?-Math.sign(gx):Math.random()<.5?-1:1);x=s*(HG-.3-Math.random()*lerp(2.1,.75,clamp((sho-55)/35,0,1)));}
- let sg=(.26+D*.038)*clamp(1.55-(sho-50)/72,.55,1.5)*(pr<1.7?1.38:pr<2.8?1.14:1)*(sp>7.4?1.12:1)*(1+(1-fit(p))*.9)*(hd?1.35:1)*(pw>.9?1.3:pw<.2?1.1:1);
+ let sg=(.26+D*.038)*clamp(1.55-(sho-50)/72,.55,1.5)*(pr<1.7?1.38:pr<2.8?1.14:1)*(sp>7.4?1.12:1)*(1+(1-fit(p))*.9)*(hd?1.35:1)*(pw>.9?1.3:pw<.2?1.1:1);if(EPS.on&&!U)sg*=Math.pow(epTahap(p.h).er,.8)*(pr<2.4?1-(epA(p,'com')-70)*.004:1);
  const on=(t6Phi((HG-x)/sg)-t6Phi((-HG-x)/sg))*clamp(.97-Math.max(0,sg-.8)*.2-(pw>.93?.1:0),.5,.98),far=Math.abs(x-gx),v=clamp((D<9?.2:0)+.17+(far-1.25)*.215+(sho-gv)/150-D*.0125+(pw>.6&&pw<.92?.05:0)-(hd?.04:0),.03,.9);
- const pg=clamp(on*v*(U?.86:D<12?.35:.41)*Math.pow(.72,n)*styQ(p)*clamp(MT.kwQ&&p.h?MT.kwQ:1,.85,1.4)*QA6(p.h),.012,.88);return{x,sg,pg,gx,HG,D,u:!!U,sv:clamp((on*(U?.92:.72)-pg)/(1-pg),.08,.8)};}
+ const pg=clamp(on*v*(U?.86:D<12?.42:.47)*Math.pow(.72,n)*styQ(p)*clamp(MT.kwQ&&p.h?MT.kwQ:1,.85,1.4)*QA6(p.h),.012,.88);return{x,sg,pg,gx,HG,D,u:!!U,sv:clamp((on*(U?.92:.72)-pg)/(1-pg),.08,.8)};}
 /* tahap susah sedia ada kekal */
 const QA6=h=>{try{return clamp((typeof QA==='function'?QA(h):1)*(typeof QD==='function'?QD(1-h):1),.6,1.5);}catch(e){return 1;}};
 function otLetak(A){const T=MT.tp;if(!T||A.wood||A.pen)return;const e=t6N()*T.sg,HG=T.HG;let x=T.x+e;if(A.g){x=clamp(x,-HG+.22,HG-.22);if(Math.abs(x-T.gx)<.75)x=T.gx+(Math.sign(T.x-T.gx)||1)*rand(.8,1.3);x=clamp(x,-HG+.2,HG-.2);}
@@ -12585,14 +12593,14 @@ function tkrTick(rdt){const S=TKR.on;if(!S){MT.ph='play';return;}S.t+=rdt;const 
    A.face=angLerp(A.face,want,Math.min(1,r*9));placeMA(A,x,z,clip,ct,false,0,r);});};}
 /* ================= GAYA MAIN IKUT POSISI: setiap posisi ada beberapa jenis pemain, setiap jenis ada gerakan sendiri ================= */
 const GPS={
- W:{potong:{n:'POTONG MASUK',s:'Lari, cutback ke dalam, lencong ke tiang jauh.',m:{potong:6,satudua:1,jarak:.6}},tepi:{n:'PECUT TEPI',s:'Habiskan garisan, lintang ke kotak.',m:{tepi:6,awal:1.2,pecut:.6}},tarik:{n:'TARIK BALIK',s:'Masuk ke hujung padang, tarik bola ke rakan.',m:{tarik:6,satudua:1,tepi:.8}},larian:{n:'LARIAN DALAM',s:'Lari di belakang bek seperti striker.',m:{pecut:3,potong:2,tarik:1.4}}},
- FB:{tindih:{n:'BEK MENYERANG',s:'Naik melepasi winger, lintang.',m:{tepi:4,awal:2.2,tarik:1.4,satudua:1}},dalam:{n:'BEK DALAM',s:'Masuk ke tengah bila pasukan ada bola.',m:{terobos:2,tukar:2,satudua:2,jarak:.8}},kunci:{n:'BEK KUNCI',s:'Kekal di belakang, main selamat.',m:{tukar:1.4,bina:1.4}}},
- CB:{bina:{n:'BEK PEMBINA',s:'Bawa bola keluar, hantar jauh ke sayap.',m:{bina:4,tukar:2.4}},halang:{n:'BEK PENGHALANG',s:'Naik memotong striker sebelum dia pusing.',m:{bina:1,tukar:.8}},sapu:{n:'BEK PENYAPU',s:'Duduk paling belakang, tutup larian.',m:{tukar:1.6,bina:.6}}},
- DM:{jangkar:{n:'JANGKAR',s:'Kekal di depan bek, jaga ruang.',m:{tukar:1.4,bina:1}},atur:{n:'PENGATUR',s:'Alih serangan dari kiri ke kanan.',m:{tukar:4.5,terobos:2.4,bina:1}},rampas:{n:'PERAMPAS',s:'Kejar bola di mana saja.',m:{satudua:1.2,jarak:.8,bina:.8}}},
- CM:{kotak:{n:'KOTAK KE KOTAK',s:'Masuk lewat ke kotak lawan, turun bertahan.',m:{satudua:2.6,jarak:2,pecut:1}},tempo:{n:'KAWAL TEMPO',s:'Dekat dengan bola, tukar sayap, umpan.',m:{terobos:2.6,tukar:2.8,satudua:1.4}},mezzala:{n:'MEZZALA',s:'Lari di celah bek, rembat dari jauh.',m:{jarak:3.4,satudua:1.8,terobos:1.4,tarik:.8}}},
- AM:{sepuluh:{n:'NOMBOR SEPULUH',s:'Bola terobosan di antara garisan.',m:{terobos:5,satudua:2,jarak:.8}},bayang:{n:'STRIKER BAYANG',s:'Lari melepasi striker ke dalam kotak.',m:{satudua:3,pecut:2.4,pusing:1.4}},tembak:{n:'PENEMBAK',s:'Pusing dan rembat dari luar kotak.',m:{pusing:3,jarak:4,satudua:.8}}},
- ST:{pemburu:{n:'PEMBURU GOL',s:'Di bahu bek terakhir, satu sentuhan, rembat.',m:{pusing:3.4,pecut:.8,sandar:.8}},sasaran:{n:'STRIKER SASARAN',s:'Sandar pada bek, letak bola untuk rakan.',m:{sandar:5,pusing:1.6}},palsu:{n:'SEMBILAN PALSU',s:'Turun ambil bola, umpan pelari.',m:{terobos:4,satudua:2.4,jarak:1}},pecut:{n:'STRIKER PECUT',s:'Lari di celah bek, kejar umpan.',m:{pecut:3.4,potong:1.6,pusing:1}}},
- GK:{garis:{n:'GARISAN GOL',s:'',m:{}},sapu:{n:'KEEPER PENYAPU',s:'',m:{}}}};
+ W:{potong:{n:'POTONG MASUK',s:'Lari, cutback ke dalam, lencong ke tiang jauh.',m:{potong:6,satudua:1,jarak:.6}},tepi:{n:'PECUT TEPI',s:'Habiskan garisan, lintang ke kotak.',m:{tepi:6,awal:1.2,pecut:.6}},tarik:{n:'TARIK BALIK',s:'Masuk ke hujung padang, tarik bola ke rakan.',m:{tarik:6,satudua:1,tepi:.8}},larian:{n:'LARIAN DALAM',s:'Lari di belakang bek seperti striker.',m:{pecut:3,potong:2,tarik:1.4}},songsang:{n:'SAYAP SONGSANG',s:'Masuk ruang celah, gabung dan hantar.',m:{satudua:3,potong:2.4,terobos:2}},pencipta:{n:'SAYAP PENCIPTA',s:'Cipta peluang dari tepi, tukar sayap.',m:{terobos:3.2,tukar:2,awal:1.6,satudua:1.4}},kerja:{n:'SAYAP KERJA',s:'Turun bertahan, naik bila bola selamat.',m:{tepi:1.8,satudua:1.8,awal:1.4}}},
+ FB:{tindih:{n:'BEK MENYERANG',s:'Naik melepasi winger, lintang.',m:{tepi:4,awal:2.2,tarik:1.4,satudua:1}},dalam:{n:'BEK DALAM',s:'Masuk ke tengah bila pasukan ada bola.',m:{terobos:2,tukar:2,satudua:2,jarak:.8}},kunci:{n:'BEK KUNCI',s:'Kekal di belakang, main selamat.',m:{tukar:1.4,bina:1.4}},sokong:{n:'BEK SOKONGAN',s:'Naik bila perlu, beri hantaran selamat.',m:{tepi:1.8,tukar:1.6,satudua:1.8,awal:1.2}},dalamsayap:{n:'BEK SAYAP DALAM',s:'Naik di ruang celah, bukan di tepi.',m:{satudua:2.8,terobos:2,jarak:1.4,tarik:1.2}}},
+ CB:{bina:{n:'BEK PEMBINA',s:'Bawa bola keluar, hantar jauh ke sayap.',m:{bina:4,tukar:2.4}},halang:{n:'BEK PENGHALANG',s:'Naik memotong striker sebelum dia pusing.',m:{bina:1,tukar:.8}},sapu:{n:'BEK PENYAPU',s:'Duduk paling belakang, tutup larian.',m:{tukar:1.6,bina:.6}},pusat:{n:'BEK TENGAH',s:'Jaga garisan, tanda striker, sapu bahaya.',m:{tukar:.8,bina:.8}},lebar:{n:'BEK TENGAH LEBAR',s:'Tutup sayap dalam formasi tiga bek.',m:{bina:2.4,tukar:1.6,awal:.8}}},
+ DM:{jangkar:{n:'JANGKAR',s:'Kekal di depan bek, jaga ruang.',m:{tukar:1.4,bina:1}},atur:{n:'PENGATUR',s:'Alih serangan dari kiri ke kanan.',m:{tukar:4.5,terobos:2.4,bina:1}},rampas:{n:'PERAMPAS',s:'Kejar bola di mana saja.',m:{satudua:1.2,jarak:.8,bina:.8}},separuh:{n:'BEK SEPARUH',s:'Turun antara dua bek tengah semasa bina serangan.',m:{tukar:2.4,bina:2}},tampung:{n:'PENAMPUNG SAYAP',s:'Isi ruang yang ditinggalkan bek sayap.',m:{tukar:1.8,satudua:1}},serbu:{n:'PENYERBU KOTAK',s:'Naik lewat ke dalam kotak.',m:{satudua:2.4,jarak:2.4,pecut:1}}},
+ CM:{kotak:{n:'KOTAK KE KOTAK',s:'Masuk lewat ke kotak lawan, turun bertahan.',m:{satudua:2.6,jarak:2,pecut:1}},tempo:{n:'KAWAL TEMPO',s:'Dekat dengan bola, tukar sayap, umpan.',m:{terobos:2.6,tukar:2.8,satudua:1.4}},mezzala:{n:'MEZZALA',s:'Lari di celah bek, rembat dari jauh.',m:{jarak:3.4,satudua:1.8,terobos:1.4,tarik:.8}},kawal:{n:'TENGAH BERTAHAN',s:'Kekal di belakang bola, main selamat.',m:{tukar:2,satudua:1}},rebut:{n:'PEREBUT BOLA',s:'Tekan, pintas dan hantar pendek.',m:{satudua:2,jarak:1,pecut:.6}}},
+ AM:{sepuluh:{n:'NOMBOR SEPULUH',s:'Bola terobosan di antara garisan.',m:{terobos:5,satudua:2,jarak:.8}},bayang:{n:'STRIKER BAYANG',s:'Lari melepasi striker ke dalam kotak.',m:{satudua:3,pecut:2.4,pusing:1.4}},tembak:{n:'PENEMBAK',s:'Pusing dan rembat dari luar kotak.',m:{pusing:3,jarak:4,satudua:.8}},cipta:{n:'PENCIPTA DEPAN',s:'Terima bola antara dua lapis, cipta peluang.',m:{terobos:3.6,satudua:2.6,pusing:1.4}},kelana:{n:'PENCIPTA BEBAS',s:'Bergerak ke mana saja ada ruang.',m:{satudua:3,terobos:2.6,tukar:1.4,jarak:1}},separuhsayap:{n:'SEPARUH SAYAP',s:'Duduk di ruang celah, gabung dengan bek sayap.',m:{satudua:2.4,tarik:1.8,jarak:2,potong:1}}},
+ ST:{pemburu:{n:'PEMBURU GOL',s:'Di bahu bek terakhir, satu sentuhan, rembat.',m:{pusing:3.4,pecut:.8,sandar:.8}},sasaran:{n:'STRIKER SASARAN',s:'Sandar pada bek, letak bola untuk rakan.',m:{sandar:5,pusing:1.6}},palsu:{n:'SEMBILAN PALSU',s:'Turun ambil bola, umpan pelari.',m:{terobos:4,satudua:2.4,jarak:1}},pecut:{n:'STRIKER PECUT',s:'Lari di celah bek, kejar umpan.',m:{pecut:3.4,potong:1.6,pusing:1}},lengkap:{n:'STRIKER LENGKAP',s:'Gol, sandar, umpan; ikut keadaan.',m:{pusing:2,sandar:2,pecut:1.6,terobos:1.4}},tekan:{n:'STRIKER PENEKAN',s:'Tekan bek lawan, tutup laluan hantaran.',m:{pecut:2,pusing:1.6}},sokongan:{n:'PENYERANG SOKONGAN',s:'Turun sambung permainan, letak bola.',m:{sandar:3,satudua:2.6,terobos:2}},kedua:{n:'STRIKER KEDUA',s:'Lari lewat di belakang striker utama.',m:{satudua:2.4,pusing:2.2,pecut:1.8}}},
+ GK:{garis:{n:'GARISAN GOL',s:'',m:{}},sapu:{n:'KEEPER PENYAPU',s:'',m:{}},bola:{n:'KEEPER MAIN BOLA',s:'',m:{}}}};
 const GPM={potong:['POTONG + LENCONG','POTONG MASUK'],tepi:['PECUT + LINTANG','PECUT DI TEPI'],tarik:['TARIK BALIK','KE HUJUNG PADANG'],awal:['LINTANG AWAL','LINTANG AWAL'],bina:['BAWA KELUAR','BAWA BOLA KELUAR'],tukar:['TUKAR SAYAP','TUKAR SAYAP'],terobos:['UMPAN TEROBOS','UMPAN TEROBOS'],satudua:['SATU-DUA','SATU-DUA'],jarak:['BAWA + ROKET','CARI RUANG REMBAT'],pusing:['PUSING + REMBAT','PUSING'],sandar:['SANDAR + LETAK','SANDAR PADA BEK'],pecut:['PECUT TERUS','PECUT DI CELAH']};
 const GPX={me:{},n:{},ui:'',T:[0,0]};try{GPX.me=JSON.parse(localStorage.getItem('sfc_gaya')||'{}')||{};}catch(e){}
 const gpJ={ST:'ST',LW:'W',RW:'W',CM:'CM',CB:'CB',LB:'FB'};
@@ -12600,9 +12608,9 @@ function gpKum(p){if(p.i===0)return'GK';const f=fpos(p),x=Math.abs(f[0]),y=f[1];
 /* gaya dipilih ikut kekuatan sebenar pemain; pemain sama sentiasa dapat gaya sama */
 function gpGaya(p){const k=gpKum(p),key=k+p.name+(plIsMe(p)?'*'+(GPX.me[k]||''):'');if(p.gpK===key)return p.gp;p.gpK=key;p.gpG=k;if(plIsMe(p)&&GPS[k][GPX.me[k]])return p.gp=GPX.me[k];
  const v=s=>pS(p,s)||65,a=v('pac'),s=v('sho'),b=v('pas'),d=v('dri'),f=v('def'),h=v('phy'),r=rngS(String(p.name).length*97+(p.num||p.i)*13+(p.name.charCodeAt(0)||1)),j=()=>r()*13,W={
-  W:()=>({potong:s*.7+d*.3+5,tepi:a*.6+b*.4,tarik:b*.6+d*.4+1,larian:a*.5+s*.5-4}),FB:()=>({tindih:a*.6+b*.4,dalam:b*.7+d*.3+2,kunci:f*.7+h*.3-3}),CB:()=>({bina:b*.7+d*.3+9,halang:h*.6+f*.4-9,sapu:a*.6+f*.4-1}),
-  DM:()=>({jangkar:f*.6+h*.4-1,atur:b*.8+d*.2,rampas:h*.5+f*.3+a*.2}),CM:()=>({kotak:h*.5+a*.5,tempo:b*.8+d*.2-1,mezzala:s*.5+d*.5}),AM:()=>({sepuluh:b*.7+d*.3,bayang:a*.5+s*.5,tembak:s*.8+d*.2}),
-  ST:()=>({pemburu:s,sasaran:h*.8+s*.2+3,palsu:b*.6+d*.4+3,pecut:a*.85+d*.15-6}),GK:()=>({garis:70,sapu:62+b*.1})}[k]();let bk=null,bs=-1e9;for(const n in W){const q=W[n]+j();if(q>bs){bs=q;bk=n;}}return p.gp=bk;}
+  W:()=>({potong:s*.7+d*.3+5,tepi:a*.6+b*.4,tarik:b*.6+d*.4+1,larian:a*.5+s*.5-4,songsang:b*.5+d*.5-2,pencipta:b*.85+d*.15-4,kerja:f*.55+h*.45+(epKod(p)[1]==='M'?9:0)}),FB:()=>({tindih:a*.6+b*.4,dalam:b*.7+d*.3+2,kunci:f*.7+h*.3-3,sokong:b*.4+f*.3+a*.3,dalamsayap:a*.4+d*.5+b*.1-2}),CB:()=>({bina:b*.7+d*.3+9,halang:h*.6+f*.4-9,sapu:a*.6+f*.4-1,pusat:f*.8+h*.2-6,lebar:/^[LR]CB$/.test(epKod(p))&&/^[35]/.test(MT.T[p.h].f)?a*.4+f*.6+5:-99}),
+  DM:()=>({jangkar:f*.6+h*.4-1,atur:b*.8+d*.2,rampas:h*.5+f*.3+a*.2,separuh:f*.6+b*.4-3,tampung:f*.5+a*.5-4,serbu:s*.5+h*.5-3}),CM:()=>({kotak:h*.5+a*.5,tempo:b*.8+d*.2-1,mezzala:s*.5+d*.5,kawal:f*.6+b*.4-1,rebut:f*.5+h*.5-1}),AM:()=>({sepuluh:b*.7+d*.3,bayang:a*.5+s*.5,tembak:s*.8+d*.2,cipta:b*.8+d*.2-2,kelana:d*.6+b*.4-2,separuhsayap:d*.5+s*.3+b*.2+(Math.abs(fpos(p)[0])>4?4:-4)}),
+  ST:()=>({pemburu:s,sasaran:h*.8+s*.2+3,palsu:b*.6+d*.4+3,pecut:a*.85+d*.15-6,lengkap:(s+h+b+d)/4+4,tekan:h*.5+a*.3+f*.2+1,sokongan:b*.5+h*.5,kedua:/^(LS|RS)$/.test(epKod(p))?s*.5+a*.5:-99}),GK:()=>({garis:70,sapu:62+b*.1,bola:60+b*.14})}[k]();let bk=null,bs=-1e9;for(const n in W){const q=W[n]+j();if(q>bs){bs=q;bk=n;}}return p.gp=bk;}
 Object.assign(PS,{GPSA:fullP({root:[0,-5,0,-6],ch:[-6,8],hd:[8,26],aL:[-34,58,34],aR:[-20,64,30],lL:[34,17,46,-6],lR:[6,19,40,4]}),GPSB:fullP({root:[0,-6.5,0,-10],ch:[-8,-6],hd:[10,-22],aL:[-26,66,30],aR:[-34,56,36],lL:[38,18,52,-6],lR:[2,20,44,8]}),
  GPSC:fullP({root:[0,-3,0,6],ch:[8,-10],hd:[14],aL:[20,44,30],aR:[-30,46,30],lL:[4,9,20],lR:[-22,8,52,14]}),GPSD:fullP({root:[0,-2.5,0,2],ch:[4,10],hd:[12],aL:[-26,44,26],aR:[26,46,26],lL:[2,8,16],lR:[34,16,22,-14]})});
 Object.assign(CLIPS,{gp_sandar:{L:1,k:[[0,'GPSA'],[.36,'GPSB'],[.72,'GPSA']]},gp_letak:{k:[[0,'GPSA'],[.12,'GPSC'],[.26,'GPSD'],[.46,'IDLE']]}});
@@ -12654,7 +12662,7 @@ const GPL={
  sepuluh:(p,c)=>[c.o.x*.4,Math.min(c.L-5,c.by+8)],bayang:(p,c)=>[c.o.x*.25-c.sf*4,Math.min(c.L,c.by+14)],tembak:(p,c)=>[c.o.x*.4,Math.min(30,c.by+4)],
  pemburu:(p,c)=>[clamp(p.x,-6,6),c.L-2.6],sasaran:(p,c)=>[c.o.x*.3,Math.min(c.L-1.5,c.by+13)],palsu:(p,c)=>c.by<26?[c.o.x*.35,Math.min(c.L-7,c.by+7)]:0,pecut:(p,c)=>[clamp(c.o.x+(c.o.x>0?-11:11),-17,17),c.L-2.2],
  potong:(p,c)=>[c.s*(c.by>26&&c.o.x*c.s<0?14:25),Math.min(c.L,c.by+8)],tepi:(p,c)=>[c.s*30,Math.min(c.L,c.by+9)],tarik:(p,c)=>[c.s*26,Math.min(c.L,c.by+9)],larian:(p,c)=>[c.s*12,c.L-2.6]};
-function gpLuar(dt){const o=MT.own;if(!o||o.i===0||!MT.T)return;const d=o.h?1:-1,by=o.y*d,L=offLine(o.h),me=kmOn()?plMe():null,k=Math.min(1,dt*4.2);
+function gpLuar(dt){const o=MT.own;if(!o||o.i===0||!MT.T||EPS.on)return;const d=o.h?1:-1,by=o.y*d,L=offLine(o.h),me=kmOn()?plMe():null,k=Math.min(1,dt*4.2);
  for(const p of MT.pl){if(p===o||p===me||p.i===0||p.out||p.act||p.run||p.s3||p.gm)continue;
   if(p.h===o.h){if(MT.T[p.h].sty==='bus')continue;const g=gpGaya(p),f=GPL[g];if(!f)continue;const r=f(p,{o,by,L,s:Math.sign(fpos(p)[0])||1,sf:Math.sign(fpos(p)[0])||(p.num%2?1:-1)});if(!r)continue;const X=clamp(r[0],-31,31)-p.x,Y=r[1]*d-p.y,D=Math.hypot(X,Y);if(D<1.6)continue;const v=Math.min(p.sta<25?4.6:6.7,D*1.1);p.vx+=(X/D*v-p.vx)*k*.8;p.vy+=(Y/D*v-p.vy)*k*.8;}
   else{const g=gpGaya(p),D=Math.hypot(o.x-p.x,o.y-p.y),dy=(p.y-o.y)*d;if(g==='halang'&&D<11&&D>1.6&&dy>0&&by>4&&by<34||g==='rampas'&&D<13&&D>1.6){p.vx+=((o.x-p.x)/D*7.6-p.vx)*k;p.vy+=((o.y-p.y)/D*7.6-p.vy)*k;}else if(g==='sapu'&&by>-8&&by<26&&dy>6){p.vy+=(d*3.4-p.vy)*k*.5;}}}}
@@ -12664,7 +12672,7 @@ function gpLuar(dt){const o=MT.own;if(!o||o.i===0||!MT.T)return;const d=o.h?1:-1
   if(o&&o.gm){gpJalan(o,dt);const G=o.gm;if(G&&G.b){MT.ball.x=G.b[0];MT.ball.y=G.b[1];MT.ball.z=0;}}
   gpLuar(dt);
   /* penjaga gol penyapu berdiri di luar kotak bila pasukannya menyerang */
-  for(const h of[0,1]){const g=MT.pl.find(p=>p.h===h&&p.i===0);if(!g||g.out||g.act)continue;const d=h?1:-1,b=MT.ball.y*d;if(b>2&&gpGaya(g)==='sapu'&&!MT.auto&&!MT.kp){const Y=-d*lerp(47,38,clamp((b-2)/24,0,1))-g.y;if(Math.abs(Y)>.5)g.vy+=(Math.sign(Y)*Math.min(3.4,Math.abs(Y))-g.vy)*Math.min(1,dt*4);}}};
+  for(const h of[0,1]){const g=MT.pl.find(p=>p.h===h&&p.i===0);if(!g||g.out||g.act)continue;const d=h?1:-1,b=MT.ball.y*d;if(b>2&&gpGaya(g)==='sapu'&&!MT.auto&&!MT.kp){const Y=-d*lerp(47,38,clamp((b-2)/24,0,1))-g.y;if(Math.abs(Y)>.5)if(!EPS.on)g.vy+=(Math.sign(Y)*Math.min(3.4,Math.abs(Y))-g.vy)*Math.min(1,dt*4);}}};
  const _r=mtReset;mtReset=function(){const r=_r.apply(this,arguments);for(const p of MT.pl){p.gm=null;p.gpc=0;}GPX.T=[0,0];return r;};
  const _a=kwArah;kwArah=function(){const o=MT.own;if(o&&o.gm&&o.h===1)o.gm=null;return _a.apply(this,arguments);};}
 /* ---------- butang gerakan khas untuk awak ---------- */
@@ -12708,8 +12716,384 @@ function kofTick(rdt){const S=KOF.on;if(!S){MT.ph='play';return;}S.t+=rdt;const{
   $('iso').classList.toggle('smula',MT.on&&MT.ph==='sm');if(MT.on&&MT.view&&MT.ph==='sm'){if(MT.pause||SHT.on||MTR.on)return _t(rdt);rdt=Math.min(rdt,.06);MT.kick+=rdt;if(MT.banT>0&&(MT.banT-=rdt)<=0)$('isob').classList.remove('on');kofTick(rdt);mt3Sync(rdt);CRW.tick&&CRW.tick(rdt);return;}
   return _t(rdt);};
  document.addEventListener('pointerdown',e=>{if(MT.on&&MT.ph==='sm'&&KOF.on&&KOF.on.t>.35&&KOF.on.t<KOF.on.T-.1&&!MT.pause&&!kwUI(e.target)){e.stopPropagation();KOF.on.t=KOF.on.T-.08;}},true);}
+/* ================= FORMASI: 16 formasi, 26 kod posisi, dan tanggungjawab setiap posisi ================= */
+Object.assign(FORMS,{
+ '4-4-1-1':[[0,-48],[-23,-31],[-8,-35],[8,-35],[23,-31],[-7,-14],[7,-15],[0,3],[-24,-5],[0,12],[24,-5]],
+ '4-3-3 TAHAN':[[0,-48],[-24,-31],[-8,-35],[8,-35],[24,-31],[-8,-17],[8,-18],[0,-8],[-21,7],[0,11],[21,7]],
+ '4-3-3 SERANG':[[0,-48],[-24,-30],[-8,-35],[8,-35],[24,-30],[-9,-14],[9,-15],[0,1],[-21,9],[0,12],[21,9]],
+ '4-2-2-2':[[0,-48],[-24,-30],[-8,-35],[8,-35],[24,-30],[-7,-17],[7,-18],[6,10],[-15,1],[-6,12],[15,1]],
+ '4-1-2-1-2':[[0,-48],[-24,-30],[-8,-35],[8,-35],[24,-30],[-11,-11],[0,-20],[11,-11],[0,0],[-6,11],[7,10]],
+ '4-3-2-1':[[0,-48],[-24,-30],[-8,-35],[8,-35],[24,-30],[-11,-13],[0,-15],[11,-13],[-9,2],[0,12],[9,2]],
+ '3-4-2-1':[[0,-48],[-25,-11],[-14,-34],[14,-34],[25,-11],[-8,-14],[0,-37],[8,-14],[-9,2],[0,13],[9,2]]});
+FORMK.length=0;FORMK.push('4-3-3','4-3-3 TAHAN','4-3-3 SERANG','4-2-3-1','4-4-2','4-4-1-1','4-2-2-2','4-1-2-1-2','4-1-4-1','4-5-1','4-3-2-1','3-4-3','3-5-2','3-4-2-1','5-3-2','5-4-1');
+Object.assign(FNOTE,{'4-4-1-1':'Dua lapis empat, seorang di belakang striker','4-3-3 TAHAN':'Dua jangkar, sayap bebas naik','4-3-3 SERANG':'Pencipta di belakang tiga penyerang','4-2-2-2':'Dua jangkar, dua pencipta di ruang celah','4-1-2-1-2':'Berlian di tengah, bek sayap beri lebar','4-3-2-1':'Pokok krismas, padat di tengah','3-4-2-1':'Dua pencipta dalam, bek sayap naik'});
+Object.assign(FD,{'5-4-1':.9,'4-4-1-1':.97,'4-3-3 TAHAN':.95,'4-3-3 SERANG':1.06,'4-2-2-2':1.03,'4-1-2-1-2':1.04,'4-3-2-1':.98,'3-4-2-1':1.06});
+Object.assign(FA,{'5-4-1':.88,'4-4-1-1':.98,'4-3-3 TAHAN':.97,'4-3-3 SERANG':1.07,'4-2-2-2':1.05,'4-1-2-1-2':1.04,'4-3-2-1':1.01,'3-4-2-1':1.07});
+const EPF={};
+function epKodF(f){if(EPF[f])return EPF[f];const F=FORMS[f],cb=F.filter((a,i)=>i&&a[1]<=-28&&Math.abs(a[0])<=15).length;return EPF[f]=F.map(([x,y],i)=>{if(!i)return'GK';const a=Math.abs(x),c=a<3,S=x<0?'L':'R';
+ if(y<=-28)return a<=15?c?'CB':S+'CB':cb>=3?S+'WB':S+'B';if(a>=22&&y<=-10&&cb>=3)return S+'WB';if(y<=-16&&a<17)return c?'CDM':S+'DM';if(a>=17)return S+(y<0?'M':'W');
+ if(y<=-5)return c?'CM':S+'CM';if(y<=6)return c?f==='4-4-1-1'?'SS':'CAM':S+'AM';return c?'ST':S+'S';});}
+const EPG={GK:'GK',CB:'CB',LCB:'CB',RCB:'CB',LB:'FB',RB:'FB',LWB:'FB',RWB:'FB',CDM:'DM',LDM:'DM',RDM:'DM',CM:'CM',LCM:'CM',RCM:'CM',LM:'W',RM:'W',LW:'W',RW:'W',CAM:'AM',LAM:'AM',RAM:'AM',SS:'AM',CF:'ST',ST:'ST',LS:'ST',RS:'ST'};
+const epKod=p=>{const f=MT.T&&MT.T[p.h]?MT.T[p.h].f:'4-3-3',k=epKodF(f)[p.si!=null?p.si:p.i]||'CM';return(k==='ST'||k==='LS'||k==='RS')&&(p.gp==='palsu'||p.gp==='sokongan')?'CF':k;};
+gpKum=p=>p.i===0?'GK':EPG[epKod(p)];
+/* setiap posisi: kebebasan, tekanan, menanda, bahaya kosongkan ruang, kedalaman bertahan (dari garisan belakang), naik ketika bina */
+const EPZ={
+ CB:{bebas:.1,tekan:.35,tanda:1,kosong:.95,dl:0,bina:0},LCB:{bebas:.15,tekan:.4,tanda:1,kosong:.9,dl:0,bina:0},RCB:{bebas:.15,tekan:.4,tanda:1,kosong:.9,dl:0,bina:0},
+ LB:{bebas:.35,tekan:.7,tanda:.9,kosong:.4,dl:.6,bina:7},RB:{bebas:.35,tekan:.7,tanda:.9,kosong:.4,dl:.6,bina:7},LWB:{bebas:.5,tekan:.8,tanda:.8,kosong:.3,dl:1.5,bina:12},RWB:{bebas:.5,tekan:.8,tanda:.8,kosong:.3,dl:1.5,bina:12},
+ CDM:{bebas:.2,tekan:.7,tanda:.7,kosong:.45,dl:9,bina:10},LDM:{bebas:.25,tekan:.75,tanda:.7,kosong:.35,dl:9.5,bina:10},RDM:{bebas:.25,tekan:.75,tanda:.7,kosong:.35,dl:9.5,bina:10},
+ CM:{bebas:.5,tekan:.9,tanda:.6,kosong:.2,dl:13.5,bina:17},LCM:{bebas:.5,tekan:.9,tanda:.6,kosong:.2,dl:13.5,bina:17},RCM:{bebas:.5,tekan:.9,tanda:.6,kosong:.2,dl:13.5,bina:17},
+ LM:{bebas:.45,tekan:.85,tanda:.75,kosong:.15,dl:13.5,bina:21},RM:{bebas:.45,tekan:.85,tanda:.75,kosong:.15,dl:13.5,bina:21},LW:{bebas:.65,tekan:.85,tanda:.45,kosong:.05,dl:18,bina:28},RW:{bebas:.65,tekan:.85,tanda:.45,kosong:.05,dl:18,bina:28},
+ CAM:{bebas:.75,tekan:.9,tanda:.4,kosong:0,dl:21,bina:23},LAM:{bebas:.7,tekan:.9,tanda:.45,kosong:0,dl:19,bina:24},RAM:{bebas:.7,tekan:.9,tanda:.45,kosong:0,dl:19,bina:24},SS:{bebas:.75,tekan:.9,tanda:.3,kosong:0,dl:24,bina:27},
+ CF:{bebas:.8,tekan:.85,tanda:.25,kosong:0,dl:27,bina:31},ST:{bebas:.6,tekan:.85,tanda:.2,kosong:0,dl:30,bina:38},LS:{bebas:.6,tekan:.85,tanda:.2,kosong:0,dl:28,bina:36},RS:{bebas:.6,tekan:.85,tanda:.2,kosong:0,dl:28,bina:36},GK:{bebas:0,tekan:0,tanda:0,kosong:1,dl:0,bina:0}};
+/* ================= SIFAT PEMAIN: 40 atribut terperinci, personaliti, kebiasaan peranan, tahap susah ================= */
+/* berat [pac,sho,pas,dri,def,phy] dan sisihan; dikira sekali bagi setiap pemain, sentiasa sama untuk pemain yang sama */
+const EPAT={acc:[.85,0,0,.15,0,0,6],spr:[1,0,0,0,0,0,4],agi:[.4,0,0,.6,0,0,6],bal:[0,0,0,.5,0,.5,7],str:[0,0,0,0,.1,.9,6],stm:[.15,0,0,0,0,.85,7],jmp:[.2,0,0,0,.1,.7,8],
+ fin:[0,1,0,0,0,0,5],pos:[.1,.6,.1,.2,0,0,6],spw:[0,.6,0,0,0,.4,6],lsh:[0,.8,.2,0,0,0,9],vol:[0,.7,0,.3,0,0,8],hea:[0,.25,0,0,.3,.45,9],
+ vis:[0,0,.85,.15,0,0,6],spa:[0,0,1,0,0,0,4],lpa:[0,0,.9,0,.1,0,8],crs:[.1,0,.8,.1,0,0,9],cur:[0,.4,.4,.2,0,0,9],
+ ctl:[0,0,.3,.7,0,0,5],dri:[0,0,0,1,0,0,4],rea:[.25,.1,.15,.25,.15,.1,5],com:[0,.2,.25,.25,.2,.1,8],tec:[0,.2,.3,.5,0,0,6],
+ awr:[0,0,0,0,1,0,5],mrk:[0,0,0,0,.9,.1,6],itc:[.05,0,.15,0,.8,0,6],stk:[0,0,0,0,.95,.05,5],slk:[.1,0,0,0,.7,.2,8],rec:[.5,0,0,0,.4,.1,6],
+ ant:[0,.1,.2,.1,.5,.1,7],dec:[0,.1,.4,.2,.2,.1,7],agg:[0,0,0,0,.4,.6,12],tw:[0,0,.6,0,.2,.2,11],dis:[0,0,.3,0,.5,.2,11],cre:[0,.1,.45,.45,0,0,9],wr:[.2,0,.05,0,.25,.5,10],rsk:[.1,.3,.2,.4,0,0,14]};
+const EPGA={div:[1,6],ref:[1,6],han:[1,7],psn:[1,6],agih:[.9,10],rus:[.95,9]};
+function epSf(p){const k=p.name+'|'+(p.ov||'')+'|'+(p.h?pl.team:pl.opp);if(p.EK===k&&p.EA)return p.EA;pS(p,'pac');const S=p.S,v=[S.pac,S.sho,S.pas,S.dri,S.def,S.phy].map(x=>x||65);let z=7;for(const c of String(p.name))z=(z*31+c.charCodeAt(0))%99991;const r=rngS(z*13+(p.num||p.i)),o={};
+ for(const a in EPAT){const w=EPAT[a];let s=0;for(let i=0;i<6;i++)s+=w[i]*v[i];o[a]=clamp(s+(r()+r()-1)*w[6],20,99);}
+ const T=x=>gyT(p,x);if(T('LS'))o.lsh+=9;if(T('FN'))o.fin+=4,o.com+=4;if(T('HD'))o.hea+=10,o.jmp+=6;if(T('CR'))o.crs+=10;if(T('PL'))o.vis+=6,o.cre+=5;if(T('SK'))o.tec+=6,o.agi+=4;if(T('PC'))o.acc+=4;if(T('EN'))o.stm+=10,o.wr+=6;if(T('TK'))o.stk+=6,o.itc+=3;
+ const g=povr(p)||65;for(const a in EPGA)o[a]=clamp(g*EPGA[a][0]+(r()+r()-1)*EPGA[a][1]+(1-EPGA[a][0])*60,30,97);o.wf=1+Math.floor(clamp(r()*3.4+(o.tec-55)/20,0,4));
+ for(const a in o)if(a!=='wf')o[a]=Math.min(99,o[a]);p.EK=k;p.EPp=null;return p.EA=o;}
+const epA=(p,a)=>epSf(p)[a];
+/* personaliti: cenderung ambil keputusan yang mana. h hantar, r risiko, b bawa bola, t tembak, k keras, w kerja */
+const EPP={KREATIF:{r:.35,h:.1},TERUS:{r:.2,b:.15,t:.05},TEKNIKAL:{b:.2,r:.05},'PENTING DIRI':{t:.3,b:.3,h:-.35},'PEMAIN PASUKAN':{h:.35,t:-.12},AGRESIF:{k:.35,w:.15},BERDISIPLIN:{k:-.3,r:-.15},BERTAHAN:{r:-.25,w:.2,t:-.1},'KUAT KERJA':{w:.4},'BERANI RISIKO':{r:.5,b:.15,t:.1},TENANG:{c:.3},OPORTUNIS:{t:.18,c:.1},KONSERVATIF:{r:-.4,b:-.15}};
+function epP(p){const A=epSf(p);if(p.EPp)return p.EPp;const g=gpKum(p),W={KREATIF:A.cre,TERUS:A.spr*.6+A.rsk*.4,TEKNIKAL:A.tec,'PENTING DIRI':150-A.tw-8,'PEMAIN PASUKAN':A.tw,AGRESIF:A.agg,BERDISIPLIN:A.dis,BERTAHAN:A.awr-(g==='ST'||g==='W'?20:0),'KUAT KERJA':A.wr,'BERANI RISIKO':A.rsk,TENANG:A.com,OPORTUNIS:A.pos+(g==='ST'?6:-6),KONSERVATIF:148-A.rsk-(g==='CB'||g==='DM'?0:10)};let b='TENANG',s=-1;const m=Object.values(W).reduce((x,y)=>x+y)/13;for(const k in W){const q=W[k]-m*.5+((p.num||1)*7+k.length*11)%9;if(q>s){s=q;b=k;}}return p.EPp=Object.assign({n:b,r:0,h:0,b:0,t:0,k:0,w:0,c:0},EPP[b]);}
+/* kebiasaan posisi: 1 = posisi asal, .85 berhampiran, .68 jauh dari posisi asal */
+const EPN={GK:'GK',CB:'CB',LB:'FB',RB:'FB',LWB:'FB',RWB:'FB',CDM:'DM',CM:'CM',LM:'W',RM:'W',CAM:'AM',LW:'W',RW:'W',CF:'ST',ST:'ST'},EPD={'CBFB':1,'CBDM':1,'DMCM':1,'CMAM':1,'AMW':1,'AMST':1,'STW':1,'FBW':1,'CMW':1,'CMFB':1};
+function epBiasa(p){const n=EPN[p.posn||p.src&&p.src.pos||SLOTS[p.i]]||'CM',g=gpKum(p);if(p.bsK===n+g)return p.bsV;p.bsK=n+g;return p.bsV=n===g?1:EPD[n+g]||EPD[g+n]?.88:.72;}
+/* tahap susah: masa tindak balas, mutu keputusan, ralat, kesedaran. Tiada tambahan laju, tiada penjaga gol ajaib */
+const EPTH=[{n:'PEMULA',re:.5,bu:2.1,er:1.75,tanda:.62,tekan:.45,lari:.6,tk:.62,tb:1.35},{n:'AMATUR',re:.36,bu:1.6,er:1.42,tanda:.76,tekan:.65,lari:.76,tk:.76,tb:1.2},{n:'SEPARUH PRO',re:.25,bu:1.25,er:1.18,tanda:.9,tekan:.85,lari:.9,tk:.9,tb:1.08},{n:'PROFESIONAL',re:.17,bu:1,er:1,tanda:1,tekan:1,lari:1,tk:1,tb:1},{n:'KELAS DUNIA',re:.11,bu:.78,er:.86,tanda:1.08,tekan:1.1,lari:1.12,tk:1.08,tb:.93},{n:'LEGENDA',re:.07,bu:.6,er:.76,tanda:1.15,tekan:1.18,lari:1.22,tk:1.14,tb:.87}];
+const EPTX={v:3};try{const v=localStorage.getItem('sfc_tahap');if(v!=null)EPTX.v=clamp(+v|0,0,5);}catch(e){}
+const epTahap=h=>EPTH[h===0&&MT.on&&(!window.SFC_AUTO||window.SFC_THP)?EPTX.v:3];
+/* pecutan, kelincahan dan stamina ikut atribut */
+const epAc=p=>EPS.on?clamp(1+(epA(p,'acc')-72)/130,.78,1.22):1,epLaju=p=>EPS.on?1+(epA(p,'spr')-pS(p,'pac'))/420:1,epTen=p=>EPS.on?clamp(1.16-(epA(p,'stm')-60)/125,.78,1.25):1;
+/* ================= OTAK PASUKAN: fasa permainan, bentuk, tugas bertahan, larian tanpa bola, ruang ================= */
+const EPS={on:0,t:[null,null],c:0,k:0,att:1,at:-9,P:[[],[]],hx:0,hy:1,ms:0,n:0,rt:[0,0],sd:[[0,0],[0,0]],st:{}};
+const epAda=()=>MT.on&&!!MT.T&&!onlineM()&&!guestM()&&!window.SFC_EP0&&!(typeof KPG!=='undefined'&&KPG.on&&KPG.kecil);
+/* tetapan taktik tambahan (lihat taktik3.js); lalai = seimbang */
+const EPX0={bina:1,blok:4,sayapb:1,kotak:1,larian:1,lebarT:1,ultra:0,sisi:0};
+const epX=h=>{const T=MT.T[h];return T.x||(T.x=Object.assign({},EPX0));};
+const epJ=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),epAlir=[-27,-14,0,14,27];
+const epAlirDi=x=>Math.max(0,Math.min(4,Math.round((x+27)/13.5)));
+const epDekat=(x,y,h)=>{let m=99;for(const o of EPS.P[h]){const d=Math.hypot(o.x+o.vx*.3-x,o.y+o.vy*.3-y);if(d<m)m=d;}return m;};
+/* seberapa bersih laluan dari bola ke satu tempat */
+function epLaluan(ax,ay,x,y,h){let l=9;const dx=x-ax,dy=y-ay,q=dx*dx+dy*dy||1;for(const o of EPS.P[1-h]){const u=((o.x-ax)*dx+(o.y-ay)*dy)/q;if(u<.12||u>.95)continue;const w=Math.hypot(o.x-ax-dx*u,o.y-ay-dy*u);if(w<l)l=w;}return l;}
+/* markah ruang: jauh dari lawan, laluan terbuka, tak berhimpit dengan rakan, ada nilai menyerang */
+function epRuang(q,x,y,c){const h=q.h,op=Math.min(9,epDekat(x,y,1-h)),l=Math.min(4,epLaluan(c.bx,c.by,x,y,h));let s=op*1.05+l*1.35;for(const m of EPS.P[h]){if(m===q)continue;const E=m.eT,mx=E&&E.x!=null&&m!==c.o?E.x:m.x,my=E&&E.y!=null&&m!==c.o?E.y:m.y,d=Math.hypot(mx-x,my-y);if(d<9.5)s-=(9.5-d)*(9.5-d)*.24;}
+ const Y=y*c.d;if(Y>c.L-.4)s-=6;s+=clamp(Y-c.b,-12,12)*.06;return s;}
+/* keadaan dalam bentuk pasukan mesti kekal sekurang-kurangnya 0.4 saat supaya tak berkelip */
+const EPB={BENTUK:1,SOKONG:1,JAGA:1,TUTUP:1,BALIK:1};
+const epKeadaan=(p,s,x,y,v,o)=>{const E=p.eT||(p.eT={});if(E.s!==s&&!(EPB[E.s]&&EPB[s]&&MT.kick-(E.at||0)<.4)){E.at=MT.kick;E.s=s;}E.x=x;E.y=y;E.v=v;E.q=o||null;return E;};
+/* ---------- giliran berfikir: pasukan 4-5 kali sesaat, bergilir ---------- */
+function epOtak(dt,own,att){const t0=EPS.prof?performance.now():0;EPS.k+=dt;if(own){const s=Math.hypot(own.vx,own.vy);if(s>1){const k=Math.min(1,dt*7);EPS.hx+=(own.vx/s-EPS.hx)*k;EPS.hy+=(own.vy/s-EPS.hy)*k;}else if(EPS.ho!==own){EPS.hx=0;EPS.hy=own.h?1:-1;}if(EPS.ho!==own){EPS.ho=own;EPS.hT=MT.kick;}}
+ if(att!==EPS.att){EPS.att=att;EPS.at=MT.kick;EPS.c=0;for(const p of MT.pl){if(p.h!==att&&p.run)p.run=null;}EPS.k=1;}
+ if(EPS.k>=.11){EPS.k=0;for(const h of[0,1])EPS.P[h]=MT.pl.filter(p=>p.h===h&&!p.out&&p.i>0);const h=EPS.c++%2?1-att:att;if(EPS.c===1){epPasukan(att,att);epPasukan(1-att,att);}else epPasukan(h,att);}
+ if(t0){EPS.ms+=performance.now()-t0;EPS.n++;}}
+const b0=c=>c.b>6&&Math.abs(c.bx)>8&&MT.own&&MT.own.h===c.h;
+function epPasukan(h,att){const d=h?1:-1,T=MT.T[h],X=epX(h),F=MT.fly,B=MT.ball,o=MT.own||F&&F.tgt,bx=F?lerp(B.x,F.to.x,.7):B.x,by=F?lerp(B.y,F.to.y,.7):B.y,c={h,d,T,X,o,bx,by,b:by*d,L:offLine(h),u:MT.kick-EPS.at,P:EPS.P[h],Q:EPS.P[1-h]};EPS.t[h]=Object.assign(EPS.t[h]||{pri:null,sec:null,scr:null,rest:new Set()},c);if(b0(c)&&h===1)EPS.sd[1][c.bx>0?1:0]+=.1;if(h===0&&c.u>.5&&epLambat(0))return;if(h===att)epSerang(EPS.t[h]);else epTahan(EPS.t[h]);}
+
+/* ================= MENYERANG ================= */
+/* kecenderungan setiap peranan: tahan (kekal di belakang), dalam (masuk ke tengah), lebar, maju (kedalaman tambahan), larian */
+const EPR={
+ pusat:{t:2},halang:{t:2},bina:{t:1.6},sapu:{t:2.4},lebar:{t:1.4},
+ kunci:{t:1.6,m:-6,lr:0},sokong:{t:.5,m:-1,lr:.6},tindih:{t:-.9,m:5,lr:1.5},dalam:{t:.7,d:1,m:-8,lr:.2},dalamsayap:{t:-.6,d:1,m:4,lr:1.1},
+ jangkar:{t:2.4,m:-3,lr:0},atur:{t:1,m:-1,lr:.1},rampas:{t:.9,m:0,lr:.3},separuh:{t:2.8,m:-8,lr:0},tampung:{t:2,m:-3,lr:0},serbu:{t:-1.4,m:6,lr:1.2},
+ kotak:{t:-.5,m:4,lr:1.2},tempo:{t:.6,m:-5,lr:.2},mezzala:{t:-.8,m:5,d:-1,lr:1},kawal:{t:2,m:-6,lr:0},rebut:{t:.8,m:-1,lr:.5},
+ sepuluh:{m:-1,lr:.4},bayang:{m:6,lr:1.7},tembak:{m:0,lr:.6},kelana:{m:0,lr:.6,b:1},cipta:{m:0,lr:.5},separuhsayap:{m:2,lr:.8,sp:1},
+ potong:{d:1,m:1,lr:1.3},tepi:{m:0,lr:.8},tarik:{m:1,lr:.9},larian:{d:.6,m:3,lr:1.8},songsang:{d:1.2,m:-2,lr:.6},pencipta:{d:.3,m:-3,lr:.3},kerja:{m:-5,lr:.4},
+ pemburu:{m:1,lr:1.5},sasaran:{m:0,lr:.5},palsu:{m:-9,lr:.3},pecut:{m:1,lr:1.9},tekan:{m:0,lr:1.1},lengkap:{m:0,lr:1.2},sokongan:{m:-7,lr:.4},kedua:{m:-3,lr:1.4}};
+const epRole=p=>EPR[p.gp||gpGaya(p)]||{};
+function epFasa(c){if(MT.ctr&&MT.ctr.h===c.h)return'balas';if(c.u<2.6&&c.b<20)return'naik';return c.b<-17?'bina':c.b<17?'tengah':'akhir';}
+function epSerang(c){const{h,d,T,X,o,b,L,P,Q}=c,f=c.f=epFasa(c),W=[.88,1,1.09][T.width],um=T.ment-1+(X.ultra||0);c.pri=c.sec=c.scr=null;
+ /* imbangan belakang: siapa mesti tinggal */
+ const depan=Q.filter(q=>q.y*d<b-9).length,mau=clamp(Math.max(um>0||b>22&&um>=0?3:4,depan+1)+(um<0?1:0)-(um>1?1:0),2,5),R=new Set(),old=c.rest,sd=Math.sign(c.bx)||1;let nCB=0;
+ for(const p of P)if(p!==o&&gpKum(p)==='CB'){R.add(p);nCB++;}
+ const cal=P.filter(p=>p!==o&&!R.has(p)&&/DM|CM|FB/.test(gpKum(p))).map(p=>{const g=gpKum(p),k=epKod(p),r=epRole(p);return{p,g,s:(g==='DM'?3:g==='CM'?1:/WB/.test(k)?-.7:.6)+(r.t||0)+(old.has(p)?.6:0)+(g==='FB'&&p.x*sd<-4?.9:0)+(p.sta<30?.5:0)-(g==='FB'?(X.sayapb-1)*1.3:0)};}).sort((a,b)=>b.s-a.s);
+ const mid=cal.find(a=>a.g!=='FB');if(mid)R.add(mid.p);for(const a of cal){if(R.size>=mau)break;R.add(a.p);}c.rest=R;
+ /* pembahagian saluran: ST, sayap, AM, bek sayap, CM memilih alur yang belum diisi */
+ const isi=[0,0,0,0,0],free=P.filter(p=>p!==o&&!R.has(p)),pr={ST:0,W:1,AM:2,FB:3,CM:4,DM:5};if(o&&o.i>0&&b>0)isi[epAlirDi(o.x)]+=.7;
+ free.sort((a,b)=>pr[gpKum(a)]-pr[gpKum(b)]);
+ for(const p of free){const g=gpKum(p),fx=fpos(p)[0]*d,s=Math.sign(fx)||(p.num%2?1:-1),r=epRole(p),jauh=s*c.bx<-6;let bl=2,bc=1e9;
+  for(let l=0;l<5;l++){const x=epAlir[l],ls=Math.sign(x),wd=l===0||l===4,ct=l===2;let k=0;
+   if(g==='W'){if(ls&&ls!==s)k+=6+(r.b?-3:0);const da=(r.d||0)*(b>4?1.5:.5)+(jauh&&f==='akhir'?1.1:0)-(T.width-1)*.8;k+=wd?da:ct?2.6-(jauh&&f==='akhir'?1.6:0):1.5-da*.5;}
+   else if(g==='ST')k+=Math.abs(x-(Math.abs(fx)>3?fx*1.5:p.gp==='pecut'?-sd*7:0))/8+(wd?3:0);
+   else if(g==='AM')k+=wd?3.2:ct?(Math.abs(fx)<4?.2:1.4)+(r.sp?1:0):Math.abs(x-fx)/14+(r.b?Math.abs(x-c.bx)/16:Math.abs(fx)<4?ls===sd?.3:.9:0);
+   else if(g==='FB')k+=ls!==s?9:wd?(r.d||0)*1.3:.9-(r.d||0)*.7;
+   else k+=wd?4-(r.d<0?1.2:0):ct?.9:ls===s?0:1.6;
+   k+=isi[l]*2.7;if(p.el===l)k-=.8;if(k<bc){bc=k;bl=l;}}
+  p.el=bl;isi[bl]+=1;}
+ /* sokongan: dua atau tiga orang paling hampir memberi sudut hantaran */
+ const nS=T.sty==='pos'?4:T.sty==='tot'?3:f==='balas'?1:2,sok=o?P.filter(p=>p!==o&&!p.run&&gpKum(p)!=='CB'&&!(gpKum(p)==='ST'&&!/palsu|sokongan|sasaran/.test(p.gp))).sort((a,b)=>epJ(a,o)-epJ(b,o)).slice(0,nS):[];
+ for(const p of P){if(p===o){epKeadaan(p,'BOLA',p.x,p.y,6);continue;}if(p.run){continue;}
+  const g=gpKum(p),k=epKod(p),z=EPZ[k],r=epRole(p),fx=fpos(p)[0]*d,fy=fpos(p)[1],m=r.m||0;let x,y,s='BENTUK',v=6.2;
+  if(R.has(p)){s='JAGA';if(g==='CB'){const w=f==='bina'?(nCB>2?1.18:1.5):nCB>2?1:1.12;x=fx*w+c.bx*.16;y=f==='bina'?clamp(b-2-(Math.abs(fx)<3?3:0),-45,-20):clamp(b-21+(T.line-1)*3+um*2,-41,2+T.line*4);if(f==='bina'&&o&&gpKum(o)==='CB'&&o!==p)y=clamp(b-1.5,-45,-14);}
+   else if(g==='FB'){x=(Math.sign(fx))*(f==='bina'?26:r.d?9:14);y=f==='bina'?b+z.bina:clamp(b-13,-34,8);}
+   else if(p.gp==='separuh'&&f==='bina'){x=c.bx*.1;y=clamp(b-3,-45,-22);}else{const tw=p.gp==='tampung'&&P.find(q=>gpKum(q)==='FB'&&!R.has(q));x=tw?Math.sign(fpos(tw)[0]*d)*15:fx*.55+c.bx*.34;y=f==='bina'?b+z.bina+m*.5:clamp(b-10+m*.4,-34,20);}}
+  else{x=epAlir[p.el==null?2:p.el]*W;const line=L-1.6;
+   if(f==='bina'){y=b+z.bina+m*.6;if(g==='W'||g==='FB')x=Math.sign(fx)*(g==='FB'&&r.d?9:28)*W;else x=x*.45+fx*.7;if(g==='ST')y=Math.min(line,y);}
+   else if(g==='ST')y=/palsu|sokongan/.test(p.gp)?Math.min(line-6,b+10):p.gp==='kedua'?Math.min(line-4,b+14):Math.min(line,Math.max(b+13,line-3));
+   else if(g==='W')y=b>16?Math.min(line,b+(Math.abs(c.bx-x)<13?6:9)+m*.5):Math.min(line,b+14+m);
+   else if(g==='AM')y=Math.min(line-(p.gp==='bayang'?0:3.5),b+10+m);
+   else if(g==='FB')y=Math.min(line-1,b+(b<-6?6:2)+m+(X.sayapb-1)*3);
+   else y=Math.min(line-3,b+(g==='DM'?-6:1)+m);
+   if(b>22){const pk=[2,3,4][X.kotak]+(um>0?1:0);c.nk=c.nk||0;if(g==='ST'||g==='W'&&Math.abs(c.bx-x)>18||p.gp==='bayang'||p.gp==='serbu'||p.gp==='kotak'){if(c.nk<pk){c.nk++;y=Math.max(y,Math.min(line+.8,34));}}}
+   y+=um*1.2;}
+  y=clamp(y,-46,47);x=clamp(x,-30.5,30.5);
+  if(sok.includes(p)&&o){s='SOKONG';const id=clamp((SPF(h).id||13)*.95,9.5,15),old=p.eT&&p.eT.s==='SOKONG'?p.eT:null;let bs=old?epRuang(p,old.x,old.y,c)-Math.hypot(old.x-p.x,old.y-p.y)*.12+1.7:-1e9,q=old?[old.x,old.y]:null;if(old&&(Math.hypot(old.x-o.x,old.y-o.y)>19||Math.hypot(old.x-o.x,old.y-o.y)<5.5))bs=-1e9;
+   for(let a=0;a<8;a++){const an=a*Math.PI/4+(p.i%2)*.4,X1=clamp(o.x+Math.cos(an)*id,-30.5,30.5),Y1=clamp(o.y+Math.sin(an)*id,-46,46);const s1=epRuang(p,X1,Y1,c)-Math.hypot(X1-p.x,Y1-p.y)*.24-Math.hypot(X1-x,Y1-y*d)*.16;if(s1>bs){bs=s1;q=[X1,Y1];}}
+   if(q){epKeadaan(p,'SOKONG',q[0],q[1],6.6);continue;}}
+  /* cari ruang di sekeliling tempat asal, bukan berdiri di belakang lawan */
+  if(!R.has(p)&&f!=='bina'||g==='DM'||g==='CM'){const n=(p.eo=p.eo||{x:0,y:0,t:0});if(n.t<MT.kick){n.t=MT.kick+rand(.45,.8);let bs=epRuang(p,x+n.x,(y+n.y)*d,c)+1.6,bb=null;const z1=2.5+z.bebas*5;for(const[a,e]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[.8,-.8],[-.8,-.8]]){const s1=epRuang(p,clamp(x+a*z1,-30.5,30.5),(y+e*z1*.8)*d,c)-Math.hypot(a,e)*.8;if(s1>bs){bs=s1;bb=[a*z1,e*z1*.8];}}if(bb){n.x=bb[0];n.y=bb[1];}}x=clamp(x+n.x,-30.5,30.5);y+=n.y;if(g!=='CB')y=Math.min(y,L-.7);}
+  epKeadaan(p,s,x,y*d,f==='balas'?7.6:f==='naik'?7.1:f==='akhir'?6.8:6.4);}
+ /* dua orang sokongan jangan bersilang jalan: tukar sasaran kalau lebih dekat */
+ for(let i=0;i<sok.length;i++)for(let j=i+1;j<sok.length;j++){const a=sok[i],e=sok[j],A=a.eT,E=e.eT;if(!A||!E||A.s!=='SOKONG'||E.s!=='SOKONG')continue;if(Math.hypot(A.x-a.x,A.y-a.y)+Math.hypot(E.x-e.x,E.y-e.y)>Math.hypot(E.x-a.x,E.y-a.y)+Math.hypot(A.x-e.x,A.y-e.y)+1){const x=A.x,y=A.y;A.x=E.x;A.y=E.y;E.x=x;E.y=y;}}
+ c.nk=0;epLari(c);}
+/* ---------- larian tanpa bola: dipilih ikut ruang, pembawa bola, garisan ofsaid dan peranan ---------- */
+const EPL={belakang:'LARI BELAKANG BEK',lengkung:'LARI MELENGKUNG',buta:'LARI SISI BUTA',pepenjuru:'LARI PEPENJURU',tindih:'OVERLAP',celah:'UNDERLAP',ketiga:'ORANG KETIGA',pendek:'DATANG AMBIL BOLA',dekat:'TIANG DEKAT',jauh:'TIANG JAUH',lewat:'MASUK LEWAT',balik:'TUNGGU TARIK BALIK',umpan:'LARIAN UMPAN',pantul:'BOLA PANTULAN'};
+function epLari(c){const{h,d,T,X,o,b,L,P,Q,f}=c;if(!o||o.i===0||MT.fly&&!MT.fly.roll&&MT.fly.by&&gpKum(MT.fly.tgt)!=='ST'||b<-27)return;if((EPS.rt[h]-=.22)>0)return;
+ const act=P.filter(p=>p.run),cap=clamp(4+(X.larian-1)+(T.ment-1>0?1:0),2,5);if(act.length>=cap)return;const K=typeof epTahap==='function'?epTahap(h):{lari:1};
+ const od=epDekat(o.x,o.y,1-h),muka=EPS.hy*d,vis=epA(o,'vis'),siap=od>1.9&&muka>-.35||f==='balas',bek=c.rest,sx=Math.sign(c.bx)||1,lb=Math.abs(o.x),U=[];let buka=null;
+ const add=(p,k,u,x,y,e)=>{U.push({p,k,u:u*(.6+(epRole(p).lr==null?.6:epRole(p).lr)*.5)*(p.sta<22?.4:p.sta<40?.75:1)*(.8+epA(p,'wr')/350)*K.lari+rand(0,.9),x:clamp(x,-30.5,30.5),y:clamp(y,-46,47.5),e});};
+ const lubang=x0=>{let bx=x0,bs=-9;const D=Q.filter(q=>q.y*d>L-9).map(q=>q.x);for(let k=-2;k<=2;k++){const x=clamp(x0+k*4.2,-27,27);let m=9;for(const q of D)m=Math.min(m,Math.abs(q-x));m-=Math.abs(k)*.55;if(m>bs){bs=m;bx=x;}}return[bx,bs];};
+ for(const p of P){if(p===o||p.run||p.act||bek.has(p)||(p.lrT||0)>MT.kick)continue;const g=gpKum(p),y=p.y*d,D=epJ(p,o),s=Math.sign(p.x)||1;
+  if(siap&&L<41&&/ST|W|AM|CM/.test(g)&&y>L-(g==='CM'?15:10)&&y<L+.3&&D<33&&D>6){const[gx,gs]=lubang(p.x+(g==='W'&&epRole(p).d?-s*6:0)),q=mtNear(p,1-h),buta=q&&(q.x-p.x)*(o.x-q.x)>0&&Math.abs(q.x-p.x)>1.2,rg=52-L;
+   let u=.95+gs*.24+(epA(p,'spr')-72)*.022+(vis-72)*.018+Math.min(rg,30)*.022+(buta?.4:0)-(D>25?.4:0);add(p,g==='W'&&Math.abs(gx)<Math.abs(p.x)-4?'pepenjuru':buta?'buta':g==='ST'&&y>L-2?'lengkung':'belakang',u,gx,L+13);}
+  if(g==='FB'&&s*o.x>4&&b>-12&&y<b+6&&y>b-20){const in_=lb<21;if(in_)add(p,'tindih',1.75+(o!==p&&gpKum(o)==='W'?.6:0)+(X.sayapb-1)*.6,s*29,b+13);else add(p,'celah',1.3+(epRole(p).d?.8:0)+(X.sayapb-1)*.5,s*15,b+12);}
+  if(/CM|AM|DM/.test(g)&&MT.lp&&MT.lp.by===p&&MT.kick-EPS.hT<1&&muka<.2&&b>-8)add(p,'ketiga',2.1,p.x*.7+o.x*.2,Math.min(47,b+12));
+  if(!siap&&od<2.6&&!act.some(q=>q.run.k==='pendek')&&(buka==null?buka=epBebas(o):buka)<2&&/AM|CM|DM|ST/.test(g)&&D>10&&D<24&&(g!=='ST'||/palsu|sokongan|sasaran|lengkap/.test(p.gp)))add(p,'pendek',2.2,o.x+(p.x-o.x)*.42,(o.y+(p.y-o.y)*.42)*d);
+  if(b>24&&lb>13&&y>18){const j=p.x*sx<0;if(g==='ST'||g==='W'&&j||p.gp==='bayang'||p.gp==='kedua'){const dk=!act.some(q=>q.run.k==='dekat');add(p,!j&&dk||g==='ST'&&dk&&Math.random()<.5?'dekat':'jauh',2.4,!j&&dk?sx*3.4:-sx*4.6,Math.min(L+1.2,!j&&dk?46.5:45));}
+   if(/CM|AM|DM/.test(g))add(p,/serbu|kotak|bayang/.test(p.gp)?'lewat':'balik',1.7,sx*rand(-2,7),rand(32,38));}
+  if(b>30&&lb<13&&/CM|AM/.test(g)&&y<36)add(p,'pantul',1,o.x*.4+rand(-5,5),36);}
+ if(!U.length){EPS.rt[h]=.25;return;}U.sort((a,b)=>b.u-a.u);const thr=f==='balas'?1:b>22?1.35:1.75;let n=0;
+ for(const r of U){if(r.u<thr||act.length+n>=cap||n>1)break;if(P.some(q=>q.run&&q!==r.p&&Math.hypot(q.run.x-r.x,q.run.y-r.y*d)<7))continue;epMulaLari(r.p,r.k,r.x,r.y*d,c);n++;
+  /* rakan di alur sebelah tarik bek ke arah lain */
+  if(/belakang|lengkung|buta/.test(r.k)&&Math.random()<.32&&act.length+n<cap){const u=P.find(q=>q!==r.p&&q!==o&&!q.run&&!bek.has(q)&&/ST|W|AM/.test(gpKum(q))&&epJ(q,r.p)<17);if(u){epMulaLari(u,'umpan',clamp(u.x+(u.x>r.x?9:-9),-30,30),u.y-d*4,c);n++;}}}
+ EPS.rt[h]=n?rand(.55,1.15)*[1.35,1,.75][T.tempo]*[1.5,1,.65][X.larian]:.3;}
+function epMulaLari(p,k,x,y,c){const j=Math.hypot(x-p.x,y-p.y);p.run={t:clamp(j/7.6+.5,1,2.9),x,y,k,t0:MT.kick,s:k==='lengkung'?(x>p.x?-1:1):0,cuai:Math.random()<.32-(epA(p,'pos')-70)*.006};p.lrT=MT.kick+rand(2.2,4.2);EPS.st[k]=(EPS.st[k]||0)+1;
+ /* pembawa bola yang nampak larian ambil keputusan lebih cepat */const o=MT.own;if(o&&o.h===p.h&&gyAuto(o)&&!o.gm&&!o.wg&&k!=='umpan'&&Math.random()<clamp(.45+(epA(o,'vis')-70)*.015,.2,.9))MT.decT=Math.min(MT.decT,rand(.3,.55));}
+
+/* ================= BERTAHAN ================= */
+const epSaiz=(p,q)=>{const a=Math.atan2(q.y-p.y,q.x-p.x);return[Math.cos(a),Math.sin(a)];};
+function epBlok(c){const X=c.X,T=c.T;let b=X.blok;if(b===4)b=T.press===2&&T.line>0?2:T.line===0||T.sty==='bus'?0:1;let s=0;for(const p of c.P)s+=p.sta;s/=Math.max(1,c.P.length);if(b>=2&&s<42)b=1;return b;}/* 0 rendah 1 sederhana 2 tinggi 3 tekan balik */
+function epTahan(c){const{h,d,T,X,o,b,P,Q}=c,K=typeof epTahap==='function'?epTahap(h):{tanda:1,tekan:1};const bl=epBlok(c),um=T.ment-1+(X.ultra||0),own=MT.own,bola=own||{x:c.bx,y:c.by,vx:0,vy:0},shp=h&&MT.shout&&MT.shout.k==='press';
+ const geg=MT.cp&&MT.cp.h===h||bl===3||T.sty==='geg'||T.press===2&&T.ment===2,f=c.f=c.u<(geg?4.4:2.8)&&b>-26?'hilang':bl>=2&&b>6?'tekan':bl===0||b<-15?'rendah':'sederhana';if(MT.cp&&MT.cp.h===h){MT.cp.t-=.22;if(MT.cp.t<=0)MT.cp=null;}
+ /* garisan belakang bergerak serentak: ikut bola, turun bila pembawa bebas berlari */
+ let DL=clamp(-25+b*.58+(T.line-1)*(T.line?5.5:4)+um*1.6+(f==='tekan'?4:0)-(bl===0?3:0),-43,-3);if(T.sty==='bus')DL=Math.min(DL,-36+Math.max(0,b)*.18);const od=own&&own.i>0?epDekat(own.x,own.y,h):9;if(own&&od>5.5&&b<14&&own.vy*d<-3)DL-=3;DL=Math.max(-45,Math.min(DL,b-(b<-30?1:3.5)));c.DL=c.DLs==null||c.u<.3?DL:lerp(c.DLs,DL,.6);c.DLs=c.DL;DL=c.DL;
+ const w=[.68,.76,.86][X.lebarT]*(f==='rendah'?.94:1),sisi=X.sisi||0;
+ for(const p of P){const k=epKod(p),z=EPZ[k],g=EPG[k],fx=fpos(p)[0]*d,r=p.gp||gpGaya(p);let y;const wr=(epA(p,'wr')-70)*.05;
+  if(g==='CB')y=DL+(r==='sapu'?-1.2:0);else if(g==='FB')y=DL+(b>12&&/WB/.test(k)?7:z.dl);
+  else{y=DL+z.dl+(r==='kerja'?-3:0)+(r==='jangkar'||r==='separuh'?-1.5:0)-(g==='W'||g==='AM'?wr:0)+(T.sty==='ctr'&&/ST|W/.test(g)?5:0)+(T.sty==='bus'?-z.dl*.16:0)+(f==='tekan'?z.dl*.12:0);if(g==='ST'||g==='AM')y=Math.min(y,Math.max(b+(g==='ST'?9:3),DL+20));else y=Math.min(y,Math.max(b-1.2,DL+5.5));if(g==='W'&&sisi&&Math.sign(fx)===sisi)y-=3;}
+  let x=fx*w+c.bx*(g==='ST'?.3:.42)+(g!=='CB'&&g!=='FB'?sisi*2:sisi);if(g==='CB')x=fx*.84+c.bx*.4;
+  p.ez=[clamp(x,-29,29),clamp(y,-46,40)];}
+ /* 1. penekan utama: masa sampai, bukan jarak semata-mata; tidak tinggalkan ruang kosong */
+ const depan={x:bola.x+(bola.vx||0)*.35,y:bola.y+(bola.vy||0)*.35},kwd=h&&KW.def&&KW.def.p&&!KW.def.p.out?KW.def.p:null;let nC=0;for(const p of P)if(gpKum(p)==='CB'&&p.y*d<b)nC++;
+ const S=P.filter(p=>!(p.act&&/fall|slide/.test(p.act.k))).map(p=>{const k=epKod(p),z=EPZ[k],g=EPG[k],D=Math.hypot(p.x-depan.x,p.y-depan.y),lepas=p.y*d>depan.y*d+1.2;let t=D/(6.6+(epA(p,'spr')-70)*.035)+(lepas?.35+Math.min(1.2,(p.y*d-depan.y*d)*.09):0)+(1-z.tekan)*.5+(b>-20?z.kosong*(g==='CB'?1.1:.5):z.kosong*.25)*(nC<2&&g==='CB'?1.6:1)-(epA(p,'agg')-70)*.006+(p.sta<25?.3:0);
+  if(g==='CB'&&p.gp==='halang'&&b<30)t-=.45;if(/rampas|rebut|tekan/.test(p.gp))t-=.3;if(p===c.pri)t-=.45;if(p===kwd)t-=9;return{p,t,D,g,lepas};}).sort((a,b)=>a.t-b.t);
+ let pri=S[0]?S[0].p:null;if(c.pri&&pri!==c.pri&&MT.kick-(c.pT||0)<.7&&P.includes(c.pri)&&!kwd&&epJ(c.pri,bola)<7&&c.pri.y*d<b+2)pri=c.pri;if(pri!==c.pri){c.pT=MT.kick;c.pri=pri;}
+ /* pencetus tekanan */
+ let cetus=0;if(own&&own.i>0&&own.h!==h){const muka=EPS.hy*d;if(own.tch>MT.kick)cetus=2;else if(muka>.35)cetus=1;else if(Math.abs(own.x)>26.5)cetus=1;else if(MT.lp&&MT.lp.to===own&&(own.y-MT.lp.by.y)*d>5&&MT.kick-EPS.hT<1.2)cetus=1;else if(epBebas(own)<2)cetus=1;}else if(MT.fly&&MT.fly.roll)cetus=2;
+ if(cetus&&(c.ct||0)<MT.kick-3&&Math.random()<(T.press===0?.25:T.press===1?.55:.85)*K.tekan)c.cx=MT.kick+rand(1.1,1.9),c.ct=MT.kick;
+ const serbu=(c.cx||0)>MT.kick||f==='hilang'&&geg||f==='tekan'||shp||b<-13&&!(b>-32&&c.P.filter(p=>p.y*d<b-1).length<3)||cetus===2,simpan=T.press===0&&!serbu&&b>6;
+ /* 2. pelindung */
+ let sec=null,bs=1e9;for(const a of S){if(a.p===pri||a.g==='ST'&&b<4)continue;const y=a.p.y*d;if(y>b+1.5)continue;const t=a.t+(a.g==='CB'&&gpKum(pri)==='CB'?1.8:a.g==='CB'?.7:0)-(a.p===c.sec?.4:0);if(t<bs){bs=t;sec=a.p;}}c.sec=sec;
+ const pg=pri?gpKum(pri):'',cv=pri&&(pg==='CB'||pg==='FB')&&b>-34;
+ /* 3. penyaring: berdiri di laluan bola kepada penyerang tengah yang paling bahaya */
+ let bah=null,bv=0;for(const q of Q){if(q===own||q.i===0)continue;const y=q.y*d,D=Math.hypot(q.x-bola.x,q.y-bola.y);if(y>b-3||Math.abs(q.x)>16||D>30||D<5)continue;const v=(30-D)*.03+(b-y)*.02-Math.abs(q.x)*.02+1;if(v>bv){bv=v;bah=q;}}
+ let scr=null;if(bah){bs=1e9;for(const p of P){const g=gpKum(p);if(p===pri||p===sec||!/DM|CM|AM/.test(g))continue;const px=bah.x+(bola.x-bah.x)*.36,py=bah.y+(bola.y-bah.y)*.36,D=Math.hypot(p.x-px,p.y-py)-(g==='DM'?3:0)-(p===c.scr?2:0);if(D<bs&&D<16){bs=D;scr=p;}}}c.scr=scr;c.bah=bah;
+ /* 4. penandaan: setiap penyerang bahaya seorang penjaga, dan setiap penjaga seorang penyerang */
+ const A=Q.filter(q=>q!==own&&q.i>0).map(q=>{const y=q.y*d,gl=Math.hypot(q.x,52+y);return{q,y,b:(q.run?14:0)+60-gl-Math.max(0,y-b)*1.3};}).filter(a=>a.y<Math.max(b+(f==='tekan'?16:f==='hilang'?11:7),DL+14)).sort((a,b)=>b.b-a.b),guna=new Set([pri]);if(b>-24)guna.add(sec);c.tanda=new Map();
+ for(const a of A){let m=null,ms=14.5;for(const p of P){if(guna.has(p)||p===scr&&a.q!==bah)continue;const g=gpKum(p);if(g==='ST'&&f!=='tekan')continue;const D=Math.hypot(p.ez[0]-a.q.x,p.ez[1]*d-a.q.y)*.65+Math.hypot(p.x-a.q.x,p.y-a.q.y)*.35-(p.em===a.q?2.4:0)+(1-EPZ[epKod(p)].tanda)*3+(cv&&g==='CB'?1:0);if(D<ms){ms=D;m=p;}}if(m){guna.add(m);c.tanda.set(m,a.q);}}
+ /* 5. tetapkan keadaan */
+ for(const p of P){const g=gpKum(p),z=p.ez,q=c.tanda.get(p)||null;p.em=q;let x=z[0],y=z[1];
+  if(p===pri&&!simpan){epKeadaan(p,serbu?'TEKAN':'BENDUNG',null,null,serbu?7.5:6.6,bola);continue;}
+  if(p===pri){epKeadaan(p,'BENDUNG',null,null,5.8,bola);continue;}
+  if(p===sec&&!(q&&b<-24)){epKeadaan(p,'LINDUNG',null,null,7,bola);continue;}
+  /* seorang bek keluar: yang lain rapatkan ruang, jangkar turun mengisi */
+  let s='BENTUK',v=5.9;if(cv&&(g==='CB'||g==='FB')){x+=(pri.ez[0]-x)*.26;s='TUTUP';}else if(cv&&g==='DM'&&pg==='CB'){x=lerp(x,pri.ez[0],.7);y=Math.max(DL+2.5,y-5);s='TUTUP';}
+  if(p===scr&&bah){epKeadaan(p,'SARING',null,null,6.8,bah);p.eT.zx=x;p.eT.zy=y;continue;}
+  if(q){const bhy=clamp((g==='CB'||g==='FB'?.58:.42)+(b<-14?.24:0)+(q.run?.4:0)+(q.y*d<-26?.15:0)+(f==='tekan'||f==='hilang'&&geg&&epJ(q,bola)<15?.35:0)+(epA(p,'mrk')-72)*.006,.2,1)*K.tanda;epKeadaan(p,'TANDA',x,y*d,q.run||f==='hilang'?7.6:6.3,q);p.eT.w=bhy;continue;}
+  const jh=Math.hypot(x-p.x,y*d-p.y),balik=p.y*d>y+7&&b<p.y*d+3;epKeadaan(p,balik?'BALIK':s,x,y*d,balik?7.7*(.9+epA(p,'wr')/700):jh>9?6.8:v);}}
+/* berapa pilihan hantaran mudah yang ada pada pembawa bola */
+function epBebas(o){let n=0;for(const q of EPS.P[o.h]){if(q===o)continue;const D=epJ(q,o);if(D<5||D>24)continue;if(epDekat(q.x,q.y,1-o.h)>2.6&&epLaluan(o.x,o.y,q.x,q.y,o.h)>1.5)n++;}return n;}
+
+/* ================= TARGET SETIAP PEMAIN, setiap langkah ================= */
+function epT(p,dt,own,att){const E=p.eT,h=p.h,d=h?1:-1,A=EPS;if(!E||!E.s)return false;const has=h===att,C=EPS.t[h];
+ if(has&&p.run){const R=p.run;R.t-=dt;if(E.s!=='LARI'){E.s='LARI';E.at=MT.kick;}E.k=R.k;const L=offLine(h),y=p.y*d,ry=R.y*d,mine=MT.fly&&MT.fly.tgt===p;let tx=R.x,ty=R.y,v=8.3;
+  if(R.k==='umpan'||R.k==='pendek'||R.k==='balik')v=7;else if(R.k==='lewat')v=MT.kick-R.t0<.45?5.6:8;
+  if(R.k==='lengkung'){const u=clamp((MT.kick-R.t0)/.75,0,1);if(u<1){tx=p.x+R.s*-6;ty=Math.min(L-.6,y+1.5)*d;v=6.8;}}
+  if(R.k==='tindih'&&Math.abs(p.x)<27)ty=(y+4)*d+(R.y-p.y)*.25;
+  /* jangan masuk ofsaid sebelum bola dilepaskan */
+  if(!mine&&!R.cuai&&!MT.s12&&ry>L-.5&&y>L-1.1){ty=(L-(y>L-.4?1.6:.7))*d;tx=p.x+clamp(R.x-p.x,-5,5);v=5.6;}
+  if(R.t<=0||Math.hypot(R.x-p.x,R.y-p.y)<1&&!mine)p.run=null;A.x=tx;A.y=ty;A.s=v;E.x=R.x;E.y=R.y;return true;}
+ if(!has&&p.run)p.run=null;
+ const q=E.q,gs=(o,r)=>{const gx=-o.x,gy=-52*d-o.y,L=Math.hypot(gx,gy)||1;return[o.x+gx/L*r,o.y+gy/L*r];};
+ switch(E.s){
+ case'TEKAN':case'BENDUNG':{const o=own&&own.h!==h?own:null,b=o||MT.ball,vx=o?o.vx:0,vy=o?o.vy:0,D=Math.hypot(b.x-p.x,b.y-p.y),r=E.s==='TEKAN'?(D<3&&o&&!(o.tch>MT.kick)&&(p.jk||0)>MT.kick?1.75:.95):clamp(D*.45,2.3,3.8);const t=gs({x:b.x+vx*Math.min(.45,D*.06),y:b.y+vy*Math.min(.45,D*.06)},r);A.x=t[0];A.y=t[1];A.s=D<4?E.v*.94:E.v;return true;}
+ case'LINDUNG':{const o=own||MT.ball,t=gs(o,o.y*d<-30?3.6:5.4);t[0]+=clamp(-o.x*.1,-2.4,2.4);const by=o.y*d,z=p.ez;if(z&&gpKum(p)==='CB'&&by>-10){A.x=lerp(z[0],t[0],.4);A.y=lerp(z[1]*d,t[1],.35);}else{A.x=t[0];A.y=t[1];}A.s=6.9;return true;}
+ case'SARING':{const o=own||MT.ball;A.x=lerp(E.zx,q.x+(o.x-q.x)*.36,.72);A.y=lerp(E.zy*d,q.y+(o.y-q.y)*.36,.62);A.s=6.8;return true;}
+ case'TANDA':{const lr=q.run&&q.y*d<(C.DL||-20)+9,w=lr?Math.max(E.w,.9):E.w,t=gs({x:q.x+q.vx*.25,y:q.y+q.vy*.25},lr?1.7:1.3);let x=lerp(E.x,t[0],w),y=lerp(E.y,t[1],w);const g=gpKum(p);if((g==='CB'||g==='FB')&&!lr&&y*d<C.DL-2.2&&MT.ball.y*d>-30)y=(C.DL-2.2)*d;A.x=x;A.y=y;A.s=lr?8.2:E.v;return true;}
+ case'BOLA':return false;
+ default:{if(E.x==null)return false;let x=E.x,y=E.y,px=0,py=0;const D=Math.hypot(x-p.x,y-p.y);
+  /* jangan berhimpit dengan rakan sendiri */
+  if(p.i)for(const m of A.P[h]){if(m===p)continue;const X=p.x-m.x,Y=p.y-m.y,q=X*X+Y*Y;if(q<25){const l=Math.sqrt(q)||.1,k=(5-l)*1.1;px+=X/l*k;py+=Y/l*k;}}
+  if(px||py){const m=Math.min(D,6)/(D||1);x=p.x+(x-p.x)*m+px;y=p.y+(y-p.y)*m+py;}
+  A.x=x;A.y=y;A.s=Math.min(D>9?Math.max(E.v,7.4):E.v,2.6+D*.7);return true;}}}
+/* ================= KEPUTUSAN: hantaran, sentuhan pertama, bola di kaki, rembatan, tekel, penjaga gol ================= */
+const epN=()=>Math.random()+Math.random()+Math.random()-1.5;
+/* kebarangkalian dipintas: bandingkan masa bola sampai dengan masa lawan sampai pada laluan itu */
+function epPintas(p,x,y,v,tinggi){let r=0;const dx=x-p.x,dy=y-p.y,D=Math.hypot(dx,dy)||1;for(const o of EPS.P[1-p.h]){if(o.act&&/fall|slide/.test(o.act.k))continue;const u=((o.x-p.x)*dx+(o.y-p.y)*dy)/(D*D);if(u<.08||u>1.12)continue;if(tinggi&&u<.8)continue;const uu=Math.min(1,u),px=p.x+dx*uu,py=p.y+dy*uu,w=Math.hypot(o.x+o.vx*.2-px,o.y+o.vy*.2-py),tb=.16+D*uu/v,to=.24+Math.max(0,w-1)/7.3-(epA(o,'ant')-72)*.003,k=clamp(.5+(tb-to)*1.7,0,.95);if(k>r)r=k;}return r;}
+/* kedudukan rakan bila bola tiba */
+function epTiba(q,t){const R=q.run;if(!R||!(R.t>0))return[q.x+q.vx*Math.min(t,.9)*.55,q.y+q.vy*Math.min(t,.9)*.55];const dx=R.x-q.x,dy=R.y-q.y,D=Math.hypot(dx,dy)||1,m=Math.min(D,8*t*gyL(q)+.6);return[q.x+dx/D*m,q.y+dy/D*m];}
+/* markah tambahan bagi hantaran: risiko, badan, kaki, tekanan, nilai serangan, personaliti */
+function epHantar(p,q,dir,tx,ty,dd){const P=epP(p),h=p.h,T=MT.T[h],X=epX(h),tg=dd>(SPF(h).loft||26),r=epPintas(p,tx,ty,24,tg),b=p.y*dir,fw=(ty-p.y)*dir,bh=b<-15?1.5:b<12?1.1:.8,rk=clamp(1.15-P.r*.6-(T.ment-1)*.12-(X.ultra||0)*.12,.55,1.6);let s=-r*r*30*bh*rk;
+ const c=((tx-p.x)*EPS.hx+(ty-p.y)*EPS.hy)/(dd||1);if(EPS.ho===p&&c<-.3)s-=(-c-.3)*6*(1.3-epA(p,'agi')/140);
+ s+=P.h*4+(X.bina-1)*(fw>0?Math.min(6,fw*.22):-1)*.7+(X.bina===4&&tg&&fw>10?6:0);if(fw>2&&b<36)s+=Math.min(16,fw)*.26*(1-r);if(q.run&&fw>0)s+=(epA(p,'vis')-72)*.16+P.r*6;if(b>-30&&q.i>0&&gpKum(q)==='CB'&&fw<-6)s-=4;return s;}
+const epBunyi=p=>{const o=EPS.on?1:0;if(!o)return 6;const K=epTahap(p.h),od=epDekat(p.x,p.y,1-p.h);return clamp((6.6-(epA(p,'dec')-70)*.09+(od<2?1.6-(epA(p,'com')-70)*.03:0))*K.bu/epBiasa(p),2,14);};
+/* ralat hantaran: jarak, teknik, tekanan, sudut badan, kaki lemah, penat */
+function epRalat(F){const p=F.by;if(!EPS.on||!p||p.i==null||F.er||F.roll||F.mud)return;F.er=1;const dx=F.to.x-F.from.x,dy=F.to.y-F.from.y,D=Math.hypot(dx,dy);if(D<3)return;const us=p.h&&kwOn()&&kwAct(),sk=F.cross?epA(p,'crs'):D>22?epA(p,'lpa'):epA(p,'spa'),od=epDekat(p.x,p.y,1-p.h),K=epTahap(p.h);
+ const f=Math.atan2(EPS.hx,EPS.hy),a=Math.atan2(dx,dy);let j=Math.abs(a-f);if(j>Math.PI)j=2*Math.PI-j;const kiri=t6Kiri(p),sisi=(dx*EPS.hy-dy*EPS.hx)*(kiri?1:-1)>0,wf=j>.7&&!sisi?1+(5-epA(p,'wf'))*.07:1;
+ let sg=(.25+D*.034)*clamp(1.75-(sk-48)/52,.5,1.8)*(od<1.7?1.35-(epA(p,'com')-70)*.006:1)*(1+Math.max(0,j-1.1)*.22)*wf*(1+(1-fit(p))*.8)*(us?.55:K.er);if(p.i===0)sg*=.8;const n=epN()*sg*1.5,m=epN()*sg*1.3;F.to.x=clamp(F.to.x-dy/D*n+dx/D*m*.7,-33.5,33.5);F.to.y=clamp(F.to.y+dx/D*n+dy/D*m*.7,-50,50);F.sg=sg;
+ if(F.ic&&Math.random()<clamp((74-epA(F.ic.o,'itc'))*.012,0,.35))F.ic=null;}
+{const _h=htSemak;htSemak=function(F){const a=!F.sm,r=_h(F);if(a&&F.sm)try{epRalat(F);if(MT.fly===F&&F.cross)epSekatLintang(F);}catch(e){console.warn('ralat',e);}return r;};}
+/* ---------- sentuhan pertama ---------- */
+function epSentuh(F,q){if(!EPS.on||F.roll||F.cross||F.fin||q!==F.tgt||q.i===0||MT.spd>4)return false;const D=Math.hypot(F.to.x-F.from.x,F.to.y-F.from.y),v=D/Math.max(.2,F.dur),od=epDekat(q.x,q.y,1-q.h),A=epSf(q),us=q.h&&kwOn()&&kwAct(),jr=epJ(q,MT.ball),K=epTahap(q.h);
+ const lari=Math.hypot(q.vx,q.vy),sukar=(v-20)*.012+(F.h>1.3?.1:0)+(od<1.8?.13-(A.com-70)*.004:od<3?.05:0)+(lari>7?.05:0)+Math.max(0,jr-.8)*.05+(1-fit(q))*.35,e=clamp(.055+sukar-(A.ctl*.65+A.rea*.35-70)*.0085,.004,.5)*(us?.5:K.er);const r=Math.random();EPS.st.terima=(EPS.st.terima||0)+1;
+ if(r<e*.42){/* terlepas jauh: bola bebas */const dx=F.to.x-F.from.x,dy=F.to.y-F.from.y,L=Math.hypot(dx,dy)||1,j=epN()*.9,cx=dx/L*Math.cos(j)-dy/L*Math.sin(j),cy=dx/L*Math.sin(j)+dy/L*Math.cos(j),B=MT.ball,sp=rand(4.2,6.6);MT.own=null;q.run=null;MT.fly={from:{x:B.x,y:B.y},to:{x:clamp(B.x+cx*sp*.2,-33,33),y:clamp(B.y+cy*sp*.2,-50.5,50.5)},t:0,dur:.2,h:.1,tgt:q,team:q.h,cross:false,by:F.by,roll:1,v:sp,o2:mtNear(B,1-q.h),kj:{x:clamp(B.x+cx*sp*.5,-33,33),y:clamp(B.y+cy*sp*.5,-50.5,50.5)},sm:1};EPS.st.lepas=(EPS.st.lepas||0)+1;mtLog('Sentuhan pertama '+q.name+' terlepas!',gyCol(1-q.h));return true;}
+ if(r<e){q.tch=MT.kick+.75;EPS.st.berat=(EPS.st.berat||0)+1;}
+ return false;}
+/* ---------- bola di kaki: setiap sentuhan menolak bola ke depan, bukan dilekat ---------- */
+function epBola(p,dt,B){const s=Math.hypot(p.vx,p.vy);p.eb=(p.eb||0)+dt;const pec=s>7.4,T=pec?.58:s>3?.44:.7,u=(p.eb%T)/T,A=epSf(p),k=clamp(1.35-(A.ctl-55)/62,.62,1.4),amp=(pec?1.25:s>3?.62:.14)*k+(p.tch>MT.kick?.95:0),dp=.42+amp*Math.sin(Math.PI*Math.pow(u,.72));let hx=EPS.hx,hy=EPS.hy;if(s<1.2||EPS.ho!==p){hx=0;hy=p.h?1:-1;}const n=Math.hypot(hx,hy)||1;hx/=n;hy/=n;p.ex=dp;htKaki(B,p.x+hx*dp+hy*p.lf*.3,p.y+hy*dp-hx*p.lf*.3,dt);}
+/* ---------- tekel: jarak ke bola, sudut, momentum, pendedahan bola, sokongan di belakang ---------- */
+const EPK={mul:1,ok:.68,faul:1,sl:.4};
+function epTekel(d,o,dt){EPK.mul=1;EPK.ok=.68;EPK.faul=1;EPK.sl=.4;if(!EPS.on)return 1;const dir=o.h?1:-1,A=epSf(d),O=epSf(o),B=MT.ball,db=Math.hypot(B.x-d.x,B.y-d.y),dp=Math.hypot(o.x-d.x,o.y-d.y)||1,a=((d.x-o.x)*EPS.hx+(d.y-o.y)*EPS.hy)/dp,C=EPS.t[d.h],P=epP(d),K=epTahap(d.h),ex=(o.ex||.6)+(o.tch>MT.kick?.7:0),us=o.h&&kwOn()&&kwAct();
+ const cov=C&&C.sec&&C.sec!==d&&epJ(C.sec,o)<8.5,bah=o.y*dir>30;/* baling diri hanya bila perlu */
+ if(d!==(C&&C.pri)&&d!==(C&&C.sec)&&db>1.35)return 0;
+ let m=(db<1?1.5:db<1.6?1:.5)*(.6+ex*.62)*(a>.25?1:a>-.35?1.1:.42)*(1+(A.stk*.6+A.ant*.4-O.dri*.5-O.bal*.25-O.agi*.25)/60)*(1+(A.agg-70)*.008+P.k*.5)*(cov?1.15:bah?1:.62)*K.tk;if(d.yc)m*=.72;
+ if((d.jk||0)<MT.kick&&m<.75&&Math.random()<.4)d.jk=MT.kick+rand(.5,1.1);/* tahan dulu, tunggu bola terdedah */
+ EPK.ok=clamp(.62+(A.stk-O.dri)/150+(ex-.7)*.16-(a<-.35?.2:0)+(A.str-O.bal)/260,.28,.9);EPK.faul=clamp((a<-.35?2.1:a<.25?1.05:.72)*(1+(A.agg-A.dis)*.008)*(1+(1-fit(d))*.9)*(db>1.5?1.25:.9),.4,3);EPK.sl=clamp(.16+(db>1.4?.22:0)+(a<.1?.1:0)+(A.slk-72)*.008+(bah?-.08:0),.05,.6);return EPK.mul=clamp(m,.05,2.6)*(us?.85:1);}
+/* hasil tekel: kadang-kadang bola terpelanting dan jadi rebutan */
+function epPantul(d,o){if(!EPS.on||Math.random()>clamp(.34-(epA(d,'stk')-72)*.008,.1,.5))return false;const B=MT.ball,tp=Math.abs(o.x)>24&&Math.random()<.6,a=tp?(o.x>0?0:Math.PI)+epN()*.5:Math.atan2(B.y-d.y,B.x-d.x)+epN()*.9,v=tp?rand(9,13):rand(5,8.2);act(o,'fall',.5);MT.own=null;epGolek(B,a,v,d.h,d);EPS.st.pantul=(EPS.st.pantul||0)+1;mtLog('Bola terpelanting dari tekel '+d.name,gyCol(d.h));return true;}
+function epGolek(B,a,v,h,by){const c=Math.cos(a),s=Math.sin(a),kj={x:clamp(B.x+c*v*.55,-33,33),y:clamp(B.y+s*v*.55,-50.5,50.5)};MT.own=null;MT.fly={from:{x:B.x,y:B.y},to:{x:clamp(B.x+c*v*.2,-33,33),y:clamp(B.y+s*v*.2,-50.5,50.5)},t:0,dur:.2,h:.15,tgt:mtNear(kj,h),team:h,cross:false,by:by||null,roll:1,v,o2:mtNear(kj,1-h),kj,sm:1};}
+/* ---------- rembat: nilai peluang sebenar, bukan sekadar jarak ---------- */
+function epNilai(p,dir,n,A,D){const S=epSf(p),od=epDekat(p.x,p.y,1-p.h),gk=MT.pl.find(o=>o.h!==p.h&&o.i===0),c=EPS.ho===p?EPS.hy*dir:1,kiri=t6Kiri(p),lemah=(p.x>0)===kiri&&Math.abs(p.x)>5;
+ return clamp(1.12*Math.exp(-Math.max(0,D-5)/(9.2+(S.lsh-70)*.07))*Math.min(1,A/32)*Math.pow(.62,n)*(od<1.6?.74+(S.com-70)*.006:1)*(c<-.2?.55:1)*(lemah?1-(5-S.wf)*.05:1)*clamp(1+(S.fin-72)/110,.7,1.3)*(gk&&!gk.out&&Math.abs(gk.x)>2.4?1.25:1),0,.97);}
+function epTembakK(p,dir,n,A,D){const v=epNilai(p,dir,n,A,D),P=epP(p),X=epX(p.h),K=epTahap(p.h);let alt=0;for(const q of EPS.P[p.h]){if(q===p)continue;const d=epJ(p,q);if(d<4||d>20||q.y*dir>offLine(p.h)+.3&&q.y*dir>p.y*dir)continue;const Dq=otJarak(q,dir);if(Dq>21)continue;const nv=epNilai(q,dir,otHadang(q,dir).length,otSudut(q,dir),Dq)*(1-epPintas(p,q.x,q.y,25,false));if(nv>alt)alt=nv;}
+ p.nv=v;p.na=alt;const thr=.09-P.t*.12-(p.gp==='tembak'?.03:0)+(MT.T[p.h].sty==='pos'?.03:0)-(MT.min>80&&((MT.hs-MT.as)*(p.h?1:-1))<0?.03:0)+Math.max(0,alt*(.82+P.h*.3)-v)*.75,k=1/(1+Math.exp(-(v-thr)/(.028*K.bu)));return k*.97;}
+/* rembatan disekat badan bek: bola terpelanting dan terus dimainkan */
+function epSekat(p,dir){if(!EPS.on||onlineM()||p.h&&kwOn()&&kwAct())return false;const L=otHadang(p,dir).filter(o=>o.d<5.5);if(!L.length)return false;const o=L[0].o,c=clamp(.2+(epA(o,'awr')-72)*.008+(L.length-1)*.08+(L[0].d<2.4?.1:0),.06,.45);if(Math.random()>c)return false;const S=MT.st;S.sh[p.h?0:1]++;p.sht++;try{shotAdd(p.h,p.x,p.y,xgAt(p,'foot'),'m',p.name);}catch(e){}act(p,'kick',.4);act(o,'tackle',.45);sfx.kick(.6,0);MT.ball.x=lerp(p.x,o.x,.8);MT.ball.y=lerp(p.y,o.y,.8);const a=Math.atan2(p.y-o.y,p.x-o.x)+epN()*1.6;epGolek(MT.ball,a,rand(6,10.5),o.h,o);EPS.st.sekat=(EPS.st.sekat||0)+1;MT.cd=Math.max(MT.cd,1.2);mtLog(o.name+' sekat rembatan '+p.name+'!',gyCol(o.h));if((CRW.side()===1)===(p.h===1))crowdVoice('o',.9,.32,1);return true;}
+/* ---------- bawa bola: ruang di depan menentukan laju, arah dan bila perlu lindung bola ---------- */
+function epBawa(p,d,tx,ty,sp,op){if(!EPS.on||p.wg||p.gm)return null;const P=epP(p),b=p.y*d,od=op?epJ(op,p):9;if((p.dv||0)<MT.kick||!p.dvA){p.dv=MT.kick+rand(.3,.5);let bs=-1e9;for(let i=-3;i<=3;i++){const a=i*.42,X=p.x+Math.sin(a)*7.5,Y=p.y+Math.cos(a)*7.5*d;if(Math.abs(X)>31.5)continue;let m=9;for(const o of EPS.P[1-p.h]){const u=clamp(((o.x-p.x)*(X-p.x)+(o.y-p.y)*(Y-p.y))/56,0,1),w=Math.hypot(o.x+o.vx*.3-p.x-(X-p.x)*u,o.y+o.vy*.3-p.y-(Y-p.y)*u);if(w<m)m=w;}
+   const s=Math.min(6,m)*1.5+Math.cos(a)*(4+P.b*3)-(b>26?Math.abs(X)*.16:0)-Math.abs(i)*.25+(p.dvA===a?1:0);if(s>bs){bs=s;p.dvB=a;p.dvM=m;}}p.dvA=p.dvB;}
+ const a=p.dvA,m=p.dvM||4;let v=m>5.5?7.5:m>3.5?6.6:5.4;
+ /* tertekan dari depan tanpa pilihan: lindungi bola */
+ if(od<2.1&&m<2.2&&op&&(op.y-p.y)*d>-.6&&epA(p,'str')>62){p.ld=MT.kick+.4;}if((p.ld||0)>MT.kick&&op){const L=od||1;return[p.x+(p.x-op.x)/L*4,p.y+(p.y-op.y)/L*4,3.6];}
+ if(p.clr&&b>-22)v=Math.max(v,7.7);return[p.x+Math.sin(a)*8,p.y+Math.cos(a)*8*d,v];}
+
+/* ================= PENJAGA GOL ================= */
+function epGK(p,dt,own,att){const h=p.h,d=h?1:-1,B=MT.ball,F=MT.fly,b=B.y*d,A=epSf(p),r=gpGaya(p),S=EPS;
+ /* bola di belakang garisan: keluar hanya bila dia pasti sampai dahulu */
+ const kj=F&&(F.kj||F.to);p.rs=p.rs||0;if(F&&F.team!==h&&!F.cross&&kj&&kj.y*d<-22){const D=Math.hypot(kj.x-p.x,kj.y-p.y),t=D/7.4+.18-(A.rus-72)*.005,q=mtNear(kj,1-h),tq=q?Math.max(F.roll?0:F.dur-F.t,Math.hypot(q.x-kj.x,q.y-kj.y)/7.8):9,lim=r==='sapu'?-24:-33;if(kj.y*d<lim&&t<tq-.12&&D<(r==='sapu'?22:14)&&Math.abs(kj.x)<20){p.rs=MT.kick+.5;p.rx=kj.x;p.ry=kj.y;if(!F.gkr){F.gkr=1;S.st.keluar=(S.st.keluar||0)+1;}}}
+ if(p.rs>MT.kick&&(!own||own===p)){epKeadaan(p,'KEJAR',p.rx,p.ry,8);S.x=p.rx;S.y=p.ry;S.s=8;return true;}
+ const gx=-B.x,gy=-52-b,L=Math.hypot(B.x,52+b)||1;let out=clamp(L*.075,1,4.6)*(1+(A.psn-72)*.004);
+ if(h===att){out=r==='sapu'?clamp((b+50)*.2,4,14):r==='bola'?clamp((b+50)*.13,3,10):clamp((b+50)*.09,2.5,7);epKeadaan(p,'JAGA',clamp(B.x*.12,-4,4),(-52+out)*d,3.6);}
+ else{const o=own;if(o&&b<-22&&otHadang(o,-d).length===0&&L<24)out=clamp(L*.27,2,6.2);else if(b>0)out=r==='sapu'?clamp(3+b*.24,4,12):clamp(3+b*.1,3,6.5);const k=out/L;epKeadaan(p,'JAGA',B.x*k,(-52+(52+b)*k)*d,5.4);}
+ /* kekalkan jarak pada garisan gol: tak lebih lebar dari tiang */
+ const E=p.eT;S.x=clamp(E.x,-4.2,4.2);S.y=clamp(E.y*d,-51,-37)*d;const D=Math.hypot(S.x-p.x,S.y-p.y);S.s=Math.min(E.v,1.4+D*1.7);return true;}
+/* penjaga gol mengambil bola bergolek dan hantaran lintang yang berada dalam capaian */
+{const _s=htSampai;htSampai=function(F){if(EPS.on&&!F.roll&&Math.abs(MT.ball.x)>32.9&&MT.ball.z<2)return null;if(EPS.on&&(F.roll||F.cross||F.gkr)){const B=MT.ball,g=MT.pl.find(p=>p.i===0&&!p.out&&B.y*(p.h?1:-1)<-32&&Math.hypot(p.x-B.x,p.y-B.y)<(F.cross?2.7:1.7)&&!(p.act&&/fall/.test(p.act.k)));if(g&&(F.team!==g.h||F.roll)){const c=F.cross?clamp(.5+(epA(g,'han')*.5+epA(g,'rus')*.5-72)*.014,.15,.85):.96;if(!F.gkc){F.gkc=1;if(Math.random()<c){g.rs=0;F.fin=null;EPS.st.gkambil=(EPS.st.gkambil||0)+1;mtLog(g.name+(F.cross?' tangkap hantaran lintang':' keluar sapu bahaya'),gyCol(g.h));return g;}}}}return _s.apply(this,arguments);};}
+/* selepas bola dirampas: paling banyak tiga orang meluru, seorang di setiap alur */
+{const _g=gain;gain=function(p){const r=_g.apply(this,arguments);if(EPS.on&&MT.ctr&&MT.ctr.h===p.h){const d=p.h?1:-1,R=MT.pl.filter(q=>q.h===p.h&&q.run&&q!==p).sort((a,b)=>b.y*d-a.y*d),L=offLine(p.h),al=[-15,4,17].sort(()=>Math.random()-.5),u=new Set();R.forEach((q,i)=>{if(i>2){q.run=null;return;}let bx=al[0],bd=99;for(const x of al)if(!u.has(x)&&Math.abs(x-q.x)<bd){bd=Math.abs(x-q.x);bx=x;}u.add(bx);q.run.x=lerp(q.x,bx,.7);q.run.y=clamp(Math.max(L+10,q.y*d+14),-40,47)*d;q.run.k='belakang';q.run.t0=MT.kick;q.run.t=Math.max(q.run.t,2.2);});}return r;};}
+/* sapuan kecemasan: bek tertekan dekat gol sendiri tak main hantaran berisiko */
+{const _p=mtPass;mtPass=function(p,f){const d=p&&p.h?1:-1;if(EPS.on&&!f&&p&&p.i>0&&MT.own===p&&p.y*d<-31&&Math.abs(p.x)<21&&gyAuto(p)){const od=epDekat(p.x,p.y,1-p.h);if(od<2.6&&Math.random()<clamp(.5+(2.2-od)*.25-(epA(p,'com')-70)*.012-(MT.T[p.h].sty==='pos'?.25:0),.05,.85)){epSapu(p,d);return;}}return _p.apply(this,arguments);};}
+function epSapu(p,d){const tepi=Math.abs(p.x)>11&&Math.random()<.5,s=Math.sign(p.x)||1,x=tepi?s*33.5:clamp(p.x+epN()*16,-28,28),y=d*(p.y*d+(tepi?rand(8,18):rand(26,44))),t=mtNear({x,y},p.h),B=MT.ball,D=Math.hypot(x-p.x,y-p.y);act(p,'kick',.4);sfx.kick(.7,0);MT.own=null;MT.fly={from:{x:B.x,y:B.y},to:{x,y:clamp(y,-49,49)},t:0,dur:.35+D/24,h:clamp(D*.13,1.6,5),tgt:t,team:p.h,cross:false,by:p,sm:1,er:1,gyd:1,o2:mtNear({x,y},1-p.h)};if(MT.A){MT.A.pa[p.h?0:1]++;p.pA++;}EPS.st.sapu=(EPS.st.sapu||0)+1;mtLog(p.name+' sapu keluar!',gyCol(p.h));}
+/* hantaran lintang disekat bek yang rapat: bola keluar ke tepi atau garisan gol */
+function epSekatLintang(F){const p=F.by;if(!EPS.on||!p||p.i==null||F.skl||MT.ph!=='play'||p.h&&kwOn()&&kwAct())return;F.skl=1;const d=F.team?1:-1;if(F.from.y*d>50.5)return;const o=mtNear(p,1-p.h);if(!o||o.act)return;const dx=F.to.x-F.from.x,dy=F.to.y-F.from.y,L=Math.hypot(dx,dy)||1,D=Math.hypot(o.x-F.from.x,o.y-F.from.y),a=((o.x-F.from.x)*dx+(o.y-F.from.y)*dy)/(L*(D||1));if(D>2.5||a<.15)return;if(Math.random()>clamp(.3+(epA(o,'awr')-epA(p,'crs'))*.008+(1.6-D)*.12,.08,.55))return;const B=MT.ball,s=Math.sign(p.x)||1,tepi=Math.random()<.55;act(o,'tackle',.45);B.x=lerp(F.from.x,o.x,.7);B.y=lerp(F.from.y,o.y,.7);epGolek(B,tepi?Math.atan2(d*rand(-.4,.7),s):Math.atan2(d,s*rand(.1,.9)),rand(10,14),o.h,o);EPS.st.sekatlintang=(EPS.st.sekatlintang||0)+1;mtLog(o.name+' sekat lintangan '+p.name,gyCol(o.h));}
+/* ================= PILIH PEMAIN, TAKTIK LANJUTAN, TAHAP SUSAH, CPU MENYESUAIKAN DIRI, PAPARAN DEBUG ================= */
+/* pemain bertahan yang dipilih bila awak ketuk: masa sampai, arah lari, tanggungjawab; bukan semata-mata paling dekat */
+function epPilih(t,k){if(!EPS.on)return mtNear(t,1);const o=MT.own&&MT.own.h===0?MT.own:null,C=EPS.t[1];let b=null,bs=1e9;for(const p of MT.pl){if(p.h!==1||p.i===0||p.out||p.act&&/fall|slide/.test(p.act.k))continue;const X=t.x+(o&&k!=='lari'?o.vx*.35:0)-p.x,Y=t.y+(o&&k!=='lari'?o.vy*.35:0)-p.y,D=Math.hypot(X,Y),ke=D>.5?(p.vx*X+p.vy*Y)/D:0;let s=D/(7.4*gyL(p))-ke*.045+(o&&p.y>o.y+1?.45:0)+(o&&k!=='lari'&&gpKum(p)==='CB'&&o.y>-18?.35:0);if(C&&p===C.pri)s-=.18;if(s<bs){bs=s;b=p;}}return b;}
+/* ---------- taktik lanjutan ---------- */
+const EPV={bina:['PERLAHAN','SEIMBANG','PANTAS','TERUS','BOLA PANJANG'],blok:['BLOK RENDAH','BLOK SEDERHANA','TEKAN TINGGI','TEKAN BALIK','IKUT ARAHAN'],sayapb:['KEKAL','SEIMBANG','NAIK'],kotak:['DUA ORANG','TIGA ORANG','RAMAI'],larian:['KURANG','BIASA','KERAP'],lebarT:['SEMPIT','BIASA','LEBAR']},EPVN={bina:'BINA SERANGAN',blok:'GAYA BERTAHAN',sayapb:'BEK SAYAP',kotak:'MASUK KOTAK',larian:'LARIAN KE DEPAN',lebarT:'LEBAR BERTAHAN'},
+ STYX={bal:{},pos:{bina:0,blok:3},geg:{bina:2,blok:3,larian:2},tot:{sayapb:2,larian:2,blok:2},ctr:{bina:3,blok:1,larian:2,sayapb:0},bus:{bina:4,blok:0,sayapb:0,larian:0,kotak:0,lebarT:0},wing:{sayapb:2,kotak:2},long:{bina:4,kotak:2,blok:1}};
+const epGayaX=k=>Object.assign({},EPX0,STYX[k]||{}),epXSimpan=()=>{try{localStorage.setItem('sfc_tacx',JSON.stringify({s:MT.T[1].sty,t:TEAMS[pl.team].s,x:MT.T[1].x}));}catch(e){}};
+{const _s=startMatch;startMatch=function(){const r=_s.apply(this,arguments);try{if(MT.T){for(const h of[0,1])MT.T[h].x=epGayaX(MT.T[h].sty);const q=JSON.parse(localStorage.getItem('sfc_tacx')||'null');if(q&&q.t===TEAMS[pl.team].s&&q.s===MT.T[1].sty)MT.T[1].x=Object.assign({},EPX0,q.x);}Object.assign(EPS,{t:[null,null],k:1,c:0,at:-9,ho:null,rt:[0,0],sd:[[0,0],[0,0]],ax:0});for(const p of MT.pl){p.eT=p.run=p.eo=null;}}catch(e){console.warn('taktik',e);}return r;};}
+{const _h=tacHTML;tacHTML=function(){let s=_h();if(onlineM()||guestM())return s;const T=MT.T[1],X=epX(1);
+  s=s.replace(/(<h4>MENTALITI<\/h4><div class="psg">)([\s\S]*?)(<\/div>)/,(m,a,b,c)=>a+b+c+`<div class="psg epu"><button data-ul="-1" class="${X.ultra<0?'on':''}">KUNCI HABIS</button><button data-ul="1" class="${X.ultra>0?'on':''}">SERANG HABIS</button></div>`);
+  s+=`<h4>TAKTIK LANJUTAN</h4><div class="epx">${Object.keys(EPV).map(k=>`<button data-x="${k}"><small>${EPVN[k]}</small><b>${EPV[k][X[k]]}</b></button>`).join('')}</div><h4>PAPARAN TAKTIK</h4><div class="pnote">Lukisan di atas padang untuk tengok apa yang pemain fikirkan.</div><div class="epd">${EPO.map(([k,n])=>`<button data-dg="${k}" class="${EPB2[k]?'on':''}">${n}</button>`).join('')}</div>`;return s;};
+ const _b=sheetBind;sheetBind=function(D){const r=_b(D),T=MT.T[1];if(!T)return r;const ch=()=>{epXSimpan();const y=D.scrollTop;sheetDraw();D.scrollTop=y;tone(660,.05,'square',.05);};
+  D.querySelectorAll('[data-s]').forEach(b=>{const f=b.onclick;b.onclick=e=>{T.x=epGayaX(b.dataset.s);epXSimpan();return f&&f.call(b,e);};});D.querySelectorAll('[data-m]').forEach(b=>{const f=b.onclick;b.onclick=e=>{epX(1).ultra=0;epXSimpan();return f&&f.call(b,e);};});
+  D.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const X=epX(1),k=b.dataset.x;X[k]=(X[k]+1)%EPV[k].length;ch();});
+  D.querySelectorAll('[data-ul]').forEach(b=>b.onclick=()=>{const X=epX(1),v=+b.dataset.ul;X.ultra=X.ultra===v?0:v;if(X.ultra){T.ment=MT.tac=v>0?2:0;tacSave();}ch();});
+  D.querySelectorAll('[data-dg]').forEach(b=>b.onclick=()=>{const k=b.dataset.dg;EPB2[k]=EPB2[k]?0:1;try{localStorage.setItem('sfc_dbg',JSON.stringify(EPB2));}catch(e){}ch();});return r;};}
+/* ---------- tahap susah dalam tetapan ---------- */
+{const _m=m3UI;m3UI=function(){_m.apply(this,arguments);const g=$('m3gr');if(!g||g.querySelector('[data-thp]'))return;g.insertAdjacentHTML('afterbegin',`<button data-thp="1"><span>TAHAP LAWAN</span><b>${EPTH[EPTX.v].n}</b></button>`);};
+ document.addEventListener('click',e=>{if(!(e.target.closest&&e.target.closest('#m3gr [data-thp]')))return;EPTX.v=(EPTX.v+1)%6;try{localStorage.setItem('sfc_tahap',EPTX.v);}catch(x){}tone(520+EPTX.v*70,.06,'square',.05);m3UI();});}
+/* masa tindak balas lawan ikut tahap: pasukan komputer lambat mengubah tugas pada tahap rendah */
+const epLambat=h=>{const K=epTahap(h);return h===0&&K.re>.2&&Math.random()<(K.re-.17)*1.6;};
+/* ---------- CPU membaca perlawanan ---------- */
+function epBaca(){if(!EPS.on||onlineM()||!MT.T||MT.ph!=='play'||MT.min<(EPS.ax||12))return;EPS.ax=MT.min+rand(5,8);const T=MT.T[0],X=epX(0),m=MT.min,d=MT.as-MT.hs,A=EPS.sd[1],n=A[0]+A[1],cat=(s,l)=>{mtLog(opT().s+' '+l,'#ff9a8a');MT.chip={t:2.4,s:opT().s+': '+s,c:'#ff9a8a'};},P=Math.random;
+ let sta=0,k=0;for(const p of MT.pl)if(p.h===0&&p.i&&!p.out){sta+=p.sta;k++;}sta/=k||1;const me=MT.pl.filter(p=>p.h===1&&!p.out).length,la=MT.pl.filter(p=>p.h===0&&!p.out).length;
+ if(n>14){const r=A[1]/n,s=r>.63?1:r<.37?-1:0;if(s!==X.sisi&&P()<.8){X.sisi=s;if(s)cat('KAWAL SAYAP','tambah kawalan di sebelah '+(s>0?'kanan':'kiri')+' kita');}EPS.sd[1]=[A[0]*.5,A[1]*.5];}
+ if(la<me&&!X.mk){X.mk=1;T.f=/^[35]/.test(T.f)?'5-3-2':'4-4-1-1';T.ment=Math.min(T.ment,d<0?1:0);X.sayapb=0;cat(T.f,'susun semula selepas kad merah');return;}
+ if(la>me&&!X.mk&&P()<.8){X.mk=1;T.ment=2;X.sayapb=2;T.width=2;cat('GUNA KELEBIHAN','serang guna kelebihan pemain');return;}
+ if(sta<46&&(T.press===2||X.blok>1)&&P()<.75){T.press=1;X.blok=1;cat('KURANG TEKANAN','turunkan tekanan, pemain penat');return;}
+ if(d>0&&m>68&&P()<.7){X.bina=T.sty==='ctr'||T.sty==='bus'?3:0;X.larian=0;X.sayapb=Math.min(X.sayapb,1);if(m>82&&d===1){X.ultra=-1;X.blok=0;}return;}
+ if(d<0&&m>58&&P()<.75){X.larian=2;X.sayapb=2;X.kotak=2;if(m>78){X.ultra=1;T.ment=2;X.bina=Math.max(X.bina,2);if(m>84)cat('SERANG HABIS','hantar semua ke depan');}return;}
+ const pg=MT.pos[1]/((MT.pos[0]+MT.pos[1])||1);if(m>25&&pg<.36&&d<=0&&T.press<2&&sta>58&&P()<.5){T.press=2;X.blok=2;cat('TEKAN TINGGI','mula menekan lebih tinggi');}}
+{const _t=aiThink;aiThink=function(){const r=_t.apply(this,arguments);try{epBaca();}catch(e){console.warn('baca',e);}return r;};}
+
+/* ================= BALINGAN KE DALAM ================= */
+Object.assign(PS,{LT1:fullP({root:[0,-1,0,-8],ch:[-10],hd:[-8],aL:[168,14,62],aR:[168,14,62],lL:[14,6,10],lR:[-12,6,14]}),LT2:fullP({root:[0,-1,0,8],ch:[10],hd:[4],aL:[122,8,14],aR:[122,8,14],lL:[10,6,12],lR:[-16,6,22]}),LT3:fullP({root:[0,-1,0,12],ch:[14],hd:[8],aL:[70,10,12],aR:[70,10,12],lL:[8,6,12],lR:[-14,6,24]})});
+Object.assign(CLIPS,{lt_pegang:{L:1,k:[[0,'LT1'],[9,'LT1']]},lt_baling:{k:[[0,'LT1'],[.14,'LT2'],[.3,'LT3'],[.6,'IDLE']]}});
+function epLontar(h,x,y){const s=Math.sign(x)||1;MT.cd=Math.max(MT.cd,1.5);lgSp({k:'lontar',h,x:s*33.3,y:clamp(y,-46,46),sd:s});const P=MT.sp;let b=null,bs=1e9;for(const p of MT.pl){if(p.h!==h||p.i===0||p.out||p.act&&/fall/.test(p.act.k))continue;const q=Math.hypot(p.x-P.x,p.y-P.y)-(gpKum(p)==='FB'?5:gpKum(p)==='W'?2:0)+(gpKum(p)==='CB'?7:0);if(q<bs){bs=q;b=p;}}P.tk=b||mtNear(P,h);for(const p of MT.pl)p.run=null;EPS.st.lontar=(EPS.st.lontar||0)+1;mtLog('Balingan ke dalam '+lgT(h).n,gyCol(h));}
+function epLontarTik(rdt,mdt){const P=MT.sp,dt=Math.min(mdt,rdt*1.8),B=MT.ball,d=P.dir,k=P.tk;P.t+=rdt*(MT.spd>1?1.5:1);const t=P.t;lgActs(dt);lgGo(MT.ref,clamp(B.x*.6,-26,26),B.y-d*7,5,dt);
+ const M=MT.pl.filter(p=>p.h===P.h&&p!==k&&!p.out&&p.i>0).sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y)).slice(0,3);P.M=P.M||M;const pos=[[-8,-4],[-6.5,7],[-15,2]];
+ for(const p of MT.pl){if(p.out||p===k)continue;const j=P.M.indexOf(p);if(j>=0){lgGo(p,P.x+P.sd*pos[j][0]+Math.sin(t*2.4+j*2)*1.2,P.y+pos[j][1]*d,6,dt);continue;}const s=lgShape(p,P.h,P.x*.8,P.y);let x=s[0],y=s[1];if(p.h!==P.h&&p.i){let q=null,m=7;for(const a of P.M){const D=Math.hypot(a.x-x,a.y-y);if(D<m&&!a._lt){m=D;q=a;}}if(q){x=q.x;y=q.y-0-(-d)*1.9;}}lgGo(p,x,y,5.8,dt);}
+ if(!P.go){if(!P.pk){B.x=lerp(B.x,P.x,Math.min(1,dt*8));B.y=lerp(B.y,P.y,Math.min(1,dt*8));B.z=Math.max(0,B.z-dt*6);const D=lgGo(k,P.x+P.sd*.5,P.y,7.4,dt);if(D<.6||t>3.4){P.pk=t;k.x=P.x+P.sd*.4;k.y=P.y;k.vx=k.vy=0;}}
+  else{const f=Math.atan2(-P.sd,d>0?.35:-.35);k.vx=k.vy=0;lgPz(k,'lt_pegang',0,{f,sn:1,g:'run'});B.x=k.x-P.sd*.05;B.y=k.y;B.z=LGHD.j.y-R;if(t-P.pk>.75){P.go=1;let b=null,bs=-1e9;for(const q of P.M){const o=epDekat2(q,1-P.h),s=Math.min(o,6)+(q.y-P.y)*d*.12+rand(0,1.5);if(s>bs){bs=s;b=q;}}const q=b||mtNear(k,P.h),D=Math.hypot(q.x-B.x,q.y-B.y),z=B.z;MT.sp=null;MT.ph='play';gyBola(k,q,q.x+q.vx*.3,q.y+q.vy*.3,{h:1.1,dur:.3+D/19});const F=MT.fly;F.off=null;F.ic=null;F.z0=z;F.t6=1;F.gyd=1;F.er=1;k.act=null;lgPz(k,'lt_baling',.02,{f,g:'run'});k.act.dur=.55;k.act.gy=1;Object.assign(k.act,{c0:.02,ld:.01,tc:.03,rt:1.1,t:0});k.lontT=MT.kick+1;}}}}
+const epDekat2=(q,h)=>{const o=mtNear(q,h);return o?Math.hypot(o.x-q.x,o.y-q.y):9;};
+{const _t=lgSpTick;lgSpTick=function(rdt,mdt){return MT.sp&&MT.sp.k==='lontar'?epLontarTik(rdt,mdt):_t.apply(this,arguments);};
+ const _g=htGolek;htGolek=function(F){if(EPS.on&&Math.abs(MT.ball.x)>=32.85&&MT.ph==='play'&&Math.abs(MT.ball.y)<49&&!window.__bbw){const h=F.by&&F.by.h!=null?F.by.h:F.team;epLontar(1-h,MT.ball.x,MT.ball.y);return true;}
+  if(EPS.on&&F.roll&&Math.abs(MT.ball.y)>=50&&MT.ph==='play'&&!window.__bbw){const h=F.by&&F.by.h!=null?F.by.h:F.team,at=MT.ball.y>0?1:0;if(h!==at){EPS.st.sudut=(EPS.st.sudut||0)+1;mtCorner(at===1);}else{EPS.st.gawang=(EPS.st.gawang||0)+1;const s=Math.sign(MT.ball.x)||1;lgSp({k:'gawang',h:1-at,sd:s});mtLog('Sepakan gol '+lgT(1-at).n,gyCol(1-at));}return true;}return _g.apply(this,arguments);};}
+
+/* ================= SEPAK SUDUT: setiap orang ada tugas ================= */
+function epSudut(C){const d=C.dir,s=C.side,A=MT.pl.filter(p=>p.h===C.T&&!p.out&&p.i>0&&p!==C.tk),D=MT.pl.filter(p=>p.h!==C.T&&!p.out&&p.i>0),ud=p=>epA(p,'hea')*.6+epA(p,'jmp')*.4,put=(p,x,y,r,x2,y2)=>{p.ck={x,y:y*d,r,x2:x2==null?x:x2,y2:(y2==null?y:y2)*d};};
+ const cov=[];for(const g of['DM','FB','CM'])for(const p of A)if(gpKum(p)===g&&cov.length<2&&!cov.includes(p)&&ud(p)<82)cov.push(p);cov.forEach((p,i)=>put(p,(i?-1:1)*8,i?9:14,'JAGA BELAKANG'));
+ let L=A.filter(p=>!cov.includes(p)).sort((a,b)=>ud(b)-ud(a));const tek=[...L].sort((a,b)=>epA(b,'spa')+epA(b,'agi')-ud(b)*.6-epA(a,'spa')-epA(a,'agi')+ud(a)*.6)[0];if(tek){L=L.filter(p=>p!==tek);put(tek,s*22,45,'SUDUT PENDEK');}const pin=[...L].sort((a,b)=>epA(b,'lsh')-ud(b)*.7-epA(a,'lsh')+ud(a)*.7)[0];if(pin){L=L.filter(p=>p!==pin);put(pin,-s*2,33.5,'LUAR KOTAK');}
+ const R=[['SASARAN TENGAH',0,40,0,45.5],['TIANG DEKAT',s*3,41,s*3.6,47],['TIANG JAUH',-s*4,41,-s*5.6,46],['RUANG PENALTI',s*1.5,38,-s*1.5,42],['PANTULAN',-s*8,40,-s*6,42.5],['HALANG KEEPER',s*.8,48.6,s*.8,48.6]];L.forEach((p,i)=>{const r=R[i%6];put(p,r[1],r[2],r[0],r[3],r[4]);});
+ /* bertahan: dua tiang, zon enam ela, penanda orang, pantulan, dan seorang di depan */
+ let Z=[...D].sort((a,b)=>ud(b)-ud(a));const out=[...D].sort((a,b)=>epA(b,'spr')-ud(b)*.5-epA(a,'spr')+ud(a)*.5)[0];if(out&&MT.T[1-C.T].sty!=='bus'){Z=Z.filter(p=>p!==out);put(out,-s*6,14,'SERANG BALAS');}const kc=Z.pop(),kj=Z.pop();if(kc)put(kc,s*4.2,50.6,'TIANG DEKAT');if(kj)put(kj,-s*4.2,50.6,'TIANG JAUH');const z1=Z.shift(),z2=Z.shift();if(z1)put(z1,s*1.8,47.4,'ZON TENGAH');if(z2)put(z2,-s*2,47,'ZON TENGAH');const pt=Z.pop();if(pt)put(pt,0,36,'PANTULAN');
+ const bah=L.slice(0,Z.length);Z.forEach((p,i)=>{const q=bah[i];if(q){put(p,q.ck.x+s*.5,q.ck.y*d+1.2,'TANDA ORANG',q.ck.x2+s*.5,q.ck.y2*d+1.1);p.ck.q=q;}else put(p,(i%2?-1:1)*5,42,'ZON');});C.L=L;C.tek=tek;C.pin=pin;}
+{const _k=mtCornerTick;mtCornerTick=function(rdt,dt){const C=MT.cor;if(!C||!epAda())return _k.apply(this,arguments);if(!C.ep){C.ep=1;try{for(const h of[0,1])EPS.P[h]=MT.pl.filter(p=>p.h===h&&!p.out&&p.i>0);epSudut(C);}catch(e){console.warn('sudut',e);C.ep=2;}}if(C.ep===2)return _k.apply(this,arguments);
+  C.t+=rdt;const d=C.dir,lari=C.t>2.75;for(const p of MT.pl){if(p.out)continue;if(p.act){p.act.t+=dt;if(p.act.t>=p.act.dur)p.act=null;}let tx=0,ty=0;const k=p.ck;if(p===C.tk){tx=C.side*34.1;ty=d*52.2;}else if(p.i===0){tx=p.h===C.T?0:C.side*.9;ty=p.h===C.T?-d*24:d*50.6;}else if(k){tx=lari?k.x2:k.x+Math.sin(C.t*2.1+p.i*1.7)*.7;ty=lari?k.y2:k.y+Math.cos(C.t*1.7+p.i)*.5;}
+   const dx=tx-p.x,dy=ty-p.y,D=Math.hypot(dx,dy),v=D>.35?Math.min(C.t<1.4?22:lari?7.6:7,D*2.6):0;p.vx=D>0?dx/D*Math.min(v,9):0;p.vy=D>0?dy/D*Math.min(v,9):0;p.x+=dx/(D||1)*v*dt;p.y+=dy/(D||1)*v*dt;p.ph=(p.ph||0)+Math.min(v,9)*dt*1.25;}
+  MT.ref.vx=MT.ref.vy=0;if(C.t>3.1&&!C.kick){C.kick=1;const r=Math.random(),X=epX(C.T);let q,x,y,cr=true,dur=1.05,h=3.4;act(C.tk,'kick',.35);sfx.kick(.6,0);
+   if(C.tek&&r<(MT.T[C.T].sty==='pos'?.3:.12)){q=C.tek;x=q.x;y=q.y;cr=false;dur=.5;h=.15;EPS.st.sudutpendek=(EPS.st.sudutpendek||0)+1;}else if(C.pin&&r>.93){q=C.pin;x=q.x;y=q.y;cr=false;dur=.95;h=2.2;}
+   else{let s=0;const W=C.L.filter(p=>p.ck.r!=='HALANG KEEPER').map(p=>{const w=Math.max(.2,(epA(p,'hea')*.6+epA(p,'jmp')*.4-52)/20)*(p.ck.r==='SASARAN TENGAH'?1.4:1);s+=w;return[p,w];});let u=Math.random()*s;q=(W[0]||[C.pin||C.tek])[0];for(const[p,w]of W)if((u-=w)<=0){q=p;break;}x=q.ck?q.ck.x2:q.x;y=q.ck?q.ck.y2:q.y;}
+   MT.fly={from:{x:MT.ball.x,y:MT.ball.y},to:{x,y},t:0,dur,h,tgt:q,team:C.T,cross:cr,by:C.tk};if(cr)MT.fly.sd=1;mtLog(cr?'Sepakan sudut '+C.tk.name+' ke kotak!':'Sudut pendek '+C.tk.name+' → '+q.name);MT.ph='play';for(const p of MT.pl)p.ck=null;}};}
+
+/* ================= PAPARAN DEBUG ================= */
+const EPO=[['pos','POSISI'],['role','PERANAN'],['st','KEADAAN'],['tgt','SASARAN'],['anc','BENTUK ASAL'],['def','TUGAS BERTAHAN'],['lane','LALUAN HANTARAN'],['ball','LALUAN BOLA'],['ruang','NILAI RUANG'],['off','GARIS OFSAID'],['nilai','NILAI KEPUTUSAN'],['sta','STAMINA'],['perf','PRESTASI']],EPB2={};try{Object.assign(EPB2,JSON.parse(localStorage.getItem('sfc_dbg')||'{}'));}catch(e){}
+const epDbg=()=>{for(const k in EPB2)if(EPB2[k])return true;return false;};
+(function(){const c=document.createElement('canvas');c.id='epv';$('iso').insertBefore(c,$('iso').firstChild);let dr=0,fps=60,lt=0,av=0,an=0;
+ const _t=mtTick;mtTick=function(rdt){const r=_t(rdt),on=MT.on&&MT.view&&epDbg()&&EPS.on&&(MT.ph==='play'||MT.ph==='sp'||MT.ph==='corner')&&!MTR.on;EPS.prof=on&&EPB2.perf;if(!on){if(dr){dr=0;c.width=1;}return r;}dr=1;const now=performance.now();if(lt)fps=fps*.93+1000/Math.max(1,now-lt)*.07;lt=now;try{epLukis(c);}catch(e){console.warn('debug',e);EPB2.off_=0;}return r;};
+ function epLukis(cv){if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight;}const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);camera.updateMatrixWorld();const S=(x,y,h)=>kwSkrin({x,y},h||0),ln=(a,b,k,w,ds)=>{g.strokeStyle=k;g.lineWidth=w||2;g.setLineDash(ds||[]);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.setLineDash([]);},tx=(s,x,y,k)=>{g.font='7px "Press Start 2P",monospace';g.textAlign='center';const w=g.measureText(s).width;g.fillStyle='#000b';g.fillRect(x-w/2-2,y-7,w+4,10);g.fillStyle=k;g.fillText(s,x,y);};
+  const o=MT.own,F=MT.fly;if(EPB2.off)for(const h of[0,1]){const d=h?1:-1,L=offLine(h)*d;ln(S(-33,L),S(33,L),h?'#ffd23f':'#ff7a6a',2,[8,6]);}
+  if(EPB2.ruang&&o){const C=EPS.t[o.h],q=EPS.P[o.h].find(p=>p!==o);if(C&&q)for(let i=-4;i<=4;i++)for(let j=-3;j<=4;j++){const x=clamp(o.x+i*5,-31,31),y=o.y+j*6;if(Math.abs(y)>49)continue;const s=epRuang(q,x,y,C),p=S(x,y);g.fillStyle=s>10?'#46d36b99':s>5?'#ffd23f88':'#ff5a4f77';g.fillRect(p.x-4,p.y-3,8,6);}}
+  if(EPB2.lane&&o&&o.i){for(const q of EPS.P[o.h]){if(q===o)continue;const D=epJ(o,q);if(D>30||D<4)continue;const t=epTiba(q,.3+D/26),r=epPintas(o,t[0],t[1],24,false);ln(S(o.x,o.y,.1),S(t[0],t[1],.1),r<.3?'#46d36b':r<.6?'#ffd23f':'#ff5a4f',r<.3?2.5:1.2);}}
+  if(EPB2.ball&&F)ln(S(MT.ball.x,MT.ball.y,.2),S((F.kj||F.to).x,(F.kj||F.to).y,.2),'#fff',2,[3,4]);
+  for(const p of MT.pl){if(p.out)continue;const E=p.eT||{},a=S(p.x,p.y,.05);if(a.x<-40||a.x>cv.width+40||a.y<0||a.y>cv.height)continue;const k=p.h?'#7cc4f0':'#ff9a8a',up=S(p.x,p.y,3.1);let y=up.y;
+   if(EPB2.tgt&&E.x!=null&&E.y!=null&&p.i)ln(a,S(E.x,E.y,.05),p.run?'#ffd23f':k,1.6,[4,3]);if(EPB2.anc&&p.i){const f=fpos(p),d=p.h?1:-1,q=p.h===EPS.att?null:p.ez;const b=q?S(q[0],q[1]*d,.05):S(f[0]*d,f[1]*d,.05);g.strokeStyle=k;g.lineWidth=1.5;g.strokeRect(b.x-4,b.y-3,8,6);}
+   if(EPB2.def&&E.q&&E.q.x!=null&&p.h!==EPS.att)ln(a,S(E.q.x,E.q.y,.05),E.s==='TEKAN'||E.s==='BENDUNG'?'#ff3a2a':E.s==='LINDUNG'?'#ff9a3a':E.s==='SARING'?'#c08aff':'#fff',1.8);
+   if(EPB2.sta&&p.sta!=null){g.fillStyle='#000';g.fillRect(up.x-11,y-1,22,4);g.fillStyle=staC(p.sta);g.fillRect(up.x-10,y,20*p.sta/100,2);y-=6;}if(EPB2.st){const s=p.i?p.run?EPL[p.run.k]||'LARI':E.s||'':E.s||'';if(s){tx(s,up.x,y,p.run?'#ffd23f':'#fff');y-=11;}}if(EPB2.role&&p.i){const G=GPS[gpKum(p)][p.gp];tx(G?G.n:p.gp||'',up.x,y,k);y-=11;}if(EPB2.pos)tx(epKod(p),up.x,y,k);}
+  const T=[];if(EPB2.nilai&&o&&o.i)T.push('REMBAT '+((o.nv||0)*100|0)+' RAKAN '+((o.na||0)*100|0),epP(o).n);if(EPS.t[1]&&EPS.t[0])T.push('KITA '+(EPS.t[1].f||'').toUpperCase()+'  LAWAN '+(EPS.t[0].f||'').toUpperCase());if(EPB2.perf){if(EPS.n>90){av=EPS.ms/EPS.n;EPS.ms=EPS.n=0;}T.push('FPS '+Math.round(fps)+'  OTAK '+av.toFixed(2)+'MS');}T.forEach((s,i)=>tx(s,cv.width/2,cv.height*.3+i*12,'#ffd23f'));}
+})();
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=123;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=124;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */
