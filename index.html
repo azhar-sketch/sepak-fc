@@ -10257,7 +10257,7 @@ BV.M0={m_menu:.62,m_kerjaya:.5,m_bandar:.42,m_barisan:.62,m_juara:.7};bvSet();
 /* ---------- tahap kuat dalam Tetapan ---------- */
 {const _m=m3UI;m3UI=function(){_m.apply(this,arguments);const g=$('m3gr');if(!g||g.querySelector('[data-v]'))return;const h=[['m','KUAT MUZIK'],['p','KUAT PENONTON'],['k','KUAT KESAN']].map(([k,n])=>`<button data-v="${k}" aria-label="${n}, tahap ${BV[k]} daripada 3"><span>${n}</span><b class="bvb">${[1,2,3].map(i=>`<i class="${i<=BV[k]?'o':''}"></i>`).join('')}</b></button>`).join(''),t=g.querySelector('[data-s="tod"]');if(t)t.insertAdjacentHTML('beforebegin',h);else g.insertAdjacentHTML('beforeend',h);const c=$('m3kr');if(c&&!c.b2){c.b2=1;const f=()=>{const t=c.classList.toggle('t');c.textContent=t?'KREDIT BUNYI (ketuk)':SRKR2;};c.classList.remove('t');f();c.onclick=f;}};
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m3gr [data-v]');if(!b)return;const k=b.dataset.v;ac();BV[k]=(BV[k]+1)%4;try{localStorage.setItem('sfc_vol',JSON.stringify({m:BV.m,p:BV.p,k:BV.k}));}catch(x){}bvSet();m3UI();const p={m:()=>{},p:()=>{SR.last.sorak2=-99;srP('sorak2',.8,{d:2.4,a:.1});},k:()=>srP('sepak',.9)}[k];setTimeout(p,90);});}
-const SRKR2='Rakaman CC0: itmightgetloud (Stadium Millerntor), _vk (Maracana), felix.blume (penyokong Chile), Sandermotions, FoolBoyMedia, Krizin, NeoSpica, musita182, NathanaelBray, trevornau22fv, Ephisus, F3ather, Wyzowl. Wisel, gendang & instrumen: Versilian Studios VCSL dan VSCO 2 CE (CC0). Muzik menu, kerjaya & barisan: gubahan Sepak FC. Muzik CC0 lain (FreePD): Bryan Teoh, Alexander Nakarada.';
+const SRKR2='Suara pengulas dijana komputer (Supertonic 3, OpenRAIL-M). Rakaman CC0: itmightgetloud (Stadium Millerntor), _vk (Maracana), felix.blume (penyokong Chile), Sandermotions, FoolBoyMedia, Krizin, NeoSpica, musita182, NathanaelBray, trevornau22fv, Ephisus, F3ather, Wyzowl. Wisel, gendang & instrumen: Versilian Studios VCSL dan VSCO 2 CE (CC0). Muzik menu, kerjaya & barisan: gubahan Sepak FC. Muzik CC0 lain (FreePD): Bryan Teoh, Alexander Nakarada.';
 /* ================= GAYA PEMAIN NAMPAK DALAM 3D: laju, penat, hantaran, dribel, satu-dua, lintangan, penyudah ================= */
 const GYA={z:1,fin:null,ch:-9,n:{}},GYZ=[['DEKAT',1],['SEDERHANA',1.24],['JAUH',1.5]],gyOn=()=>!onlineM()&&!guestM();
 try{const v=localStorage.getItem('sfc_kam');GYA.z=v==null?1:clamp(v|0,0,2);}catch(e){}
@@ -10956,86 +10956,111 @@ function smBakar(t){if(TUR.on||PT.on||MT.on||!DNB.on)return null;const sv={tod:t
  SMG.k.set(t,cv);if(SMG.k.size>24)SMG.k.delete(SMG.k.keys().next().value);return cv;}
 {const _s=drawStadMini;drawStadMini=function(cv,t,tt){const b=SMG.k.get(t);if(!b){if(SMG.bad===t)return _s(cv,t,tt);if(cv._st!==t)_s(cv,t,tt);cv._st=t;if(SMG.q!==t){SMG.q=t;setTimeout(()=>{if(SMG.q!==t||!cv.isConnected)return SMG.q=-1;if(!smBakar(t))SMG.bad=t;SMG.q=-1;},260);}return;}
  if(cv.width!==264){cv.width=264;cv.height=132;}const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(b,0,0);const r=Math.floor(tt*7);for(let i=0;i<5;i++){const h=(r*31+i*97)%997;if(h%3)continue;c.fillStyle='#fff';const x=30+h*7%204,y=34+h%40;c.fillRect(x-1,y,3,1);c.fillRect(x,y-1,1,3);}cv._st=t;cv._base=null;};}
-/* ================= PENGULAS BAHASA MELAYU: suara telefon + sari kata. Dua orang: pengulas utama & Pak Leman (pandit) ================= */
-const UL={v:2,sk:1,cur:null,nx:null,ch:[],end:0,bag:{},G:[0,.55,.85,1],vs:null,ok:null,fil:0,no:0};
-try{const o=JSON.parse(localStorage.getItem('sfc_ulas')||'{}');if(o.v>=0&&o.v<4)UL.v=o.v|0;if(o.sk===0)UL.sk=0;}catch(e){}
-const ulSave=()=>{try{localStorage.setItem('sfc_ulas',JSON.stringify({v:UL.v,sk:UL.sk}));}catch(e){}},ulT=()=>performance.now()/1000,ulN=n=>['kosong','satu','dua','tiga','empat','lima','enam','tujuh','lapan','sembilan','sepuluh'][n]||String(n);
-const ulNm=s=>String(s||'').replace(/\s*\([^)]*\)/g,'').replace(/^[a-z][a-z\s-]*\s(?=[A-Z])/,'').trim().replace(/^.*$/,x=>/[a-z]/.test(x)?x:x.toLowerCase()).replace(/(^|[\s'-])(\S)/g,(_,a,b)=>a+b.toUpperCase());
-/* ---------- ayat. {p} pemain, {o} lawan, {t} pasukan, {k} skil. '|' = ayat susulan Pak Leman ---------- */
+/* ================= AYAT PENGULAS: setiap ayat dirakam siap dengan emosi. {p} pemain {o} orang kedua {t}{a}{b}{l} pasukan {k} skil {sk} keputusan {m} minit. ULE = tahap emosi 0 tenang, 1 rancak, 2 teruja, 3 meletup ================= */
+const ULE={mula:1,mulaP:0,mulaK:1,mulaKP:0,rembat:2,rembatD:2,tanduk:2,selamat:2,selamatP:1,pegang:0,tiang:2,tiangP:0,ofsaid:0,merah:2,merahP:0,kuning:0,kasar:0,penalti:2,penaltiP:0,tendang:0,balas:2,skil:2,skilP:1,baca:1,lintang:1,terobos:1,tekel:1,slaid:1,satudua:1,muntah:2,tukar:0,cedera:0,cederaP:0,var:1,batal:2,batalP:1,sah:3,tiki:1,rehat:1,rehatP:0,dua:1,tamatM:2,tamatS:1,tamatP:0,gaduh:2,gaduhP:0,kambing:2,ayam:2,lopak:1,maghrib:1,penonton:2,hujan:0,letih:0,golM:3,golL:3,golS:3,golD:3,golW:3,golH:3,golK:3,golP:1,golPA:1,golPK:1,isi:0,isiP:0,isiK:0,isiKP:0,lama:0,akhir:2,xgol:3,xselamat:2,xtiang:2,xluar:1,xtembok:1,xlain:1,xnama:1,laungP:3,sembang:1,cuba:3};
 const ULA={
- mula:['Selamat datang ke {st}! {a} menentang {b}, dan suasana malam ini memang hangat!','Assalamualaikum dan salam sejahtera dari {st}! {a} lawan {b}, sebentar lagi!','Penyokong dah penuh di {st}. {a} dan {b} sedia untuk bertarung!'],
- mulaP:['Perhatikan {p}, dia boleh ubah permainan bila-bila masa.','Saya rasa bahagian tengah yang akan tentukan keputusan hari ini.','Siapa jaring dulu, dia ada kelebihan besar.'],
- mulaK:['Selamat petang orang kampung! {a} lawan {b}, atas padang keramat kita!','Mak cik, pak cik, sila ambil tempat! {a} lawan {b} nak mula dah ni!'],
- mulaKP:['Siapa kalah kena belanja air sirap satu kampung!','Saya datang ni sebab dengar ada cendol percuma.'],
- rembat:['{p} rembat!','{p} cuba dari situ!','Sepakan {p}!','{p}, terus rembat!','{p} lepaskan rembatan!'],
- rembatD:['Peluang keemasan untuk {p}!','{p}, depan gol!','{p} hanya tinggal penjaga gol!'],
- tanduk:['{p} tanduk!','Tandukan {p}!','{p} melompat tinggi!'],
- selamat:['Diselamatkan oleh {p}! Hebat!','{p} terbang menepis!','Aduh, {p} halang dengan hujung jari!','Selamatan cemerlang daripada {p}!'],
- selamatP:['Itu selamatan kelas dunia.','Penjaga gol dah buat kerja dia. Mana pertahanan?','Kalau saya, dah masuk tadi.'],
- pegang:['{p} tangkap dengan kemas.','Mudah untuk {p}.','Terus ke tangan {p}.'],
- tiang:['Kena tiang! Ya Allah, nyaris-nyaris!','Tiang! {p} pegang kepala!','Bergegar tiang gol! Malang untuk {p}!'],
- tiangP:['Seinci saja lagi. Itulah bola sepak.','Tiang pun sokong pihak lawan hari ini.'],
- ofsaid:['Ofsaid. {p} terlalu awal bergerak.','Bendera naik. {p} ofsaid.'],
- merah:['Kad merah! {p} dibuang padang!','Kad merah untuk {p}! Habis cerita!'],merahP:['Pengadil tiada pilihan. Kasar sangat tu.','Bodoh sangat kesilapan macam tu. Pasukan yang tanggung.'],
- kuning:['Kad kuning untuk {p}.','{p} masuk buku pengadil.','Amaran untuk {p}. Kena hati-hati lepas ni.'],
- kasar:['Kekasaran oleh {p}.','Pengadil tiup wisel. Kesalahan {p}.','{p} jatuhkan lawan.'],
- penalti:['Penalti! Penalti untuk {t}!','Pengadil tunjuk titik putih! Penalti untuk {t}!'],penaltiP:['Tekanan besar sekarang. Semua mata pada penendang.','Memang jelas. Kaki tu tak kena bola langsung.'],
- tendang:['{p} melangkah ke titik penalti...','{p} tarik nafas panjang...'],
- balas:['Serangan balas {t}! Laju!','{t} menyerang balas! Pertahanan terbuka luas!'],
- skil:['{k}! {p} tinggalkan {o}!','Cantik! {k} daripada {p}!','{o} tertipu! {k} oleh {p}!','Aduhai, {p}! {k}!','{p} buat {k}, {o} cari bola!'],
- skilP:['Tiket masuk pun dah berbaloi tengok macam ni.','Kesian {o}. Malam ni mesti susah tidur.','Itu bukan latihan, itu bakat.','Jangan cuba di rumah, adik-adik.'],
- baca:['{p} dah baca! {k} tak menjadi.','{p} tak tertipu kali ini.'],
- lintang:['{p} hantar lintangan...','Lintangan {p}!','{p} dari tepi, hantar ke dalam...'],
- terobos:['Bola terobosan cantik daripada {p}!','{p} nampak ruang! {o} mengejar!','Hantaran tajam {p}, {o} meluru!','{p} belah pertahanan dengan satu hantaran!','{o} dilepaskan oleh {p}!'],
- tekel:['Tekel bersih {p}!','{p} rampas bola! Cantik!'],
- slaid:['{p} slaid! Bola saja yang kena!','Tekel gelongsor daripada {p}!'],
- satudua:['Satu-dua cantik antara {p} dan {o}!'],
- muntah:['Bola muntah! {p} menunggu!'],
- tukar:['Pertukaran pemain. {p} masuk, {o} keluar.'],
- cedera:['{p} terbaring. Nampak macam cedera.'],cederaP:['Harap tak serius. Kita doakan dia.'],
- var:['Sekejap! VAR sedang menyemak gol ini.'],batal:['Gol dibatalkan! Penyokong tak percaya!'],batalP:['VAR ni kadang-kadang buat saya sakit jantung.'],sah:['Gol sah! Boleh sambung meraikan!'],
- tiki:['{t} main hantar-hantar. Sudah {n} hantaran berturut-turut!'],
- rehat:['Separuh masa! {sk}.','Wisel separuh masa. {sk}.'],rehatP:['Pemain kena minum air banyak-banyak. Lepas ni lagi sengit.','Jurulatih mesti dah bersuara dalam bilik persalinan tu.'],
- dua:['Separuh masa kedua bermula!','Kita bersambung! Empat puluh lima minit lagi!'],
- tamatM:['Tamat! {t} menang! {sk}!','Wisel penamat! Kemenangan untuk {t}, {sk}!'],tamatS:['Tamat! Seri, {sk}. Mata dikongsi.','Wisel penamat! Tiada pemenang hari ini.'],
- tamatP:['Terima kasih kerana bersama kami. Jumpa lagi!','Perlawanan yang takkan kita lupa. Jumpa lagi!'],
- gaduh:['Eh, eh! Dah bertegang urat tu!','Panas! Pemain mula bertolak-tolak!'],gaduhP:['Sabar, sabar. Bola sepak ni untuk silaturahim.'],
- kambing:['Eh, kambing masuk padang! Siapa punya tu?','Alamak, kambing dah kawal bahagian tengah!'],ayam:['Ayam masuk padang pula! Mak cik, tolong tangkap!'],
- lopak:['Bola tersangkut dalam lopak!','Lumpur betul padang ni! {p} tergelincir!'],maghrib:['Dah nak maghrib! Budak-budak, balik mandi!'],
- penonton:['Ada penonton lari masuk padang! Pengawal, cepat!'],hujan:['Hujan dah turun mencurah-curah. Padang makin licin.'],
- letih:['{p} nampak dah penat. Langkah makin berat.'],
- golM:['Gol! Gol! Gol! {p}! {t} mendahului, {sk}!','Gooool! {p} pecah kebuntuan! {sk} untuk {t}!','Masuk! {p} jaring gol pertama! Stadium bergegar!'],
- golL:['Gol! {p} lagi! {t} kini {sk}!','Gooool! {p}! {t} terus menekan, {sk}!','Masuk lagi! {p} tambah gol untuk {t}! {sk}!'],
- golS:['Gol! {p} samakan kedudukan! {sk}!','Gooool! Kembali seri! {p}, penyelamat {t}! {sk}!'],
- golD:['Gol! {p} rapatkan jurang! {sk}. Masih ada harapan untuk {t}!'],
- golW:['Gol! Gol! Minit-minit akhir! {p}! {t} mendahului, {sk}! Luar biasa!','Gooool! Tak percaya! {p} di saat akhir! {sk}!'],
- golH:['Hatrik! Hatrik untuk {p}! Gol ketiga! {sk}!'],
- golK:['Gol! Gol! {p}! Orang kampung melompat! {sk}!','Masuk! {p}! Selipar pun terbang! {sk}!'],
- golP:['Tengok penamat tu. Tenang macam minum teh.','Pertahanan tidur ke apa tu?','Penjaga gol tak ada peluang langsung.','Itu gol yang akan diputar seminggu di TV.','Kemas, tajam, tanpa ampun.'],
- golPA:['Tapi puji juga hantaran {o}. Separuh gol itu milik dia.','Hantaran {o} memang ada mata.'],
- golPK:['Rumah saya dekat situ, harap bola tak pecahkan tingkap.','Budak ni patut kena panggil trial.'],
- isi:['{a} pegang bola dengan sabar.','Kedua-dua pasukan berhati-hati sekarang.','Tempo permainan makin laju.','Penyokong terus menyanyi tanpa henti.','Bahagian tengah padang sesak betul.','Ruang makin sempit di depan.'],
- isiP:['Kena berani rembat. Kalau tak rembat, tak masuk.','Saya nak tengok lebih banyak lintangan.','Zaman saya dulu, but pun pinjam.','Bola sepak ni mudah, manusia yang buat jadi susah.','Bek sayap kena naik. Jangan malu-malu.'],
- isiK:['Angin petang ni sedap betul. Bola pun ikut angin.','Mak Cik Senah jual pisang goreng tepi padang, seringgit tiga!','Budak-budak kampung ni main tak kira penat.','Hati-hati, hujung padang tu ada lubang.'],
- lama:['Sudah minit ke {m}, masih {sk}.','Minit ke {m}. {sk}.'],akhir:['Minit-minit akhir! {sk}!','Masa makin suntuk! {b2} perlukan gol sekarang!']};
-const ulPk=k=>{const L=ULA[k];if(!L)return null;const b=UL.bag[k]=UL.bag[k]||[];if(!b.length)b.push(...L.map((_,i)=>i).sort(()=>Math.random()-.5));return L[b.pop()];};
+ mula:['Assalamualaikum, dan selamat datang! Stadium dah penuh, bising betul malam ni! {a}! Lawan… {b}!','Selamat datang semua! Fuh, meriah betul! {a}! Bertemu… {b}!','Inilah dia yang kita tunggu-tunggu! {a}! Lawan… {b}! Jom!'],
+ mulaP:['Saya dari petang tadi dah tak sabar ni.','Yang ni saya nak tengok betul-betul.','Siapa jaring dulu, dia yang senang nanti. Percayalah cakap saya.','Tengah padang tu, situlah nanti yang menentukan.'],
+ mulaK:['Assalamualaikum orang kampung semua! {a}! Lawan… {b}! Atas padang keramat kita!','Mak cik, pak cik, cepat ambil tempat! {a}! Lawan… {b}! Nak mula dah ni!'],
+ mulaKP:['Siapa kalah, kena belanja air sirap satu kampung!','Saya sebenarnya datang sebab dengar ada cendol percuma.'],
+ rembat:['{p}! Rembat!','{p}! Dia cuba!','Rembatan! {p}!','{p}! Terus lepaskan!','{p}! Dari situ? Berani!'],
+ rembatD:['{p}! Peluang ni! Peluang!','{p}! Depan gol dah tu!','{p}! Tinggal penjaga gol je!'],
+ tanduk:['{p}! Tanduk!','Lompat! {p}! Tandukan!'],
+ selamat:['Aduh! Selamat! {p}! Hebat!','Ditepis! Ya Allah, macam mana dia boleh sampai tu!','{p}! Dia terbang! Memang terbang!','Oh! Hujung jari je tu! Hujung jari!'],
+ selamatP:['Itu selamatan kelas dunia, tuan-tuan.','Penjaga gol dah buat kerja dia. Yang bertahan tu, pergi mana?','Kalau saya, dah masuk tadi. Betul, saya tak tipu.','Kasi dia belanja makan malam ni.'],
+ pegang:['{p}. Tangkap kemas.','Terus ke tangan {p}. Senang.','Ah, tak ada masalah tu.'],
+ tiang:['Tiang! Ya Allah! Nyaris-nyaris!','Kena tiang! Aduh aduh aduh! {p}!','Oh! Bergegar tiang tu! Bergegar!'],
+ tiangP:['Seinci je lagi. Itulah bola sepak.','Tiang pun tak nak kawan dengan dia hari ni.'],
+ ofsaid:['Ofsaid. {p}. Awal sangat dia lari.','Bendera dah naik. Ofsaid.','Alah, ofsaid pula.'],
+ merah:['Kad merah! {p}! Keluar! Habis cerita!','Merah! Pengadil bagi merah! {p}!'],merahP:['Kasar sangat tu. Pengadil memang tak ada pilihan.','Aduhai. Satu pasukan yang tanggung nanti.'],
+ kuning:['Kad kuning. {p}.','{p}. Masuk buku pengadil dah tu.','Kuning. Lepas ni kena jaga-jaga.'],
+ kasar:['Pengadil tiup wisel. Kesalahan {p}.','{p}. Kasar sikit tu.','Oi oi oi, kaki tu!'],
+ penalti:['Penalti! Penalti! {t}!','Dia tunjuk titik putih! Penalti! {t}!'],penaltiP:['Tekanan besar ni. Satu stadium tengok dia seorang.','Memang jelas. Kaki tu tak kena bola langsung.'],
+ tendang:['{p}. Tarik nafas dulu.','Ha, senyap semua orang. {p}.'],
+ balas:['Serangan balas! Laju! {t}!','Pergi! Pergi! Terbuka luas tu! {t}!'],
+ skil:['{k}! {p}! Cantik!','Amboi! {k}! {o} tertinggal!','{p}! Pergh, {k}!','Aduhai, {p}! Apa awak buat tu!','{k}! {o} masih cari bola!','Oh, cantik! Cantik sangat! {p}!'],
+ skilP:['Tiket masuk pun dah berbaloi, tengok macam ni.','Kesian dia. Malam ni mesti susah nak tidur.','Yang tu tak boleh ajar. Itu memang bakat.','Adik-adik, jangan cuba di rumah ya.','Hahaha! Sampai hati dia buat macam tu.'],
+ baca:['Tak jadi! {p}! Dia dah baca!','{p}! Tak tertipu kali ni.'],
+ lintang:['{p}! Hantar ke dalam!','Lintangan! {p}!','Dari tepi tu… {p}!'],
+ terobos:['{p}! Cantik hantaran tu! {o}!','{o}! Dia nampak ruang!','{p}! Tajam! {o}!'],
+ tekel:['{p}! Bersih!','Ambil bola! {p}! Cantik!'],
+ slaid:['{p}! Slaid! Bola je yang kena!'],
+ satudua:['{p}! {o}! Satu dua, cantik!'],
+ muntah:['Bola muntah! {p}! {p}!','Depan tu ada orang! {p}!'],
+ tukar:['Pertukaran pemain. {p}. Masuk ganti {o}.'],
+ cedera:['Aduh, {p}. Terbaring dia.','{p}. Nampak macam sakit tu.'],cederaP:['Harap-harap tak serius. Kita doakan dia.'],
+ var:['Eh, sekejap! Sekejap! VAR tengah semak ni!'],batal:['Tak kira! Gol dibatalkan! Alahai!'],batalP:['VAR ni, buat sakit jantung saya je.'],sah:['Gol! Sah! Boleh sambung lompat!'],
+ tiki:['Hantar, hantar, hantar… {t}! Tak bagi bola langsung!'],
+ rehat:['Wisel separuh masa! {sk}!','Separuh masa! Boleh tarik nafas dulu. {sk}!'],rehatP:['Minum air banyak-banyak. Lepas ni lagi sengit.','Jurulatih mesti tengah membebel dalam bilik persalinan tu.'],
+ dua:['Kita sambung! Separuh masa kedua!','Okey, dah mula balik! Empat puluh lima minit lagi!'],
+ tamatM:['Tamat! Tamat! {t}! Menang! {sk}!','Wisel penamat! Kemenangan untuk {t}! {sk}!'],tamatS:['Tamat! Seri! {sk}!','Habis dah! Tak ada siapa menang malam ni. {sk}!'],
+ tamatP:['Terima kasih sebab teman kami. Jumpa lagi, insya-Allah.','Balik nanti bawa kereta elok-elok ya. Jumpa lagi.'],
+ gaduh:['Eh eh eh! Dah bertegang urat tu!','Panas! Panas! Dah bertolak-tolak!'],gaduhP:['Sabar, sabar. Main bola ni nak cari kawan, bukan cari lawan.'],
+ kambing:['Eh! Kambing! Kambing masuk padang! Siapa punya tu?','Alamak, kambing dah kawal bahagian tengah!'],ayam:['Ayam! Ayam masuk padang pula! Mak cik, tolong tangkap!'],
+ lopak:['Alahai, bola tersangkut dalam lopak!','Licin! Licin padang ni! Tergelincir dia!'],maghrib:['Oi, dah nak maghrib! Budak-budak, balik mandi!'],
+ penonton:['Eh! Ada orang lari masuk padang! Pengawal, cepat, cepat!'],hujan:['Hujan dah turun. Padang makin licin ni.'],
+ letih:['{p}. Dah berat kaki dia tu.'],
+ golM:['Gooool! Gol! Gol! {p}! Masuk! Pecah kebuntuan! {sk}!','Gol! Gol! Gol! {p}! Stadium bergegar! {sk}!','Masuk! Goool! {p}! Itu dia yang kita tunggu! {sk}!'],
+ golL:['Gol! Gol! {p}! Lagi! Tak berhenti-henti! {sk}!','Goool! Masuk lagi! {p}! {sk}!','Gol! {p}! Aduh, cantiknya! {sk}!'],
+ golS:['Gol! Gol! {p}! Seri! Dah seri balik! {sk}!','Goool! Hidup semula! {p}! {sk}!'],
+ golD:['Gol! {p}! Masih ada harapan! {sk}!'],
+ golW:['Gol! Gol! Gol! Minit akhir! {p}! Ya Allah! {sk}!','Goool! Saya tak percaya! {p}! Tak percaya! {sk}!'],
+ golH:['Hatrik! Hatrik! {p}! Tiga gol! Tiga! {sk}!'],
+ golK:['Gol! Gol! {p}! Orang kampung melompat! {sk}!','Masuk! Goool! {p}! Selipar pun terbang! {sk}!'],
+ golP:['Tengok tu! Tenang je dia. Macam minum teh petang.','Yang bertahan tu, tidur ke apa?','Penjaga gol memang tak ada peluang langsung.','Yang ni seminggu dia orang tayang di TV.','Hahaha! Saya dah cakap tadi! Saya dah cakap!'],
+ golPA:['Tapi kena puji hantaran tu. Separuh gol tu dia punya.','Hantaran tadi tu, memang ada mata.'],
+ golPK:['Rumah saya dekat situ. Harap tak pecah tingkap.','Budak ni kena ada orang panggil trial. Serius ni.'],
+ isi:['Dia orang main sabar je sekarang ni.','Dua-dua pasukan tengah hati-hati.','Laju, makin laju permainan ni.','Dengar tu. Penyokong tak berhenti menyanyi.','Sesak betul bahagian tengah tu.','Ruang makin sempit di depan.'],
+ isiP:['Kena berani rembat. Tak rembat, macam mana nak masuk?','Saya nak tengok lebih banyak lintangan. Bagi je masuk.','Zaman saya dulu, but pun pinjam jiran.','Bola sepak ni mudah je. Kita yang buat dia jadi susah.','Bek sayap tu, naiklah. Jangan malu-malu.'],
+ isiK:['Sedap betul angin petang ni. Bola pun ikut angin.','Mak Cik Senah jual pisang goreng tepi padang tu. Seringgit tiga!','Budak-budak ni main, tak kenal penat langsung.'],
+ isiKP:['Hujung padang tu ada lubang. Saya pun pernah jatuh situ.','Kalau bola masuk semak, siapa sepak, dia ambil ya.'],
+ lama:['Dah lebih {m} minit. {sk}.','{sk}. Masa berjalan, dah {m} minit.'],akhir:['Minit-minit akhir dah ni! {sk}!','Masa dah suntuk! {b2}! Kena cari gol sekarang juga!'],
+ xgol:['Gooool! Masuk! Cantiknya!','Gol! Gol! Gol! Tak boleh buat apa penjaga gol tu!','Masuk! Ya Allah, cantiknya!'],
+ xselamat:['Ditepis! Aduh!','Selamat! Penjaga gol teka betul!'],xtiang:['Tiang! Aduh, tiang!','Kena palang! Nyaris!'],xluar:['Alah, terkeluar!','Melambung! Jauh sangat tu.'],xtembok:['Kena tembok! Tak lepas!'],xlain:['Cantik!','Aduh, tak jadi!'],
+ /* pengganti nama sendiri, laungan serentak & sembang balas */
+ xnama:['Anak muda ni!','Budak ni!'],laungP:['Gol!','Masuk!','Haaa! Masuk!'],sembang:['Hahaha, betul tu!','Ya, betul tu.','Itulah pasal.','Setuju saya.','Eh, ada-ada je Pak Leman ni.','Hmm, tengoklah nanti.'],
+ cuba:['Gooool! Masuk! Cantiknya! Selamat datang ke Sepak FC!']};
+if(typeof module!=='undefined')module.exports={ULA,ULE};
+/* ================= PENGULAS BAHASA MELAYU: suara berlakon yang dirakam siap (folder suara/) + sari kata. Dua orang: pengulas utama & Pak Leman (pandit) ================= */
+const UL={v:2,sk:1,cur:null,nx:null,ch:[],end:0,bag:{},G:[0,.55,.85,1],ok:null,fil:0,no:0};
+try{const o=JSON.parse(localStorage.getItem('sfc_ulas')||'{}');if(o.v>=0&&o.v<4)UL.v=o.v|0;if(o.sk===0)UL.sk=0;}catch(e){}
+const ULV=1,ulSave=()=>{try{localStorage.setItem('sfc_ulas',JSON.stringify({v:UL.v,sk:UL.sk}));}catch(e){}},ulT=()=>performance.now()/1000,ulN=n=>['kosong','satu','dua','tiga','empat','lima','enam','tujuh','lapan','sembilan','sepuluh'][n]||String(n);
+const ulNm=s=>String(s||'').replace(/\s*\([^)]*\)/g,'').replace(/^[a-z][a-z\s-]*\s(?=[A-Z])/,'').trim().replace(/^.*$/,x=>/[a-z]/.test(x)?x:x.toLowerCase()).replace(/(^|[\s'-])(\S)/g,(_,a,b)=>a+b.toUpperCase());
+const ulDrw=k=>{const L=ULA[k];if(!L)return null;const b=UL.bag[k]=UL.bag[k]||[];if(!b.length)b.push(...L.map((_,i)=>i).sort(()=>Math.random()-.5));return L[b.pop()];};
+/* ---------- bank suara: dua fail besar (ayat & nama) yang dipotong ikut indeks ---------- */
+const ULB={st:0,ix:null,d:{},c:new Map(),src:[]},ULR10=n=>n<20?(n<15?'sepuluh':'lima belas'):ulN(n/10|0)+' puluh'+(n%10?' '+ulN(n%10):'');
+async function ulMuat(){if(ULB.st||!window.fetch||!UL.v)return;ULB.st=1;try{const g=async(f,j)=>{const r=await fetch('suara/'+f+'?v='+ULV);if(!r.ok)throw f;return j?r.json():r.arrayBuffer();};ULB.ix=await g('indeks.json',1);ULB.d.a=await g('ayat.mp3');ULB.st=2;ULB.d.n=await g('nama.mp3');ULB.st=3;}catch(e){ULB.st=ULB.st>1?3:0;ULB.er=(ULB.er||0)+1;}}
+const ulAda=id=>{if(!ULB.ix)return 0;const g=/^[mp]\d:/.test(id)?'a':'n';return ULB.d[g]&&ULB.ix[g][id]?g:0;};
+function ulDk(id){let p=ULB.c.get(id);if(p){ULB.c.delete(id);ULB.c.set(id,p);return p;}const g=ulAda(id);if(!g||!ac())return Promise.resolve(null);const[o,l]=ULB.ix[g][id];p=new Promise(r=>{try{AC.decodeAudioData(ULB.d[g].slice(o,o+l),r,()=>r(null));}catch(e){r(null);}});ULB.c.set(id,p);if(ULB.c.size>110)ULB.c.delete(ULB.c.keys().next().value);return p;}
+const ulTm=x=>{const T=TEAMS.find(T=>ulNm(T.n)===x||ulNm(T.s)===x);return T?ulNm(T.n):x;};
+const ulPd=k=>/P(A|K)?$/.test(k)?'p':'m';
+/* tukar satu ayat kepada senarai klip; null jika ada nama pasukan/skil yang tiada rakaman */
+function ulSusun(k,s,D,pd){const w=pd||ulPd(k),e=ULE[k]||0,Q=[];for(const g of s.split(/(\{\w+\})/)){const m=g.match(/^\{(\w+)\}$/);if(m){const v=D[m[1]];let id=null;switch(m[1]){case'p':case'o':id='n:'+String(v||'').replace(/\s+[A-Z]$/,'');if(!ulAda(id)){if(m[1]==='o'||k==='tukar')return null;if(String(v)!==ulNm(pl.name))continue;id='m1:'+ULA.xnama[Math.random()*2|0];}break;case'sk':id='s:'+v;break;case'm':id='m:'+v;break;case'k':id='k:'+v;break;default:id='t:'+ulTm(v);}
+  if(!ulAda(id))return null;Q.push([id,e]);}else{const t=g.replace(/^[\s,.!?…]+/,'').trim();if(/[a-z]/i.test(t))Q.push([w+e+':'+t,-1]);}}return Q;}
+/* pilih ayat rawak (tak berulang) yang lengkap rakamannya */
+function ulPk(k,D){const n=(ULA[k]||[]).length;let f=null;for(let i=0;i<n+1;i++){const s=ulDrw(k);f=f||s;if(!s)break;if(ULB.st<2)return{s};const q=ulSusun(k,s,D);if(q&&q.every(c=>ulAda(c[0])))return{s,q};}return f?{s:f}:null;}
 const ulIsi=(s,D)=>s.replace(/\{(\w+)\}/g,(_,k)=>D[k]!=null?D[k]:'');
 const ulBesar=s=>s.trim().replace(/\s+/g,' ').replace(/(^|[.!?]\s+)([a-z])/g,(_,a,b)=>a+b.toUpperCase());
 const ulSkor=()=>{const a=MT.hs,b=MT.as,A=ulNm(myT().n),B=ulNm(opT().n);return a===b?ulN(a)+' sama':a>b?`${ulN(a)} ${ulN(b)} untuk ${A}`:`${ulN(b)} ${ulN(a)} untuk ${B}`;},ulSk2=()=>{const a=Math.max(MT.hs,MT.as),b=Math.min(MT.hs,MT.as);return a===b?ulN(a)+' sama':ulN(a)+' '+ulN(b);};
-/* ---------- suara telefon ---------- */
-function ulVoice(){if(!('speechSynthesis'in window))return UL.vs={n:0};const L=speechSynthesis.getVoices()||[],g=r=>L.filter(v=>r.test(v.lang||'')),ms=g(/^(ms|zsm|zlm)/i),id=g(/^(id|in)([-_]|$)/i),P=ms.length?ms:id;P.sort((a,b)=>(a.localService?1:0)-(b.localService?1:0));return UL.vs={n:P.length||(L.length?0:-1),k:ms.length?'MELAYU':id.length?'INDONESIA':L.length?'TIADA':'MELAYU',a:P[0]||null,b:P[1]||null};}
-if('speechSynthesis'in window){ulVoice();try{speechSynthesis.addEventListener('voiceschanged',ulVoice);}catch(e){}}
-function ulStop(){if(UL.cur){clearTimeout(UL.cur.w);UL.cur=null;}UL.nx=null;UL.ch=[];try{speechSynthesis.cancel();}catch(e){}ulTulis(null);}
+/* ---------- main suara ---------- */
+function ulDiam(){for(const x of ULB.src)try{const n=AC.currentTime;x.g.gain.cancelScheduledValues(n);x.g.gain.setTargetAtTime(0,n,.025);x.s.stop(n+.14);}catch(e){}ULB.src=[];}
+function ulStop(){if(UL.cur){clearTimeout(UL.cur.w);UL.cur=null;}UL.nx=null;UL.ch=[];ulDiam();ulTulis(null);}
+const ulBas=()=>{if(!ABUS)return null;if(!ABUS.ul){ABUS.ul=AC.createGain();ABUS.ul.connect(ABUS.master);}return ABUS.ul;};
+/* jarak antara klip ikut tanda baca; nama laju sedikit bila teruja */
+async function ulMain(c,Q){const B=await Promise.all(Q.map(q=>ulDk(q[0])));if(UL.cur!==c||!ulBas()||AC.state!=='running')return 0;ABUS.ul.gain.value=UL.G[UL.v]*1.08;const R=[.97,1,1.045,1.085],gy=1+(Math.random()-.5)*.024;let t=AC.currentTime+.02;const t0=t;
+ Q.forEach(([id,e],i)=>{const b=B[i];if(!b)return;const s=AC.createBufferSource(),g=AC.createGain(),r=(e>=0?R[e]:1)*gy;s.buffer=b;s.playbackRate.value=r;s.connect(g);g.connect(ABUS.ul);s.start(t,.042);ULB.src.push({s,g});const x=id.slice(-1);t+=Math.max(.12,(b.duration-.042-.17)/r)+(x==='…'?.12:x==='.'?.2:e>=0?.03:.07);});
+ if(c.lg){const L=await ulDk('p3:'+ULA.laungP[Math.random()*3|0]);if(L&&UL.cur===c){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=L;g.gain.value=.5;s.connect(g);g.connect(ABUS.ul);s.start(t0+.32+Math.random()*.25,.042);ULB.src.push({s,g});}}
+ return t-t0;}
 function ulTamat(c){if(UL.cur!==c)return;clearTimeout(c.w);UL.cur=null;UL.end=ulT();ulTulis(null);if(UL.ch.length)ulUcap(UL.ch.shift());else if(UL.nx){const n=UL.nx;UL.nx=null;if(ulT()-n.at<2.4)ulUcap(n);}}
-function ulUcap(L){const c=UL.cur=L;c.at=ulT();const est=.7+L.s.length*.068/(L.r||1.1),snd=UL.v&&sfxOn&&!document.hidden&&'speechSynthesis'in window;ulTulis(c);c.w=setTimeout(()=>ulTamat(c),(snd?est*1.7+1.4:Math.max(1.5,est*.85))*1000);if(!snd)return;const V=UL.vs&&UL.vs.a?UL.vs:ulVoice();if(!V.n)return;
- try{const u=c.u=new SpeechSynthesisUtterance(L.s.replace(/\bVAR\b/g,'V A R').replace(/\b[A-Z]{2,}\b/g,x=>x[0]+x.slice(1).toLowerCase())),b=L.w==='p';u.lang=V.a?V.a.lang.replace('_','-'):'ms-MY';const vo=b&&V.b||V.a;if(vo)u.voice=vo;u.volume=UL.G[UL.v];u.rate=clamp((L.r||1.1)*(b?.94:1),.8,1.45);u.pitch=clamp((L.p||1.05)*(b&&!V.b?.72:1),.5,1.7);u.onstart=()=>{UL.ok=1;c.st=1;if(ABUS&&ABUS.dk)bvDuck(L.pr>=4?.72:.6,Math.min(5,est));};u.onend=()=>ulTamat(c);u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')ulTamat(c);};speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){}}
+function ulUcap(L){const c=UL.cur=L;c.at=ulT();const est=.7+L.s.length*.068,snd=UL.v&&sfxOn&&!document.hidden&&L.q&&ac();ulTulis(c);c.w=setTimeout(()=>ulTamat(c),Math.max(1.5,est*.85)*1000);if(!snd)return;ULB.src=ULB.src.slice(-6);
+ ulMain(c,L.q).then(d=>{if(!d||UL.cur!==c)return;UL.ok=1;clearTimeout(c.w);c.w=setTimeout(()=>ulTamat(c),d*1000+60);if(ABUS.dk)bvDuck(L.pr>=5?.66:L.pr>=4?.6:.52,d);}).catch(()=>{});}
 /* pr: 0 isi masa, 1 biasa, 2 penting, 3 peluang, 4 besar, 5 gol */
 function ulKata(k,D={},pr=1,o={}){if(!UL.v&&!UL.sk)return;const t=ulT(),c=UL.cur;if(!c&&pr<2&&t-UL.end<(pr?1.6:5))return;if(c&&pr<=c.pr&&!(pr>=2&&pr===c.pr))return;if(pr<=1&&Math.random()>(o.q==null?.6:o.q))return;
- const s=ulBesar(ulIsi(o.s||ulPk(k)||'',D));if(!s)return;const X=[0,.02,.06,.12,.16,.26][pr],L={s,pr,at:t,r:1.08+X*.7+(o.r||0),p:1.04+X*1.2,w:o.w};
- const P=o.pk&&Math.random()<(o.pq==null?.5:o.pq)?ulPk(o.pk):null,T=P?{s:ulBesar(ulIsi(P,D)),pr:Math.min(pr,2),r:1.06,p:1,w:'p'}:null;
- if(c){if(pr===c.pr){UL.nx=L;return;}UL.nx=null;UL.ch=T?[T]:[];clearTimeout(c.w);UL.cur=null;try{speechSynthesis.cancel();}catch(e){}UL.cur={pr,s:'',w:setTimeout(()=>{UL.cur=null;ulUcap(L);},60)};return;}UL.ch=T?[T]:[];ulUcap(L);}
+ const A=o.s?{s:o.s,q:ULB.st>1?ulSusun(k,o.s,D):null}:ulPk(k,D);if(!A)return;const s=ulBesar(ulIsi(A.s,D));if(!s)return;const L={s,q:A.q,pr,at:t,w:o.w||(ulPd(k)==='p'?'p':0),lg:pr===5&&/^x?gol/.test(k)&&Math.random()<.7},T=[];
+ if(o.pk&&Math.random()<(o.pq==null?.5:o.pq)){const P=ulPk(o.pk,D);if(P){T.push({s:ulBesar(ulIsi(P.s,D)),q:P.q,pr:Math.min(pr,2),w:'p'});if(pr!==4&&Math.random()<.3){const S=ulPk('sembang',D);S&&T.push({s:S.s,q:S.q,pr:1});}}}
+ if(c){if(pr===c.pr){UL.nx=L;return;}UL.nx=null;UL.ch=T;clearTimeout(c.w);ulDiam();UL.cur={pr,s:'',w:setTimeout(()=>{UL.cur=null;ulUcap(L);},70)};return;}UL.ch=T;ulUcap(L);}
 /* ---------- sari kata di atas jalur kejadian ---------- */
-function ulTulis(c){let e=$('ulas');if(!e){const p=$('ptk');if(!p)return;e=document.createElement('button');e.id='ulas';e.innerHTML='<b></b><span></span><i></i>';p.before(e);e.onclick=()=>{UL.v=UL.v?0:2;ulSave();if(!UL.v)try{speechSynthesis.cancel();}catch(x){}e.classList.toggle('bisu',!UL.v);e.querySelector('i').textContent=UL.v?'SUARA':'SENYAP';};}
+function ulTulis(c){let e=$('ulas');if(!e){const p=$('ptk');if(!p)return;e=document.createElement('button');e.id='ulas';e.innerHTML='<b></b><span></span><i></i>';p.before(e);e.onclick=()=>{UL.v=UL.v?0:2;ulSave();if(!UL.v)ulDiam();else ulMuat();e.classList.toggle('bisu',!UL.v);e.querySelector('i').textContent=UL.v?'SUARA':'SENYAP';};}
  const on=!!(c&&c.s&&UL.sk&&MT.on&&MT.view);e.classList.toggle('on',on);$('ptk').classList.toggle('sorok',on);if(on){e.classList.toggle('pl',c.w==='p');e.classList.toggle('besar',c.pr>=5);e.classList.toggle('bisu',!UL.v);e.querySelector('b').textContent=c.w==='p'?'PAK LEMAN':KPG.on?'ABANG MAN':'PENGULAS';e.querySelector('span').textContent=c.s;e.querySelector('i').textContent=UL.v?'SUARA':'SENYAP';}}
 /* ---------- kejadian perlawanan ---------- */
 const ULR=[[/^Tembakan (.+?)! xG ([\d.]+)/,(m)=>ulKata(+m[2]>.32?'rembatD':'rembat',{p:ulNm(m[1])},3)],[/^Tandukan (.+?)! xG/,m=>ulKata('tanduk',{p:ulNm(m[1])},3)],[/^Selamatan hebat (.+)$/,m=>ulKata('selamat',{p:ulNm(m[1])},4,{pk:'selamatP',pq:.4})],[/^Tangkapan kemas (.+)$/,m=>ulKata('pegang',{p:ulNm(m[1])},2)],[/^Kena .+?! (.+)$/,m=>ulKata('tiang',{p:ulNm(m[1])},4,{pk:'tiangP',pq:.6})],
@@ -11050,24 +11075,25 @@ function ulBoleh(){return !(UL.no||window.SFC_AUTO&&!window.SFC_ULAS||guestM());
 {const _l=mtLog;mtLog=function(s,c){const r=_l.apply(this,arguments);if(ulBoleh())try{s=String(s);for(const[x,f]of ULR){const m=s.match(x);if(m){f(m,s);break;}}}catch(e){}return r;};}
 function ulAkhir(){const a=MT.hs,b=MT.as;ulKata(a===b?'tamatS':'tamatM',{t:ulNm((a>b?myT():opT()).n),sk:ulSk2()},5,{pk:'tamatP',pq:1});}
 {const _g=mtGoal;mtGoal=function(home,sc){const h=home?1:0,a0=home?MT.hs:MT.as,b0=home?MT.as:MT.hs,r=_g.apply(this,arguments);if(!ulBoleh())return r;try{const s=MT.cel&&MT.cel.sc||sc,a=home?MT.hs:MT.as,b=home?MT.as:MT.hs;if(a<=a0)return r;const G=MT.A&&MT.A.gl&&MT.A.gl[MT.A.gl.length-1],as=G&&G.as,T=ulNm((home?myT():opT()).n),n=s&&s.g||0;let k=n===3?'golH':a===b?'golS':a<b?'golD':MT.min>=84&&a===b+1?'golW':KPG.on?'golK':a0===0&&b===0?'golM':'golL';ulKata(k,{p:ulNm(s?s.name:'Bola'),t:T,sk:ulSk2(),o:as?ulNm(as):''},5,{pk:KPG.on?'golPK':as&&Math.random()<.45?'golPA':'golP',pq:.85});}catch(e){}return r;};}
-{const _s=startMatch;startMatch=function(){ulStop();UL.fil=ulT()+9;UL.htd=0;UL.mu=0;UL.lm=0;return _s.apply(this,arguments);};}
+{const _s=startMatch;startMatch=function(){ulStop();ulMuat();UL.fil=ulT()+9;UL.htd=0;UL.mu=0;UL.lm=0;return _s.apply(this,arguments);};}
 /* pembukaan, rehat & isi masa sunyi */
 function ulDetik(){if(!MT.on||!MT.view){if(UL.on){UL.on=0;UL.fin=ulT();}if(UL.cur&&UL.fin&&ulT()-UL.fin>7&&!UL.uji){ulStop();UL.fin=0;}return;}UL.on=1;UL.fin=0;if(!ulBoleh()||MT.pause)return;const t=ulT(),A=ulNm(myT().n),B=ulNm(opT().n);
  if(!UL.mu&&(MT.ph==='intro'||MT.ph==='play')){UL.mu=1;UL.fil=t+13;let st='';try{const S=CUR_STAD||stadOf(MT.away?pl.opp:pl.team);st=/^stadium/i.test(S.n)||/arena|gelanggang/i.test(S.n)?S.n:'Stadium '+S.n;}catch(e){st='stadium';}let P='';try{P=ulNm(MT.pl.filter(p=>p.i>5&&!p.out).sort((x,y)=>(y.ovr||0)-(x.ovr||0))[0].name);}catch(e){}if(KPG.on)ulKata('mulaK',{a:A,b:B},3,{pk:'mulaKP',pq:1});else ulKata('mula',{a:A,b:B,st,p:P},3,{pk:'mulaP',pq:1});return;}
  if(MT.ph==='ht'&&!UL.htd){UL.htd=1;ulKata('rehat',{sk:ulSk2()},4,{pk:'rehatP',pq:.8});return;}
- if(MT.ph!=='play'||t<UL.fil||UL.cur)return;UL.fil=t+rand(11,17);const m=MT.min|0,D={a:A,b:B,m,sk:ulSkor(),b2:MT.hs>MT.as?B:A};if(m>=80&&MT.hs!==MT.as&&UL.lm<80){UL.lm=m;return ulKata('akhir',D,1,{q:1});}if(m-UL.lm>=17){UL.lm=m;return ulKata('lama',D,1,{q:1});}
- if(KPG.on&&Math.random()<.7)return ulKata('isiK',D,1,{q:1});const p=Math.random()<.45;ulKata(p?'isiP':'isi',D,1,{q:1,w:p?'p':0});}
+ if(MT.ph!=='play'||t<UL.fil||UL.cur)return;UL.fil=t+rand(11,17);const m=MT.min|0,D={a:A,b:B,m:ULR10(Math.max(10,Math.min(90,m-m%5))),sk:ulSk2(),b2:MT.hs>MT.as?B:A};if(m>=80&&MT.hs!==MT.as&&UL.lm<80){UL.lm=m;return ulKata('akhir',D,1,{q:1});}if(m-UL.lm>=17){UL.lm=m;return ulKata('lama',D,1,{q:1});}
+ const p=Math.random()<.45;if(KPG.on&&Math.random()<.7)return ulKata(p?'isiKP':'isiK',D,1,{q:1});ulKata(p?'isiP':'isi',D,1,{q:1,pk:p?'':'isiP',pq:.25});}
 setInterval(ulDetik,250);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ulStop();});
 /* babak penalti & sepakan percuma: ayat skrin turut disebut */
-{const _c=caption;caption=function(k){const r=_c.apply(this,arguments);if(ulBoleh()&&capT&&capT.s)ulKata('x',{},k==='goal'?5:/save|post|miss|wall/.test(k)?4:2,{s:capT.s});return r;};}
+{const _c=caption;caption=function(k){const r=_c.apply(this,arguments);if(ulBoleh()&&capT&&capT.s){const x={goal:'xgol',save:'xselamat',post:'xtiang',miss:'xluar',wall:'xtembok'}[k];if(x)ulKata(x,{},k==='goal'?5:4);};return r;};}
 /* ---------- Tetapan ---------- */
 function ulNota(s){UL.nt=s||'';const g=$('m3gr'),b=g&&g.querySelector('[data-ul="v"]');let n=$('ulnt');if(!b)return;if(!n){n=document.createElement('p');n.id='ulnt';}b.after(n);n.textContent=UL.nt;}
-function ulCuba(){ulStop();UL.ok=0;const V=ulVoice();if(!('speechSynthesis'in window))return ulNota('Pelayar ini tidak menyokong suara. Sari kata tetap keluar.');UL.uji=1;ulUcap({s:'Selamat datang ke Sepak FC! Gol! Gol! Gol! Cantik sekali!',pr:4,r:1.16,p:1.2});ulNota(V.k==='INDONESIA'?'Telefon ini guna suara Indonesia sebab suara Melayu belum dipasang.':V.k==='TIADA'?'Suara Melayu belum ada pada telefon ini. Pasang di Tetapan telefon, bahagian Teks ke Pertuturan. Sari kata tetap keluar.':'');setTimeout(()=>{UL.uji=0;if(!UL.ok&&UL.v&&sfxOn)ulNota('Tak dengar suara? Pasang suara Bahasa Melayu di Tetapan telefon, bahagian Teks ke Pertuturan (Text-to-speech). Sari kata tetap keluar.');},4200);}
+async function ulCuba(){ulStop();ac();if(!sfxOn)return ulNota('Bunyi game sedang dimatikan. Hidupkan bunyi dulu.');if(ULB.st<2){ulNota('Memuatkan suara pengulas...');if(!ULB.st)ulMuat();for(let i=0;i<80&&ULB.st<2&&!(ULB.st===0&&ULB.er);i++)await new Promise(r=>setTimeout(r,150));}
+ if(ULB.st<2){ULB.er=0;return ulNota('Suara tak dapat dimuatkan. Semak internet dan tekan sekali lagi. Sari kata tetap keluar.');}ulNota('');if(UL.cur)return;UL.uji=1;const k='cuba',s=ULA.cuba[0];ulUcap({s,q:ulSusun(k,s,{}),pr:5,lg:1});setTimeout(()=>{UL.uji=0;},6000);}
 {const _m=m3UI;m3UI=function(){_m.apply(this,arguments);const g=$('m3gr');if(!g||g.querySelector('[data-ul]'))return;const t=g.querySelector('[data-s="tod"]'),h=`<button data-ul="v" aria-label="Suara pengulas, tahap ${UL.v} daripada 3"><span>PENGULAS</span><b class="bvb">${[1,2,3].map(i=>`<i class="${i<=UL.v?'o':''}"></i>`).join('')}</b></button><button data-ul="s"><span>SARI KATA</span><b class="${UL.sk?'':'off'}">${UL.sk?'ON':'OFF'}</b></button>`;if(t)t.insertAdjacentHTML('beforebegin',h);else g.insertAdjacentHTML('beforeend',h);if(UL.nt)ulNota(UL.nt);};
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m3gr [data-ul]');if(!b)return;if(b.dataset.ul==='v'){UL.v=(UL.v+1)%4;ulSave();m3UI();if(UL.v)ulCuba();else{ulStop();ulNota('');}}else{UL.sk=UL.sk?0:1;ulSave();m3UI();}});}
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=113;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=114;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */
