@@ -1005,6 +1005,10 @@ body.adx #pb,body.adx #pb *,body.adx #plt *{visibility:hidden!important}
 .ntl{margin-top:10px}#p3 .ntl button{width:100%;min-height:54px;display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;text-align:left;padding:5px 14px 5px 8px;margin-top:6px;background:#ffffff0d;border-left:4px solid #ffffff26;transform:skewX(-4deg)}#p3 .ntl .on{background:#1f7a3e;border-left-color:#8affb0}#p3 .ntl button:disabled{opacity:.45}.ntl b{display:block;font-size:8.5px;line-height:1.5}.ntl small{display:block;font-size:8px;line-height:1.6;color:#c3d1f0;margin-top:3px}.ntl strong{font-size:12px;color:#ffd23f}#p3 .ntl .p3m{width:52px;height:40px}
 .ntp{position:relative;height:392px;margin-top:12px;background:repeating-linear-gradient(#2f8a44 0 39px,#2a7c3d 39px 78px);box-shadow:inset 0 0 0 2px #ffffff70}.ntp:before{content:"";position:absolute;left:26%;right:26%;bottom:0;height:62px;border:2px solid #ffffff70;border-bottom:0}.ntp:after{content:"";position:absolute;left:0;right:0;top:12px;height:0}#p3 .ntp button{position:absolute;width:66px;height:62px;margin:-31px 0 0 -33px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}#p3 .ntp .p3m{width:46px;height:35px}.ntp b{font-size:8px;background:#0b1122e0;padding:3px 4px;transform:skewX(-8deg);white-space:nowrap}.ntp small{font-size:8px;color:#ffd23f;background:#0b1122a0;padding:2px 3px}.ntp .sl b{box-shadow:inset 0 -2px 0 #ff5a4f}#p3 .ntp .on b{background:#ffd23f;color:#10131c}
 .ntf{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}#p3 .ntf button{min-height:40px;font-size:8px;line-height:1.5;background:#ffffff14;transform:skewX(-9deg);padding:0 2px}#p3 .ntf .on{background:#ffd23f;color:#10131c}
+.rpe{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;margin:10px 0 -2px;text-align:left}.rpe canvas{width:52px;height:40px;image-rendering:pixelated;background:#26304e;position:static}.rpe b{display:block;font-size:10px;font-weight:400;line-height:1.4}.rpe small{display:block;font-size:8px;margin-top:4px;opacity:.75}
+.p3fd canvas.rpf{float:left;margin:0 10px 6px 0;width:52px;height:40px}
+#dnb .dnm{cursor:default}
+.p3fd canvas.rpf~p{margin-left:62px}
 #menu,#end{position:fixed;inset:0;z-index:7;display:none;flex-direction:column;justify-content:space-between;padding:max(16px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
 #menu h1{margin:0;text-align:center;font-size:24px;line-height:1.3;color:var(--hi);text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;font-weight:400}
 #menu h1.sfc{font-size:44px;letter-spacing:2px}#menu h1.sfc b{display:inline-block;margin-left:10px;padding:0 8px;background:#c8202a;color:#fff;text-shadow:3px 3px 0 #000;border:3px solid #000;font-weight:400}#menu h1 small{display:block;font-size:10px;color:#fff;margin-top:8px;letter-spacing:1px}
@@ -8856,7 +8860,7 @@ function pRamai(G,L,t,phi,o={}){if(PTC.kr){ptAtlasSedia(t,phi,o.hv);return()=>{}
 /* ---------- pelakon ---------- */
 function pOrg(S,cfg,x,z,face=0,clip='idle',y=0){const o=mkPl(cfg,x,z);o.g.position.y=y;o.A.face=face;o.cl=clip;o.off=S.A.length*.37;S.A.push(o);return o;}
 const pSut=()=>mkCfg({...faceMe(),facial:FACIAL[pl.facial],shirt:0x1a2238,trim:0x0e1424,shorts:0x1a2238,socks:0x1a2238,boots:0x0e0e10,pat:'Sut',pants:1,longs:1,casual:1,num:0}),
- pTrek=(f,t)=>{const T=TEAMS[t],d=m3Lum(T.shorts)>200?0x1c2230:T.shorts;return mkCfg({skin:f.skin,hair:f.hair,hairc:f.hairc,eyes:f.eyes,brow:f.brow,mouth:f.mouth,facial:f.facial,nose:f.nose,fs:f.fs,shirt:T.shirt,trim:T.trim,shorts:d,socks:d,boots:0xf2f2f2,pat:'Trek',pants:1,longs:1,casual:1,num:0});};
+ pTrek=(f,t)=>{const T=TEAMS[t],d=m3Lum(T.shorts)>200?0x1c2230:T.shorts;return mkCfg({skin:f.skin,hair:f.hair,hairc:f.hairc,eyes:f.eyes,brow:f.brow,mouth:f.mouth,facial:f.facial,nose:f.nose,fs:f.fs,...(f.sd?{sd:f.sd,_h5:1}:{}),...(f.ag?{ag:f.ag}:{}),...(f.gl?{gl:f.gl}:{}),...(f.acc?{acc:f.acc}:{}),shirt:T.shirt,trim:T.trim,shorts:d,socks:d,boots:0xf2f2f2,pat:'Trek',pants:1,longs:1,casual:1,num:0});};
 const pKit=(t,num)=>{const o=pl.team;pl.team=t;try{return cfgFromCust();}finally{pl.team=o;}};
 /* ---------- benda guna semula ---------- */
 const pCrest=(G,t,s,x,y,z,ry,c)=>pPic(G,s*.83,s,40,48,q=>q.drawImage(LGO.get(TEAMS[t]._o||TEAMS[t]),0,0,40,48),x,y,z,ry,{cut:1,c});
@@ -8993,11 +8997,11 @@ function bTiba(tm,num,nm){const S=bSt({bg:0xa8d0ec,tint:0xffffff,sun:[0xfff4e0,.
 /* ---------- 6. meja kontrak ---------- */
 function bMeja(tm){const S=bSt({bg:0xb0b4be,tint:0xfaf6f2,sun:[0xfff2dc,.66,[-3,8,9]],hemi:[0xe4e8f4,0x7a6a60,.56],vig:.6}),G=S.g,T=TEAMS[tm];pBox(G,12,6,.2,'simen',0xb8bcc6,0,3,-2.2);pFlat(G,12,8,'kayu',0x5a4030,0,0,1);pCrest(G,tm,1.9,0,3.55,-2.06,0);pPic(G,3,.33,150,17,(c,W,H)=>pTxt(c,T.n.toUpperCase(),W/2,H/2+1,W-4,12,'#1a1c28'),0,2.35,-2.07,0,{cut:1});for(const s of[-1,1]){pBox(G,.9,3.6,.12,'kain',m3Lum(T.shirt)>225?0x9aa2b4:T.shirt,s*1.95,2.6,-2);pBox(G,.9,.14,.14,0,T.trim,s*1.95,.86,-1.98);pCrest(G,tm,.6,s*1.95,3.4,-1.9,0);}
  pBox(G,4.8,.1,1.15,'kayu',0x8a5630,0,.98,.55);pBox(G,4.6,.95,.9,'kayu',0x5a3820,0,.48,.5);pBox(G,4.62,.08,.92,'kayu',0xc08a50,0,.12,.52);const pp=pPic(G,.62,.44,40,28,c=>{c.fillStyle='#fbf8ee';c.fillRect(0,0,40,28);c.fillStyle='#9aa0ac';for(let i=0;i<6;i++)c.fillRect(4,4+i*3,i%3===2?18:32,1);c.fillStyle='#14141c';c.fillRect(22,23,14,1);},0,1.05,.72,0);pp.rotation.x=-1.35;for(const x of[-1.4,1.5]){pBox(G,.08,.24,.08,0,0x9ad0e8,x,1.15,.6);}pBox(G,.36,.2,.16,0,0xffd23f,2,1.13,.6);
- const bos=pCfg('src:owner')||xtra(4,'sut'),me=pOrg(S,sgC('sut'),0,-.25,0,'idle',.06),A=pOrg(S,bos,-.92,-.32,.1,'idle'),B=pOrg(S,SGN.pid&&mgOn()?mgBaju():pTrek(xtra(8,'c'),tm),.92,-.32,-.1,'idle');S.me=me;S.k.push(t=>{me.g.position.y=S.sg?.32:.06;if(S.sg)me.cl='tulis';else if(S.ok){me.cl='shake';me.A.face=-1.2;A.cl='shake';A.A.face=1.2;B.cl='claps';if(!CLIPS.claps)B.cl='cheer';}});const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));G.add(fl);S.k.push(t=>{const k=Math.floor(t*3);fl.visible=(k*13)%7<2&&(t*3)%1<.3;fl.position.set(((k*37)%5)-2,1+((k*17)%3)*.3,3);fl.scale.set(2.4,2.4,1);});
+ const bos=pCfg('src:owner')||xtra(4,'sut'),me=pOrg(S,sgC('sut'),0,-.25,0,'idle',.06),A=pOrg(S,bos,-.92,-.32,.1,'idle'),B=pOrg(S,SGN.pid&&mgOn()?mgBaju():rpAda(tm).c,.92,-.32,-.1,'idle');S.me=me;S.k.push(t=>{me.g.position.y=S.sg?.32:.06;if(S.sg)me.cl='tulis';else if(S.ok){me.cl='shake';me.A.face=-1.2;A.cl='shake';A.A.face=1.2;B.cl='claps';if(!CLIPS.claps)B.cl='cheer';}});const fl=new THREE.Sprite(new THREE.SpriteMaterial({map:haloTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));G.add(fl);S.k.push(t=>{const k=Math.floor(t*3);fl.visible=(k*13)%7<2&&(t*3)%1<.3;fl.position.set(((k*37)%5)-2,1+((k*17)%3)*.3,3);fl.scale.set(2.4,2.4,1);});
  S.cam=t=>S.sg||S.ok?{id:1,pos:new V(.25,1.95,4.3-Math.sin(t*.3)*.08),look:new V(0,.75,0),fov:56}:{id:0,pos:new V(Math.sin(t*.25)*.3,1.9,5.8-t*.2),look:new V(0,2.05,-1),fov:56};return S;}
 /* ---------- 7. pelancaran di stadium sebenar ---------- */
 function bLancar(tm,num,nm){const S=bSt({real:1,tint:0xffffff});PT.keepT=[pl.team,pl.opp,todK];const o=[pl.team,pl.opp,todK];pl.team=tm;todK='malam';applyTOD();try{applyStadium(tm,pl.opp===tm?(tm+1)%TEAMS.length:pl.opp);crowd.recolor(TEAMS[tm],TEAMS[tm]);}catch(e){}PT.rst=()=>{todK=o[2];applyTOD();try{applyStadium(pl.team,pl.opp);crowd.recolor(myT(),opT());}catch(e){}};
- ptUnlight();const G=S.g,T=TEAMS[tm];scene.add(G);const Z=50,me=pOrg(S,sgC('kit',tm,num),-22,Z,Math.PI/2,'walk'),J=pOrg(S,SGN.pid&&mgOn()?mgBaju():pTrek(xtra(8,'c'),tm),-23.4,Z+.6,Math.PI/2,'walk');pBox(G,3,.16,3,0,T.shirt,0,.08,Z);pBox(G,2.5,.2,2.5,0,m3Lum(T.trim)<40?0xffffff:T.trim,0,.2,Z);
+ ptUnlight();const G=S.g,T=TEAMS[tm];scene.add(G);const Z=50,me=pOrg(S,sgC('kit',tm,num),-22,Z,Math.PI/2,'walk'),J=pOrg(S,SGN.pid&&mgOn()?mgBaju():rpAda(tm).c,-23.4,Z+.6,Math.PI/2,'walk');pBox(G,3,.16,3,0,T.shirt,0,.08,Z);pBox(G,2.5,.2,2.5,0,m3Lum(T.trim)<40?0xffffff:T.trim,0,.2,Z);
  const tr=(CAR&&CAR.trophies||[]).length,n=clamp(tr,2,7);for(let i=0;i<n;i++){const a=-1.1+i/(n-1||1)*2.2,x=Math.sin(a)*3.4,z=Z-1.2-Math.cos(a)*1.6;pBox(G,.6,.7,.6,0,0x1a1e2c,x,.35,z);if(i<tr){pBox(G,.26,.08,.26,0,0x3a2a1a,x,.75,z);pBox(G,.08,.2,.08,0,0xf0c040,x,.88,z);pBox(G,.32,.26,.32,0,0xffd23f,x,1.1,z);for(const s of[-1,1])pBox(G,.05,.18,.05,0,0xf0c040,x+s*.22,1.12,z);}else pCrest(G,tm,.6,x,1.05,z,0);}
  /* tifo jersi */const tf=pPic(G,13,13,96,96,c=>pJersi(c,96,T,nm,num),0,5.4,-7.2,0,{cut:1,fog:false,tr:0});tf.rotation.x=-.5;tf.scale.x=.74;tf.scale.y=.02;S.k.push(t=>{tf.scale.y=clamp((t-7.6)/1.1,.02,.74);tf.visible=t>7.5&&t<10;tf.rotation.z=Math.sin(t*1.4)*.012;});
  pHujanK(S,220,[-13,0,Z-15,26,13,34],[T.shirt,T.trim,0xffffff,0xffd23f],1.1);const p=me.g.position;S.k.push((t,dt)=>{if(p.x<0){p.x=Math.min(0,-6.4+t*1.75);J.g.position.x=p.x-1.5;p.y=Math.abs(p.x)<1.3?.3:Math.abs(p.x)<1.55?.16:0;me.cl='walk';}else{if(!S.ar){S.ar=1;crowdVoice('a',3.4,.8,1);burst(new V(0,5,Z-2),60,8,1);burst(new V(-4,6,Z-3),40,7,3);}J.cl='cheer';J.A.face=Math.PI/2;me.A.face=t<7.4?0:t<10?Math.PI:0;me.cl=t<7.4?'sua':t<10?'c_sky':'c_cross';if(CLIPS.sua&&t<7.4&&Math.sin(t*7)>0)me.cl='holdup';}});
@@ -10271,7 +10275,7 @@ return{G,vn,cel,cl,ss,hs,tumpat,panjang,helai,jgt,JL,kasar,ix,jad,jad2,jad3};})(
 {const _p=prims;prims=function(c,J){const st=c.hair,S=RMB.G[st],f=c.facial&&c.facial!=='Tiada'?c.facial:null;if((!S&&st!=='Botak')||c._rb)return _p(c,J);
  const L=_p(Object.assign({},c,{hair:'Botak',facial:'Tiada',_rb:1}),J),hi=SC>1.2,hdr=L.find(p=>p.k===0&&p.r0?p.r0[1]>11.5&&p.r0[1]<14&&p.r0[0]>10.8:p.k===0&&p.r[1]>11.5&&p.r[1]<14&&p.r[0]>10.8&&p.c.distanceToSquared(J.head)<1e-6);
  const ub=BDS(c),[bk,bh]=ub,h0=hdr||null;if(!h0)return L;const H=h0.c,q=J.qH,R0=h0.r,u=R0[1]/12.48,at=(x,y,z)=>H.clone().add(vq(x*R0[0],y*R0[1],z*R0[2],q)),E=(cen,r,m,ob)=>L.push({k:0,c:cen,q,r,m,ob}),C=(a,b,ra,rb,m,ob)=>L.push({k:1,a,b,ra:ra*u,rb:rb*u,m,ob});
- const LL5=(mk5(c)||{L:100}).L/100,songkok=c.pat==='Melayu'&&c.casual,sc=k=>R0.map(v=>v*k);
+ const LL5=(mk5(c)||{L:100}).L/100,songkok=c.pat==='Melayu'&&c.casual||!!c.cap,sc=k=>R0.map(v=>v*k);
  if(S){const Q=RMB.jad(st,hi),D5=mk5(c),zz=D5?D5.z/100:0,vv=D5?D5.v/100:0,LL=D5&&!songkok?D5.L/100:1,ix=zz||vv?p=>{if(p.z<=.05)return RMB.ix(p);const u=p.z>.45?1:(p.z-.05)*2.5,t=1-Math.abs(Math.abs(p.x)-.5)*2.8;P5.x=p.x;P5.z=p.z;P5.y=p.y-u*(zz+(t>0?vv*t*1.6:0));return RMB.ix(P5);}:RMB.ix;const P5={x:0,y:0,z:0};let k0=0;
   /* kulit kepala: pudar berperingkat */
   E(H,sc(1.008),p=>{const d=Q.d[k0=ix(p)];if(d<=.001)return -1;const r=RMB.kasar(d*(S.al||1),p);return r===6&&S.tip<.1&&d>.9?16:r;},p=>(Q.t[k0]-.5)*.22-.08);
@@ -10297,6 +10301,7 @@ return{G,vn,cel,cl,ss,hs,tumpat,panjang,helai,jgt,JL,kasar,ix,jad,jad2,jad3};})(
   if(st==='French crop'||st==='Bleach crop')for(let i=-6;i<7;i++){const x=i*.105,z=Math.sqrt(1-x*x*.9)*.93;C(at(x,.66,z*.86),at(x*1.03+(RMB.hs(i+9,2)-.5)*.05,.3+RMB.hs(i+9,5)*.09,z*1.03),1.05,.55,()=>S.tip?16:6,(t,nv)=>(RMB.hs(i+9,8)-.5)*.34-t*.06);}
   if(st==='Serabut'||st==='Fade tekstur')for(let i=0;i<(hi?17:11);i++){const th=i*2.4+.4,rr=Math.sqrt((i+.5)/17)*.72,x=Math.cos(th)*rr,z=Math.sin(th)*rr+.12,y=Math.sqrt(Math.max(.05,1-x*x-z*z)),j=RMB.hs(i+((c.sd|0)%97),4)-.5,j2=RMB.hs(i+((c.sd|0)%89),9)-.5,k=LL5;C(at(x*.97,y*.99,z*.97),at(x*1.12+j*.24,y*(1.07+.13*k)+.03,z*1.08+.1+j2*.2),1.7,.5,()=>6,(t,nv)=>j*.24+t*.14+nv.x*.06);}
   if(st==='Two-block')for(let i=-6;i<7;i++){const x=i*.115,z=Math.sqrt(Math.max(.1,1-x*x))*.95;C(at(.1+(x-.1)*.6,.84,z*.72),at(x*1.12,.25+Math.abs(x-.1)*-.18+RMB.hs(i+9,5)*.08,z*1.04),1.2,.55,()=>6,(t,nv)=>(RMB.hs(i+9,8)-.5)*.34);}}}
+ if(c.cap){E(H,sc(1.135),p=>p.y>.4-.05*p.z?(p.z>.8&&Math.abs(p.x)<.15&&p.y>.5&&p.y<.7?2:40):-1,p=>(Math.abs(p.x)<.03||Math.abs(Math.abs(p.x)-.55)<.03)&&p.y>.45?-.12:0);E(at(0,.44,1.06),[8.6*u,1.15*u,6.6*u],()=>40,()=>-.1);}
  if(f&&!(c.ag<18)){const len=RMB.JL[f]||0,JD=RMB.jad2(f),JH=RMB.jad3();let k1=0;const f5=mkfOf(c),dn=f5&&f5.D?f5.D/100:1,dt=p=>JD[k1=RMB.ix(p)]*dn,obj=p=>(JH[k1]-.5)*.42-.03;
   E(H,sc(1.006),p=>{const d=dt(p);return d<=0?-1:RMB.kasar(f==='Tunggul'?Math.min(.55,d):d*.96,p);},obj);
   const n=hi?(len>.06?4:2):(len>.06?2:1);if(len)for(let k=n;k>=1;k--){const s=k/n;E(H,sc(1.01+len*s),p=>{const d=dt(p);if(d<.7)return -1;return .42+.7*JH[k1]<s?-1:6;},p=>obj(p)+(s-.7)*.16);}
@@ -10413,7 +10418,10 @@ const MK6=`markopalestro S0H41C1F0B1L100l5c-3j-2n6z2u110;emimartinos S1H25C0F5M2
 /* pemain lain: garis dahi & tinggi rambut berbeza-beza sedikit supaya tiada yang kembar */
 const MK5R=new Map(),mk5=c=>{const f=mkfOf(c),s=c.sd|0;if(!s)return null;let r=MK5R.get(s);if(!r){const b=n=>((Math.abs(s)>>>n)&15)/15;r={z:(b(3)-.4)*7,v:b(7)*5,L:84+b(11)*34,u:88+b(15)*30,x:0};if(MK5R.size>1500)MK5R.clear();if(f)for(const k of['z','v','L','u','x'])if(f[k]!=null)r[k]=f[k];else if(k==='z'||k==='v')r[k]=0;MK5R.set(s,r);}return r;};
 /* pemain tempatan yang rupanya belum disahkan: gaya rambut biasa dipilih ikut benih supaya tiada yang kembar */
-{const _m=mkCfg,P=['Taper','Two-block','Pendek','French crop','Belah tepi','Fade tekstur','Serabut','Skin fade','Undercut'];mkCfg=function(c){const s=c.sd|0;if(s&&!c._h5&&!mkfOf(c)&&c.hairc===HAIRC[0][1]&&['Taper','Two-block','Pendek','French crop'].includes(c.hair)&&(c.skin===SKINS[2][1]||c.skin===SKINS[1][1])){c.hair=P[(Math.abs(s)>>>5)%P.length];c._h5=1;}return _m(c);};}
+/* rakan sepasukan yang kebetulan serupa: gaya rambut sekeluarga, kening, hidung dan bentuk muka dibezakan */
+{const _m=mkCfg,V=new Map(`jonatansilvero danibolto kadetefransis hozeangelov damianlimu shoyamamoti regiofoso ibrahimmanuso kalaipnaskamo deklanlambertod ronalngaho diegobagio abdelkulibalo mikelozoro zulfamiarifo nikolasswirado febrihariyado ivanmamuto aleksanderjeremejo migelpereiro kokoarip timreseviru remkobalko sauso huanvilo ikhsanzikrako hugosamiro pedroaugustu lukashorniko danilvivano oihansanset piyoespozi lorenzopelegri kristofbaumgar erikchupo motebharbu hasantambaktu abdulahamdanu davidraumo anjelostiler waldemarantono nayefagerdu jawadyamiku`.split(' ').flatMap((k,i)=>[[hstr(k),i],[hstr('st_'+k),i],[hstr('nt_'+k),i]])),K=[['Buzz cut','Skin fade','Waves','Cukur halus'],['Pendek','Taper','Belah tepi','Fade tekstur','Undercut','Serabut'],['Two-block','French crop','Belah tengah','Cacak'],['Kerinting','Ikal fade','Ikal rapat','Twist'],['Dread sederhana','Dread pendek','Cornrow'],['Botak','Cukur halus','Buzz cut']];
+ mkCfg=function(c){const i=c.sd&&!c._v5&&!mkfOf(c)?V.get(c.sd):null;if(i!=null){const F=K.find(L=>L.includes(c.hair));if(F)c.hair=F[(F.indexOf(c.hair)+1+i%(F.length-1))%F.length];c.brow=['Tebal','Nipis','Lurus tebal','Biasa'][i%4];c.nose=[1,2,3,4,0][i%5];c.fs=[1,3,2,0][i%4];if(!c.facial||c.facial==='Tiada')c.facial=['Tunggul','Misai nipis','Goatee'][i%3];else if(c.facial==='Tunggul')c.facial=['Jambang','Goatee','Janggut'][i%3];c._v5=1;c._h5=1;}return _m(c);};}
+{const _m=mkCfg,P=['Taper','Two-block','Pendek','French crop','Belah tepi','Fade tekstur','Serabut','Skin fade','Undercut','Buzz cut','Belah tengah','Cacak','Ikal fade','Sikat belakang','Kerinting','Faux hawk'];mkCfg=function(c){const s=c.sd|0;if(s&&!c._h5&&!mkfOf(c)&&c.hairc===HAIRC[0][1]&&['Taper','Two-block','Pendek','French crop'].includes(c.hair)&&(c.skin===SKINS[2][1]||c.skin===SKINS[1][1])){const u=Math.abs(s),k=(n,L)=>L[((u>>>n)^(u>>>(n+9)))%L.length];c.hair=k(5,P);if(!c.facial||c.facial==='Tiada')c.facial=k(3,['Tiada','Tiada','Tiada','Tiada','Tunggul','Tunggul','Misai nipis','Misai nipis','Goatee','Janggut','Misai','Garis rahang','Jambang']);if(!c.brow||c.brow==='Biasa')c.brow=k(8,['Biasa','Tebal','Nipis','Lurus tebal','Biasa']);if(!c.nose)c.nose=k(11,[0,1,3,4,2]);if(!c.fs)c.fs=k(13,[0,1,2,3]);const i=SKINS.findIndex(q=>q[1]===c.skin);c.skin=SKINS[i+k(7,i===1?[0,0,0,1]:[0,0,-1,1,0])][1];c._h5=1;}return _m(c);};}
 /* ================= HANTARAN LOGIK: bola tak lagi melompat. Penerima mesti sampai, pemintas mesti berada di laluan, bola terlepas bergolek ================= */
 const htD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 /* sekali bagi setiap hantaran: pastikan orang yang dituju sempat sampai; kalau tidak, bola dihantar lebih dekat dengannya */
@@ -11617,8 +11625,8 @@ const dlOrg=(k,i,o)=>TVX['dl'+k]||(TVX['dl'+k]=mkCfg({...xtra(i,'c'),_k:undefine
 const DLW={
  kawan:()=>dlOrg('kawan',6,{shirt:0x2a9a6a,trim:0xf4f4f4,shorts:0x2a3040,pat:'Tee',pants:1,longs:0,hair:'Two-block',facial:'Tiada'}),
  wartawan:()=>dlOrg('wartawan',3,{shirt:0xc8d8f0,trim:0x2a4a8a,shorts:0x2c3244,socks:0x2c3244,pat:'Polo',pants:1,longs:0,hair:'Belah tengah',facial:'Misai'}),
- coach:()=>{const T=dlT(),c=pTrek(xtra(7,'c'),CAR.team);return mkCfg({...c,_k:undefined,_pal:undefined,hair:'Pendek',hairc:0x8a8a90,facial:'Janggut',skin:SKINS[1][1]});},
- mak:()=>akSil('mak',14),pak:()=>akSil('pak',5),ejen:()=>dlOrg('ejen',4,{...dlSut,hair:'Taper',facial:'Tiada'}),
+ coach:()=>rpAda(CAR.team).c,
+ mak:()=>akSil('mak',14),pak:()=>akSil('pak',5),ejen:()=>pCfg('src:ejen'),
  pengarah:()=>dlOrg('pengarah',11,{...dlSut,shirt:0x3a2030,shorts:0x3a2030,hair:'Pendek',hairc:0xb8b8bc,facial:'Misai'}),
  pengintip:()=>dlOrg('pengintip',15,{shirt:0x8a7048,trim:0x5a4628,shorts:0x2c2a28,socks:0x2c2a28,boots:0x1a1410,pat:'Jaket',pants:1,longs:1,hair:'Pendek',hairc:0x9a9a98,facial:'Tiada'}),
  fisio:()=>dlOrg('fisio',9,{shirt:0xf4f8fa,trim:0x3aa8a0,shorts:0x2a5a68,socks:0x2a5a68,pat:'Polo',pants:1,longs:0,hair:'Taper'}),
@@ -11740,7 +11748,7 @@ const rhMe=()=>MT.pl.find(p=>p.h===1&&p.i===9),rhMgr=()=>!!(CAR&&CAR.playing&&!i
 const rhCf=p=>{const c=bkCf(MT.pl.indexOf(p));return c?{...c,_k:undefined,_pal:undefined}:null;};
 /* siapa duduk: awak di tengah, empat rakan di kiri kanan */
 function rhSiapa(){const me=rhMe(),L=MT.pl.filter(p=>p.h===1&&!p.out&&p!==me&&p.i>0),o=[L[8],L[5],me,L[6],L[2]];return o.map(p=>p||L[0]);}
-const rhCo=()=>{const T=myT(),i=TEAMS.indexOf(T);if(rhMgr())return pTrek(faceMe(),CAR.team);if(rhKg())return akSil('pak',5);const c=pTrek(xtra(7,'c'),i>=0?i:pl.team);return mkCfg({...c,_k:undefined,_pal:undefined,hair:'Pendek',hairc:0x8a8a90,facial:'Janggut',skin:SKINS[1][1]});};
+const rhCo=()=>{const T=myT(),i=rpIx(T);if(rhMgr())return pTrek(faceMe(),CAR.team);if(rhKg())return akSil('pak',5);return rpAda(i>=0?i:pl.team).c;};
 function rhOrang(S,o){/* duduk di bangku menghadap kamera pertama */const P=rhSiapa();S.dk=P.map((p,i)=>{const c=rhCf(p)||kitGuy(i+2,pl.team),k=c.pat==='Trek'?c:mkCfg(c),q=pOrg(S,k,(i-2)*o.dx,o.z+(Math.abs(i-2)===2?.1:0),(i-2)*-.13,'sit',o.y);q.v=.7;q.p=p;return q;});S.me=S.dk[2];S.co=pOrg(S,rhCo(),2.4,o.cz,-Math.PI/2,'walk');
  S.rt=0;const cx=o.cx,md=o.md;S.k.push((t,dt)=>{const c=S.co;if(!S.rx){if(c.g.position.x>cx){c.g.position.x=Math.max(cx,c.g.position.x-dt*1.5);c.cl='walk';c.A.face=-Math.PI/2;}else{c.A.face=o.cf;c.cl=md==='teruk'?(t%3.2<1.9?'arg':'g_tunjuk'):md==='kalah'?'arg':md==='menang'?'claps' in CLIPS?'claps':'talk':'talk';}
    if(md==='teruk')S.dk.forEach((d,i)=>d.cl=i===2?'sit':'sitsad');}
@@ -14199,7 +14207,7 @@ const jlB=r=>{if(!mgOn()||!CAR.mg)return 2;const J=jlAda()[r];return J?J.b*JLS[J
 function jlCalon(r){const M=mgM();M.jc=M.jc||{};const k=CAR.season+'_'+Math.floor(CAR.md/4)+'_'+(CAR.pra&&CAR.pra.st===1?'p':'');if(!M.jc[r]||M.jc[r].k!==k){const h=jlHad();M.jc[r]={k,L:[h,h-1,h-1-Math.floor(Math.random()*2),Math.min(5,h+(Math.random()<.3?1:0))].map(b=>jlBuat(r,p3C(b,1,5))).sort((a,b)=>b.b-a.b)};}return M.jc[r].L;}
 /* rupa: baju latihan kelab */
 {const _p=pCfg,K=new Map();pCfg=function(id){const m=/^jl:(\d+):(\w+)/.exec(id);if(!m)return _p.apply(this,arguments);const k=id+CAR.team;if(K.has(k))return K.get(k);const T=TEAMS[CAR.team],r=rngS(+m[1]);r();const L=LGS[m[2]]||LGS.MAS,g=r(),c=mkCfg({skin:SKINS[L.sk[Math.floor(r()*L.sk.length)]][1],hair:pick2(r,['Pendek','Pendek','Taper','Buzz cut','Belah tengah','French crop','Undercut','Kerinting','Botak']),hairc:g<.4?0x9a9aa2:g<.7?0x2a1c14:0x4a3424,shirt:T.shirt,trim:T.trim,shorts:0x1b1f2a,socks:0x1b1f2a,pat:'Jaket',pants:1,longs:1,boots:0x111111,casual:1,num:0});if(K.size>80)K.clear();K.set(k,c);return c;};}
-const jlId=J=>'jl:'+J.sd+':'+J.l;
+const jlId=J=>'jl:'+J.sd+':'+J.l+':'+(J.r||'pem')+':'+J.um;
 /* ---------- kesan ---------- */
 {const _h=mgHari;mgHari=function(){const S=mgSq(),o=new Map(S.map(p=>[p,p.ovr])),r=_h.apply(this,arguments);if(r)try{const J=jlAda(),f=jlB('fit');for(const p of S){const d=p.ovr-(o.get(p)||p.ovr),k=jlKump(p),c=J[k];if(d>0){let x=(jlB(k)-2.3)*.075;if(c&&c.s==='muda'&&p.age<23)x+=.2;p.ovr=Math.min(p.pot||99,Math.max(o.get(p),p.ovr+d*x));}if(!p.inj)p.ft=mgC(p.ft+(f-1.5)*.32+(c&&c.s==='sains'?.3:0),15,100);}}catch(e){console.warn('jurulatih',e);}return r;};
  const _s=mgSapu;mgSapu=function(q){const a=q.mgS,r=_s.apply(this,arguments);if(q.mgS===a||!q.S)return r;const p=q.cid&&mgById(q.cid);if(!p)return r;const k=jlKump(p),v=jlB(k)-2,s=jlB('set')-1.5,add=(n,x)=>q.S[n]=p3C(q.S[n]+x,25,99);if(k==='ser'){add('sho',v*.9);add('dri',v*.6);}else if(k==='ten'){add('pas',v*.9);add('dri',v*.5);}else if(k==='tah')add('def',v*.9);else{add('def',v*.8);add('phy',v*.6);q.ov+=v*.5;}if(/CB|ST/.test(p.pos))add('phy',s*.7);return r;};
@@ -14569,8 +14577,207 @@ function tbMula(F,done){const Q=tbSoalan(F);if(!Q.length)return done();TB.n++;fo
  ptRun(st,()=>{$('pntc').classList.remove('dl');done();const A=TB.A;TB.A=null;if(A&&CAR){const N=CAR.news[0]&&CAR.news[0].id;carNews('quote',pick(['harian','ong']),`${pl.name||(isP()?'Pemain':'Pengurus')}: "${A.a}"`,`Selepas perlawanan ${sc}, soalan wartawan: ${A.q}`,['me'],{q:A.a});/* laporan perlawanan kekal di atas */if(N!=null&&CAR.news.length>1){const a=CAR.news.shift();CAR.news.splice(1,0,a);}carSave();if(CARV&&!MT.on&&!CINE.on&&!PT.on)carRender();}});}
 {const _a=carAfterMatch;carAfterMatch=function(hs,as,sc){const P=CAR&&CAR.playing,arg=arguments;let go=0,F=null;try{if(P&&!onlineM()&&!window.SFC_AUTO&&!window.SFC_NOTB&&!PT.bad&&P.kind!=='pra'&&MT.pl.length&&MT.A&&(isP()||mgOn()||P.kind==='nt'||CAR.role==='manager')){F=tbFakta(hs,as);const b=F.pen||F.redMe||F.red||F.hat||F.g>=2||F.lewat||F.lewatL||F.d>=3||F.d<=-3||F.derby||F.lepas>=2&&F.d<=0||F.kejar>1&&F.d>0||/FINAL/.test(P.label||'');go=b||window.SFC_TB||Math.random()<.42;}}catch(e){console.warn('temu',e);go=0;}
   if(!go)return _a.apply(this,arg);const self=this;try{tbMula(F,()=>_a.apply(self,arg));}catch(e){console.warn('temu',e);$('pntc').classList.remove('dl');if(PT.on){PT.done=null;ptStop();}return _a.apply(this,arg);}};}
+/* ================= RUPA: setiap pengurus, jurulatih, ejen dan pegawai ada muka tetap sendiri ================= */
+const RPR={k:0x1c1612,d:0x3e2414,b:0x6b3f1f,n:0x9a6a34,y:0xd8b048,r:0xa8562a,p:0x5c5a5c,g:0x908e8c,w:0xe2e2e0},
+ RPH={bt:'Botak',bz:'Buzz cut',pd:'Pendek',tp:'Taper',sf:'Skin fade',ts:'Belah tepi',tg:'Belah tengah',sb:'Sikat belakang',pp:'Pompadour',dl:'Dahi luas',sr:'Serabut',kr:'Kerinting',cc:'Cacak',fc:'French crop',bp:'Belah panjang',ft:'Fade tekstur',ch:'Cukur halus',if:'Ikal fade',is:'Ikal sederhana',uc:'Undercut',pj:'Panjang'},
+ RPF={'-':'Tiada',t:'Tunggul',m:'Misai',n:'Misai nipis',j:'Janggut',g:'Goatee',b:'Jambang',p:'Janggut penuh',l:'Janggut lebat',r:'Garis rahang'},
+ RPB={B:'Tebal',L:'Lurus tebal',N:'Nipis',M:'Marah',S:'Biasa'},RPE={u:'Bulat',s:'Sepet',a:'Tajam',e:'Ceria'},
+ /* pakaian: [badan, hiasan, seluar, corak]; -1 = warna kelab, -2 = warna hiasan kelab */
+ RPO={s:[0x1c2438,-1,0x1c2438,'Sut'],k:[0x16161c,0x16161c,0x16161c,'Sut'],e:[0x4c5160,-1,0x343844,'Sut'],c:[0x5a4030,-1,0x3a2a20,'Sut'],z:[0x2a3040,0xf2f2f2,0x20242e,'Blazer'],l:[0x24262e,0x34363e,0x1c1e26,'Leher'],i:[0xb8b0a0,0xa8a090,0x24262e,'Leher'],o:[0x2a2c34,0x1c1e24,0x16181e,'Kot'],q:[0x9a7a50,0x84663e,0x1c1c24,'Kot'],j:[-1,-2,0x1b1f2a,'Jaket'],a:[-1,-2,0x1b1f2a,'Angin'],x:[-1,-2,-1,'Trek'],y:[0x20242e,-1,0x20242e,'Trek'],h:[0x2a2c34,-1,0x24262e,'Hoodie'],f:[0x20242e,-1,0x16181e,'Puffer'],w:[-1,-2,0x16181e,'Puffer'],P:[-1,-2,0x20283a,'Polo'],O:[0xf2f2f4,-1,0x20283a,'Polo'],R:[0x1e2434,-1,0x3a3f4c,'Polo'],B:[0x24303a,0x1a2028,0x1c1e26,'Bomber'],V:[0x7a5a40,0x5a4030,0x2a2c34,'Blazer']};
+/* spec: kulit|warna rambut|gaya|janggut|umur|baju|hidung|bentuk muka|tambahan (g1-3 cermin mata, c topi, z garis dahi, l tebal rambut, B/L/N/M kening, u/s/a/e mata, h tinggi %) */
+function rpCfg(sp,key,T){const[S,C,H,F,A,O,N,W,X='']=sp.split('|'),o=RPO[O]||RPO.s,ks=T||{shirt:0x2a4a8a,trim:0xf2f2f2},w=v=>v===-1?ks.shirt:v===-2?(ks.trim===ks.shirt?0xf2f2f2:ks.trim):v,sd=hstr('rp_'+key),q={};
+ X.replace(/(g|c|z|l|v|h)(-?\d+)|([BLNMS])|([usae])|(c)/g,(_,k,n,b,e,cp)=>{if(k)q[k]=+n;else if(b)q.B=b;else if(e)q.e=e;else if(cp)q.c=1;});
+ (MKF||mkfMap()).set(sd,{z:q.z||0,v:q.v||0,L:q.l||100,u:100});
+ const c={sd,_h5:1,skin:SKINS[+S][1],hair:RPH[H],hairc:RPR[C],facial:RPF[F],eyes:RPE[q.e||'a'],brow:RPB[q.B||'S'],mouth:['Garis','Senyum','Kecil'][sd%3],nose:+N||0,fs:+W||0,ag:+A||48,shirt:w(o[0]),trim:w(o[1]),shorts:w(o[2]),socks:w(o[2]),pat:o[3],pants:1,longs:o[3]==='Polo'?0:1,boots:o[3]==='Trek'||o[3]==='Polo'||o[3]==='Hoodie'?0xf2f2f2:0x16120e,casual:1,num:0};
+ if(q.g)c.gl=q.g;if(q.c)c.cap=q.c===2?0x16181e:ks.shirt;if(q.h)c.bh=1+q.h/100;return mkCfg(c);}
+/* ---------- cermin mata & topi ---------- */
+{const _f=faceMat;faceMat=function(p,c){if(c.gl&&p.z>.02){const ax=Math.abs(p.x),y=p.y,ex=.37+(MKG?MKG.gv[3]:0),hi=CW>=200,th=c.gl===2?(hi?.05:.066):(hi?.026:.044),w=c.gl===3?.185:.205,h=c.gl===3?.17:.135,dx=ax-ex,dy=y+.005;
+   if(c.gl===3){const d=Math.hypot(dx/w,dy/h);if(d>1&&d<1+th*6)return 8;}else{const a=Math.abs(dx),b=Math.abs(dy);if(a<w+th&&b<h+th&&(a>w||b>h)&&!(a>w&&b>h&&a+b>w+h+th*1.2))return 8;}
+   if(Math.abs(dy-.045)<th*.55&&(ax<ex-w||ax>ex+w))return 8;}
+  return _f(p,c);};
+ for(const[g,s,r]of[[()=>palette,f=>palette=f,()=>rampOf],[()=>paletteHD,f=>paletteHD=f,()=>rampHD]]){const _p=g();s(function(c){const a=_p(c);if(c.cap){while(a.length<41)a.push(a[0]);a[40]=r()(c.cap);}return a;});}}
+/* ---------- penjana rupa pegawai: sentiasa cari yang paling berbeza daripada senarai sedia ada ---------- */
+const RPS=(r,sk,um,o)=>{const p=L=>L[Math.min(L.length-1,Math.floor(r()*L.length))],s=p(sk),tua=um>54,C=um>60?p('wwgg'):um>50?p('ggpkdp'):um>42?p(s>1?'kkkdp':'kdbnprp'):p(s>1?'kkkd':'kddbnyr'),
+  H=p(s>=4?['bz','bt','sf','if','ch','bz','kr','bt']:tua?['dl','ts','sb','bt','pd','ch','tg','bz','dl']:['ts','sb','tp','bz','sf','bt','kr','cc','fc','ft','pp','tg','sr','dl','uc','ch','is']),F=p('---tttmjgbbpplnr');
+  return[s,C,H,F,um,p(o),p('01234'),p('0123'),(r()<.27?'g'+p('123'):'')+p(['','','B','L','N','M'])+p('aaause')+(r()<.4?'z'+Math.floor(r()*9):'')+'h'+(Math.floor(r()*11)-5)].join('|');};
+const RPG={bt:0,ch:0,bz:1,sf:1,dl:2,pd:3,tp:3,fc:3,ts:4,sb:5,pp:5,tg:6,bp:6,pj:6,uc:5,cc:7,sr:7,ft:7,kr:8,if:8,is:9},RPJ={'-':0,t:0,n:1,m:1,j:2,g:2,r:3,b:3,p:4,l:4};
+function rpBeza(a,b){const A=a.split('|'),B=b.split('|'),ga=/g\d/.test(A[8]),gb=/g\d/.test(B[8]),bald=v=>v[2]==='bt';let d=Math.min(3,Math.abs(A[0]-B[0])*1.4);if(!(bald(A)&&bald(B))){if(RPG[A[2]]!==RPG[B[2]])d+=2.6;if(A[1]!==B[1])d+=/[gwp]/.test(A[1])&&/[gwp]/.test(B[1])?.7:1.8;}if(RPJ[A[3]]!==RPJ[B[3]])d+=2;if(ga!==gb)d+=2.2;if(/c/.test(A[8])!==/c/.test(B[8]))d+=2.5;if(A[7]!==B[7])d+=.5;if(A[5]!==B[5])d+=.4;return d;}
+function rpJauh(L,mk,n=26,cukup=5.2){let b=null,bd=-1;for(let i=0;i<n;i++){const s=mk(i),d=L.length?Math.min(...L.map(x=>rpBeza(s,x))):99;if(d>bd){bd=d;b=[s,i];}if(d>=cukup)break;}return b;}
+/* ---------- pengurus sebenar musim 2026-27 (nama ciplak, ciri rupa ikut orangnya) ---------- */
+const RPD=`MAS:JDK=Xisko Munyoz=1|k|tp|b|46|y|2|0|B
+MAS:SLG=Kim Pan-gun=1|k|ts|-|57|y|0|2|s
+MAS:SBH=Huan Toreso=1|p|pd|t|50|P|2|0|z4
+MAS:TRG=Nafuzo Zain=2|k|tp|n|48|P|3|2|
+MAS:KLS=Dollah Sallih=3|g|bz|m|63|x|1|2|
+MAS:PNG=Wan Rohaimo=2|k|pd|g|50|j|0|0|c
+MAS:NSB=Daniel Himeneso=0|b|dl|b|43|j|2|1|
+MAS:KCH=Aidil Sharen=2|k|cc|-|49|O|0|1|N
+MAS:MLK=E. Elavarason=4|k|ts|m|60|j|3|2|B
+MAS:KLT=Irfan Bakto=2|w|ts|-|75|P|3|0|cg1
+MAS:SCF=Mehmet Durakovo=0|g|ch|t|61|y|1|3|
+MAS:BRN=Jami Mekalister=0|r|bz|t|48|P|0|3|
+A1:PRK=Noor Zaido Rohmat=2|k|bz|m|48|j|3|2|
+A1:KDH=Akmal Rizalo=3|k|sf|g|45|P|1|0|
+A1:ATN=Kevin Kuper=0|g|ts|t|50|y|0|0|
+A1:BRY=Azzmi Aziso=2|p|pd|-|56|O|0|2|g1
+A1:JHM=Josep Ferri=1|d|ts|b|43|y|2|1|
+A1:UND=Asri Ningal=3|k|tp|n|52|P|3|3|c
+THA:BRJ=Mario Silvo=1|d|sb|t|49|z|2|0|
+THA:BKU=Totchtawan Sripon=2|p|ts|-|55|s|0|2|s
+THA:PTB=Sarawut Tripan=2|k|tp|-|47|P|0|0|
+THA:CRI=Worawut Wangsawod=3|k|bz|n|45|x|3|3|
+THA:PTM=Vladimir Vujovo=0|d|ch|l|44|y|1|3|B
+THA:RCB=Worrawut Srimoko=2|k|pd|m|55|P|1|2|
+THA:CBR=Rangsan Viwatchaichak=2|k|cc|j|47|R|0|1|
+IDN:PSB=Igor Tolik=0|b|pd|t|49|y|1|3|
+IDN:PJK=Shin Tai-yong=1|k|tg|-|56|z|0|2|g1s
+IDN:PBY=Bernardo Tavaris=1|d|bz|p|46|P|2|0|
+IDN:ARM=Markinhos Santo=2|k|sb|b|47|j|0|0|
+IDN:BLU=Joni Jansin=0|n|bt|-|51|P|1|1|
+IDN:BSM=Mauro Jeronimu=1|d|cc|b|39|O|2|1|
+IDN:PSM=Darije Kalesik=0|w|sb|-|57|R|1|3|
+IDN:DWU=Osmar Losso=1|g|pd|t|51|x|1|0|
+JPN:KWF=Shigetoshi Hasebo=1|k|ts|-|55|k|0|0|s
+JPN:YHM=Stiv Korika=0|g|cc|-|53|R|0|3|
+JPN:URW=Cho Kwi-jo=1|p|pd|-|57|y|0|2|s
+JPN:KSM=Toru Oniko=1|k|fc|g|52|s|0|1|s
+JPN:KBE=Maikel Skibi=0|w|ts|-|61|z|1|0|
+JPN:GMO=Tomokazu Myojo=1|k|bz|-|48|j|0|2|
+JPN:NGO=Mihailo Petrovo=0|w|sb|-|69|x|1|2|
+JPN:HRP=Bartos Gaulo=0|n|ts|b|39|l|2|1|
+KSA:NSR=Anji Postekoglo=1|p|pd|p|61|l|1|2|z4
+KSA:HLL=Simoni Inzago=1|b|ts|-|50|k|2|1|
+KSA:ITH=Jens Wisin=0|n|ts|t|38|y|0|1|
+KSA:AHL=Marino Pusiko=0|g|ch|b|55|z|1|3|
+KSA:SHB=Tomas Letso=0|w|pd|-|58|y|2|1|
+KSA:ETF=Arthur Papaso=1|k|bt|p|46|P|2|0|
+KSA:TWU=Vuk Rasovo=0|p|sb|t|53|s|1|3|
+KSA:FTH=Jamal Selami=3|k|kr|-|56|y|1|0|z6
+ENG:MCB=Enzo Mareska=1|p|bt|b|46|l|1|3|B
+ENG:MCM=Maurisio Poketino=1|d|tg|-|54|z|1|2|l110
+ENG:LVM=Andoni Iraolo=1|d|fc|t|44|h|2|1|B
+ENG:CHD=Shabi Alonsa=0|b|ts|b|45|l|2|1|l90
+ENG:ASH=Mikel Artita=1|k|sb|t|44|z|2|1|Bl105
+ENG:TOH=Roberto De Zerbo=1|d|sr|b|47|f|2|0|B
+ENG:NCS=Matias Jaislo=0|n|uc|t|38|y|0|1|
+ENG:ASV=Unai Emeri=1|k|sb|-|55|o|2|1|z3
+ENG:WHU=Skot Parkar=0|d|ts|-|46|i|0|1|l115
+ENG:FLH=Alvaro Arbelao=1|d|tp|p|43|s|2|0|B
+ESP:RMD=Hose Morinyo=1|w|pd|-|63|o|1|0|l105
+ESP:BCL=Hansi Fliko=0|b|fc|-|61|l|1|0|l80
+ESP:ATM=Diego Simione=1|k|sb|t|56|k|1|1|BM
+ESP:SVL=Luis Garsio=1|g|dl|t|54|z|1|2|g1
+ESP:VLS=Havier Agire=1|w|pd|-|68|x|1|2|c
+ESP:VRL=Inigo Peris=1|k|kr|p|38|l|2|1|
+ESP:RBT=Manuel Pelegrino=1|w|ts|-|73|s|2|1|
+ESP:BLB=Edin Tersik=1|d|tg|p|44|h|1|0|B
+ESP:SSD=Pelegrino Mataraso=1|d|ch|b|49|z|2|1|h5
+ITA:INM=Kristian Chivo=1|p|bz|b|46|z|2|1|
+ITA:ACM=Ruben Amorin=1|d|cc|p|41|h|2|0|
+ITA:JVT=Lusiano Spaleti=1|g|bt|t|67|l|1|3|N
+ITA:NPO=Masimiliano Alegri=1|p|ts|-|59|s|2|1|z3
+ITA:ASR=Gian Piero Gasperino=1|w|dl|-|68|o|1|0|
+ITA:LZA=Genaro Gatuso=1|k|pd|l|48|x|1|2|BM
+ITA:ATT=Maurisio Sari=1|w|ts|t|67|x|1|1|g2
+ITA:FRT=Paolo Vanolo=1|g|bz|t|54|z|1|1|
+GER:BMN=Vinsent Kompani=3|k|bz|b|40|l|3|0|h5
+GER:DTM=Niko Kovaka=1|p|pd|-|55|l|2|3|
+GER:LVK=Karles Martinos=1|k|bt|p|42|h|2|1|
+GER:LPZ=Martin Demikelis=1|b|tg|t|46|z|2|1|
+GER:FKF=Adi Huter=0|g|ts|-|56|z|1|0|
+GER:STG=Sebastian Honeso=0|b|ts|p|44|B|2|0|
+GER:GLB=Aleksander Blesin=0|y|cc|t|53|h|1|3|
+GER:BRM=Daniel Tiuno=4|k|bt|b|52|h|3|2|
+FRA:PSJ=Luis Enriko=2|p|bz|t|56|y|2|1|
+FRA:MRS=Bruno Genesia=1|g|pd|-|60|f|1|2|
+FRA:MNO=Filipe Luiso=1|k|ts|p|41|z|2|1|B
+FRA:LLO=Davide Ancheloto=1|d|sr|b|37|k|0|1|
+FRA:NSS=Olivier Pantalono=1|w|bz|t|60|y|2|3|
+FRA:RNS=Frank Haiso=0|g|bt|t|55|f|1|1|g1
+FRA:LNS=Yanik Kahuzak=1|k|ft|b|41|y|1|3|
+POR:BFK=Marko Silvo=1|k|sb|b|49|s|2|0|B
+POR:SPT=Paulo Fonseko=1|g|sb|p|53|z|2|1|
+POR:PTO=Fransesko Fariolo=1|d|is|b|37|l|2|1|
+POR:BRG=Franklim Karvalo=1|k|bz|b|39|P|1|2|
+POR:VTO=Tiago Margarida=1|d|tp|t|37|y|2|0|
+POR:FMK=Rikardo=1|k|tp|g|46|y|0|0|
+POR:GVS=Luis Pinta=1|b|ts|b|37|R|0|1|
+NED:AJK=Mikel Sanches=1|p|ft|t|51|z|2|1|
+NED:FYN=Giovani van Bronkhors=3|k|bz|t|51|k|0|0|z6
+NED:PSW=Piter Bos=0|w|bt|t|63|z|1|1|
+NED:AZA=Li-Roi Ekteld=4|p|ch|g|57|s|3|2|
+NED:TWN=Jon van den Brum=0|g|pd|-|60|l|1|2|
+NED:UTR=Mark Oten=0|n|pd|b|43|x|0|0|
+NED:HRV=Robin Veldmen=0|y|ts|t|41|i|0|1|
+NED:GRN=Dik Lukin=0|g|bt|-|54|h|1|3|
+BRA:FLM=Leonardo Jardin=1|p|sb|-|52|R|1|2|
+BRA:FLN=Luis Zubeldio=1|k|ts|t|45|s|2|1|
+BRA:PLM=Abel Fereiro=1|d|bz|t|48|P|2|1|z5
+BRA:KRT=Fernando Dinizo=1|g|pd|t|52|R|1|0|
+BRA:SPL=Dorival Junio=1|w|ts|-|64|x|1|0|
+BRA:SNT=Kuka=1|g|bp|-|63|P|1|1|
+BRA:GRM=Luis Kastro=1|g|dl|-|65|j|2|0|
+USA:IMA=Kili Gonzales=1|p|tg|t|52|h|1|1|
+USA:ORL=Martin Perelmen=1|k|tp|b|46|P|2|0|
+USA:LAG=Greg Vani=0|p|pd|b|52|z|0|3|
+USA:LAZ=Shavi Tamarito=1|k|sf|p|45|y|2|1|
+USA:NYR=Maikel Bradli=0|b|bt|-|39|h|0|3|
+USA:STS=Brian Smetzo=0|w|bz|m|64|j|1|2|
+USA:ATU=Tata Martina=1|w|dl|-|64|P|1|2|
+USA:CLK=Loron Kurtua=1|b|cc|t|48|R|2|1|
+NAT:ENG=Tomas Tukel=0|n|dl|t|53|l|2|1|h5
+NAT:ESP=Luis de la Fuento=1|w|bt|b|65|s|1|0|g1
+NAT:ITA=Roberto Mansini=1|g|tg|-|62|s|2|1|l110
+NAT:GER=Yurgen Klop=0|n|sr|p|59|y|1|0|g2c2
+NAT:FRA=Zinedin Zidano=1|k|bt|t|54|k|2|0|B
+NAT:POR=Jorge Jesuso=1|w|bp|-|72|s|1|1|l115
+NAT:NED=Shavi Hernandes=1|k|tp|t|46|z|2|1|B
+NAT:BRA=Karlo Ancheloti=1|g|ts|-|67|s|1|2|
+NAT:ARG=Lionel Skaloni=1|d|pd|b|48|x|2|1|
+NAT:MAR=Mohamad Wahbo=2|k|bz|b|50|y|1|0|
+NAT:JPN=Hajime Moriyaso=1|p|ts|-|58|s|0|0|s
+NAT:KSA=Georgios Donisa=1|g|sb|-|57|s|2|0|
+NAT:MAS=Piter Klamovsko=0|r|bz|b|48|x|0|2|
+NAT:THA=Antoni Hadson=0|b|sb|t|45|s|0|1|
+NAT:IDN=Jon Herdmen=0|n|ch|t|51|x|0|3|`;
+const RPN={},RPC=new Map();for(const q of RPD.split('\n')){const[k,n,...s]=q.split('=');RPN[k]=[n,s.join('=')];}
+/* kelab yang pengurusnya belum disahkan atau kelab ciptaan: orang rekaan, tetap sama setiap kali, dan lain daripada pengurus seliga */
+function rpAda(t){const T=TEAMS[t];if(!T)return null;const k=T.lid+':'+T.s,e=RPC.get(k);if(e&&e.nm===T.n)return e;let r=typeof KC!=='undefined'&&KC.O&&KC.O[t]?null:RPN[k];const sah=!!r;if(!r){const L=LGS[T.lid]||LGS.MAS,h=p3H(T.n+'bos')%99991,q=rngS(h);q();const N=PEOPLE[L.nm]||PEOPLE.en,n=pick2(q,N[0])+' '+pick2(q,N[1]),um=41+Math.floor(q()*24),ot=Object.keys(RPN).filter(x=>x.startsWith(T.lid+':')).map(x=>RPN[x][1]);r=[n,rpJauh(ot,i=>{const z=rngS(h+i*577+1);z();return RPS(z,L.sk||[1,2],um,'sejPyzkR');})[0]];}
+ const o={nm:T.n,t,n:r[0],sp:r[1],um:+r[1].split('|')[4],sah};o.c=rpCfg(o.sp,k,T);RPC.set(k,o);return o;}
+/* siapa mengurus pasukan ini sekarang: awak sendiri, atau orangnya */
+const rpAwak=t=>!!(CAR&&!CAR.sacked&&!isP()&&(CAR.team===t||CAR.nt&&CAR.nt.t===t));
+const rpBos=t=>rpAda(t),rpNama=t=>rpAwak(t)?(pl.name||'AWAK'):(rpAda(t)||{n:'PENGURUS'}).n;
+const rpIx=T=>{const i=TEAMS.indexOf(T);return i>=0||!T?i:TEAMS.findIndex(x=>x.n===T.n&&x.lid===T.lid);};
+tpLawan=function(T){const o=rpAda(rpIx(T));return o?o.c:rpCfg('1|p|ts|-|52|s|0|0|','x',T);};
+/* ---------- ejen ---------- */
+const RPA=[['Shah Ejen','2|k|pp|g|38|s|2|1|B'],['Madam Vivian Teo','0|k|bp|-|45|c|4|2|g3s'],['Rico Valente','1|d|sb|b|44|k|2|1|g2'],['Datuk Razlan','2|g|ts|m|58|z|3|2|'],['Kofi Mensa','5|k|bt|g|41|V|3|0|'],['Lars Winkel','0|y|uc|-|36|l|2|1|'],['Omar Haddadi','3|k|kr|p|47|s|1|0|'],['Jorji Mendis','1|p|sb|-|60|e|2|0|'],['Suresh Pillay','4|k|ts|m|50|c|1|2|g1'],['Dani Koh','1|n|cc|-|29|B|0|1|s'],['Mina Baraka','3|r|is|-|40|V|4|0|'],['Tony Barzali','1|w|bt|l|62|q|1|3|c2']];
+const rpEj=id=>1+p3H(id+'ej')%(RPA.length-1),rpEjN=i=>RPA[i][0];
+/* ---------- id: pg: pengurus, ag: ejen, jl: jurulatih ---------- */
+const RPJO={pem:'j',ser:'P',ten:'O',tah:'x',gk:'w',set:'a',fit:'R',ana:'h',bel:'y'};
+function rpJl(sd,l,r,um){const L=LGS[l]||LGS.MAS,q=rngS(sd);q();const s=RPS(q,L.sk||[1,2],um||48,'j').split('|');s[5]=RPJO[r]||'j';s[8]=s[8].replace(/c\d?/g,'');if(r==='fit'||r==='set')s[8]+='c';if(r==='ana'&&!/g\d/.test(s[8]))s[8]='g2'+s[8];return s.join('|');}
+const RPK=new Map();
+{const _p=pCfg;pCfg=function(id){if(typeof id!=='string')return _p.apply(this,arguments);
+  if(id.startsWith('pg:'))return(rpAda(+id.slice(3))||{}).c||null;
+  if(id.startsWith('ag:')||id==='src:ejen'){const i=id==='src:ejen'?0:+id.slice(3),k='ag'+i;if(!RPK.has(k))RPK.set(k,rpCfg(RPA[i][1],k));return RPK.get(k);}
+  const m=/^jl:(\d+):(\w+):(\w+):(\d+)$/.exec(id);if(!m)return _p.apply(this,arguments);const k=id+CAR.team+TEAMS[CAR.team].n;if(!RPK.has(k)){if(RPK.size>160)RPK.clear();const c=rpCfg(rpJl(+m[1],m[2],m[3],+m[4]),'jl'+m[1],TEAMS[CAR.team]);if(m[3]==='gk'){c.gloves=0xff7a1a;mkCfg(c);}RPK.set(k,c);}return RPK.get(k);};}
+/* jurulatih baharu sentiasa berlainan rupa daripada yang sedia ada dan calon lain; simpanan lama yang kembar dibetulkan sekali */
+const rpJs=J=>rpJl(J.sd,J.l,J.r,J.um);
+function rpJLain(q,L){let b=q.sd,bd=-1;const S=L.filter(x=>x&&x!==q).map(rpJs);for(let i=0;i<40;i++){if(i)q.sd=Math.floor(Math.random()*9e6);const d=S.length?Math.min(...S.map(x=>rpBeza(rpJs(q),x))):99;if(d>bd){bd=d;b=q.sd;}if(d>=5)break;}q.sd=b;return q;}
+const rpJSemua=()=>{const M=mgM();return[...Object.values(M.jl||{}),...Object.values(M.jc||{}).flatMap(c=>c.L||[])].filter(Boolean);};
+{const _b=jlBuat;let S=[];jlBuat=function(r,b){const q=_b.apply(this,arguments);q.r=r;rpJLain(q,rpJSemua().concat(S));S.push(q);if(S.length>8)S.shift();return q;};
+ const _a=jlAda;jlAda=function(){const J=_a.apply(this,arguments),M=mgM();if(!M.rp){M.rp=1;for(const k of Object.keys(J))if(J[k])J[k].r=k;for(const k in M.jc||{})for(const c of M.jc[k].L||[])c.r=k;const D=[];for(const q of rpJSemua()){rpJLain(q,D);D.push(q);}}return J;};}
+/* ---------- pegawai & orang lain: kolam muka lebih besar ---------- */
+{const _x=xtra;xtra=function(i,k){if(k!=='sut')return _x.apply(this,arguments);const n=((i|0)%60+60)%60;if(n===4)return pCfg('src:ejen');const id='rps'+n;if(TVX[id])return TVX[id];const L=RPK.L||(RPK.L=[RPA[0][1]]);for(let j=0;j<60;j++){if(j===4||TVX['rps'+j])continue;const s=rpJauh(L.slice(-14),a=>{const z=rngS(j*7919+a*131+77);z();return RPS(z,[0,1,1,2,2,3,4],30+Math.floor(z()*34),'seckzl');})[0];L.push(s);TVX['rps'+j]=rpCfg(s,'st'+j);}return TVX[id];};
+ kitGuy=function(i,t){const n=((i|0)%26+26)%26,id='k'+n+'_'+t;if(TVX[id])return TVX[id];const T=TEAMS[t],L=LGS[T.lid]||LGS.MAS,z=rngS(p3H(T.n)%9973+n*389);z();z();const s=RPS(z,L.sk||[1,2,3],19+Math.floor(z()*14),'j').split('|');s[8]=s[8].replace(/g\d/,'');const c=rpCfg(s.join('|'),'kg'+t+'_'+n,T);return TVX[id]=mkCfg({sd:c.sd,_h5:1,skin:c.skin,hair:c.hair,hairc:c.hairc,eyes:c.eyes,brow:c.brow,mouth:c.mouth,facial:c.facial,nose:c.nose,fs:c.fs,shirt:T.shirt,trim:T.trim,shorts:T.shorts,pat:T.pat,boots:0xf2f2f2,num:2+(n%20)});};}
+/* ---------- papar nama & muka ---------- */
+{const _k=tpKam;tpKam=function(k,h){const l=TPI.lt,r=_k.apply(this,arguments);if(!h&&TPI.lt!==l)$('tpc').querySelector('b').textContent=rpNama(rpIx(opT())).toUpperCase();return r;};
+ const _d=dnDraw;dnDraw=function(){const r=_d.apply(this,arguments),s=DNB.st[DNB.st.length-1];if(s&&s.v==='team'){const o=rpBos(s.a),aw=rpAwak(s.a),e=$('dnv').querySelector('.dnst');if(e&&o)e.insertAdjacentHTML('afterend',`<h4>PENGURUS</h4><div class="dnr dnp dnm" style="--b:${m3Sh(TEAMS[s.a].shirt,.42)}"><canvas class="dpm" width="44" height="47"></canvas><span><b>${esc(rpNama(s.a))}</b><small>${aw?'AWAK':'UMUR '+o.um}</small></span></div>`);const m=$('dnv').querySelector('canvas.dpm');if(m){const x=m.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(pFrame(aw?mgBaju():o.c,'idle',0,0,0),51,18,58,62,0,0,44,47);}}return r;};
+ const _h=P3V.lawan.h;P3V.lawan.h=function(){const L=p3Lw(),s=_h.apply(this,arguments);if(!L)return s;const o=rpBos(L.opp);return o?s.replace('<h4>CARA MEREKA MAIN</h4>',`<h4>PENGURUS MEREKA</h4><div class="p3r">${p3Mk('pg:'+L.opp)}<div><b>${esc(o.n)}</b><small>Umur ${o.um} · ${esc(TEAMS[L.opp].n)}</small></div></div><h4>CARA MEREKA MAIN</h4>`):s;};
+ /* setiap pemain ada ejen sendiri dalam rundingan kontrak dan malam jendela ditutup */
+ const _l=mgKLukis;mgKLukis=function(){const r=_l.apply(this,arguments);try{const p=mgKS().p,i=rpEj(p.id),g=document.querySelector('#cmodal .ngm');if(g&&!g.previousElementSibling.classList.contains('rpe')){g.insertAdjacentHTML('beforebegin',`<div class="rpe"><canvas width="52" height="40"></canvas><div><b>${esc(rpEjN(i))}</b><small>Ejen ${esc(p.f)}</small></div></div>`);const c=g.previousElementSibling.firstChild;tsPotret(c,{cf:()=>pCfg('ag:'+i)});}}catch(e){console.warn('ejen',e);}return r;};
+ const _f=P3V.jendela.h;P3V.jendela.h=function(){const J=mgM().hj;return _f.apply(this,arguments).replace(/<small>[^<]* · EJEN<\/small><b>Ejen ([^<]*) telefon<\/b>/g,(m,f)=>{const x=J.L.find(y=>y.k==='ejen'&&esc(y.a)==='Ejen '+f+' telefon');if(!x)return m;const i=rpEj(x.ej);return m.replace('<small>',p3Mk('ag:'+i,'rpf')+'<small>').replace('Ejen '+f+' telefon',esc(rpEjN(i))+', ejen '+f);});};}
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=134;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=135;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */
