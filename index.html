@@ -5031,7 +5031,7 @@ mt3Sync=function(rdt){if(!M3.grp)return;if(!M3.act){_mt3SyncH(rdt);return;}
     if(p.ref)M3.card.position.set(x-Math.cos(A.face)*.55,3.5,z+Math.sin(A.face)*.55);
     if(p.h===1&&(MT.ctl?p===MT.ctl:p.i===9)){M3.arrow.position.set(x,3.55+lift+Math.abs(Math.sin(now*5))*.25,z);M3.arrow.visible=!MTR.on&&MT.ph!=='cel'&&camera.position.distanceTo(M3.arrow.position)>20;}}
   // penolong pengadil ikut garisan ofsaid
-  M3.lm.forEach((A,i)=>{const p=A.p,h=p.s>0?1:0,line=MT.pl.filter(q=>q.h!==h&&q.i>0).reduce((m,q)=>h?Math.max(m,q.y):Math.min(m,q.y),0),ty=h?Math.max(1,line,MT.ball.y>45?45:0):Math.min(-1,line),d=clamp(ty,-51,51)-p.y,v=Math.abs(d)>.5?clamp(d*1.6,-7,7):0;p.vy=v;p.y+=v*rdt;p.ph+=Math.abs(v)*rdt*1.25;const[x,z]=W3(p.x,p.y),mv=Math.abs(v)>.7,up=MT.ph==='foul'||MT.ph==='corner'||(MT.ph==='off'&&MT.offd&&MT.offd.h===h);
+  M3.lm.forEach((A,i)=>{if(typeof lmMasuk==='function'&&lmMasuk(A,i,rdt,now))return;const p=A.p,h=p.s>0?1:0,line=MT.pl.filter(q=>q.h!==h&&q.i>0).reduce((m,q)=>h?Math.max(m,q.y):Math.min(m,q.y),0),ty=h?Math.max(1,line,MT.ball.y>45?45:0):Math.min(-1,line),d=clamp(ty,-51,51)-p.y,v=Math.abs(d)>.5?clamp(d*1.6,-7,7):0;p.vy=v;p.y+=v*rdt;p.ph+=Math.abs(v)*rdt*1.25;const[x,z]=W3(p.x,p.y),mv=Math.abs(v)>.7,up=MT.ph==='foul'||MT.ph==='corner'||(MT.ph==='off'&&MT.offd&&MT.offd.h===h);
     A.face=angLerp(A.face,mv?(v>0?Math.PI:0):Math.atan2(-p.s,0),Math.min(1,rdt*7));placeMA(A,x,z,up?'flagup':mv?(Math.abs(v)>3.4?'run':'jog'):'idle',up?0:mv?(p.ph%6)/6*.4:(now+i)%1.8,false,0,rdt);
     A.flag.visible=A.m.visible;A.flag.position.set(x-Math.cos(A.face)*(up?.5:.7),up?4.0:1.0,z+Math.sin(A.face)*(up?.5:.7));A.flag.rotation.y=Math.sin(now*9+i)*.5;});
   // bola: ikut kaki, berputar ikut arah, bayang & jejak
@@ -9853,7 +9853,7 @@ document.addEventListener('pointerdown',e=>{const C=MT.cel;if(!MT.on||!MT.view||
   if(MT.cut&&(ph==='play'||ph==='ko')){MT.cut=0;const[bx,bz]=W3(MT.ball.x,MT.ball.y);camPos.set(clamp(bx*.6+8,-20,26),32*gyZ(),bz+27*gyZ());camLook.set(bx*.82,0,bz-5);}
   return _c(dt);};}
 /* pemain yang terlalu dekat dengan kamera disembunyikan supaya bola dan penjaga gol nampak */
-{const _p=placeMA;placeMA=function(A,x,z,clip,ct,mir,lift,rdt){_p(A,x,z,clip,ct,mir,lift,rdt);if(!A.m.visible||MTR.on||!MT.on)return;const ph=MT.ph,lim=ph==='auto'?6.4:ph==='cel'&&MT.cel&&MT.cel.lg?(MT.cel.t<MT.cel.a[0]?6.4:MT.cel.fr.includes(A.p)?3.1:9.5):ph==='sp'?4.4:ph==='foul'?(MT.foul&&(A.p===MT.foul.on||A.p===MT.foul.by||A.p.ref)?0:7):0;if(!lim||A.p&&MT.cel&&ph==='cel'&&A.p===MT.cel.sc&&MT.cel.t>MT.cel.a[0])return;
+{const _p=placeMA;placeMA=function(A,x,z,clip,ct,mir,lift,rdt){_p(A,x,z,clip,ct,mir,lift,rdt);if(!A.m.visible||MTR.on||!MT.on)return;const ph=MT.ph,lim=ph==='auto'?6.4:ph==='cel'&&MT.cel&&MT.cel.lg?(MT.cel.t<MT.cel.a[0]?6.4:MT.cel.fr.includes(A.p)?3.1:9.5):ph==='sp'?4.4:ph==='foul'?(MT.foul&&(A.p===MT.foul.on||A.p===MT.foul.by||A.p.ref)?0:7):ph==='intro'?1.7:0;if(!lim||A.p&&MT.cel&&ph==='cel'&&A.p===MT.cel.sc&&MT.cel.t>MT.cel.a[0])return;
  if(Math.hypot(camera.position.x-x,camera.position.z-z)<lim){A.m.visible=false;A.sil.forEach(s=>s.visible=false);}};
  const _s=mt3Sync;mt3Sync=function(r){_s(r);if(MT.ph==='auto'&&MT.auto&&MT.auto.v3&&MT.auto.t>.2||MT.ph==='sp'||MT.ph==='foul')$('isotag').style.display='none';};}
 /* pemain yang sedang menerima hantaran ditukar keluar: bola jangan ikut dia ke tepi padang */
@@ -11608,6 +11608,12 @@ function bkLangkah(big){const tm=Math.max(0,TEAMS.indexOf(SU.T||homeT())),T=TEAM
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m3gr [data-bk]');if(!b)return;BK_.m=(BK_.m+2)%3;try{localStorage.setItem('sfc_buka',BK_.m);}catch(x){}m3UI();});}
 /* babak pentas sentiasa guna kamera biasa, walaupun datang terus dari kamera arked */
 {const _r=ptRun;ptRun=function(){try{if(!MT.on||!MT.view||MT.ph==='intro')arkHidup(false);}catch(e){}return _r.apply(this,arguments);};}
+
+/* penjaga garisan keluar bersama pengadil, beratur di kiri kanannya, dan hanya ke garisan tepi selepas itu */
+function lmMasuk(A,i,rdt,now){const I=MT.int,p=A.p,s=p.s,r=MT.ref;if(MT.ph!=='intro'||!I||I.st===5||I.st===3||!I.st&&I.t>=12.4){if(p.ms){p.ms=0;p.x=s*35.2;p.y=s;}return false;}
+ p.ms=1;const jl=!I.st&&I.t<5.2&&!(I.pre>0);if(I.st===1){p.x=-5.7;p.y=2.15+(s>0?1.15:0);}else{p.x=r.x-(jl?.85:0);p.y=r.y+s*1.1;}
+ A.face=Math.PI/2;const[x,z]=W3(p.x,p.y);placeMA(A,x,z,jl?'jog':'idle',jl?(((r.ph||0)+i*2.3+1)%6)/6*.4:(now+i)%1.8,false,0,rdt);
+ A.flag.visible=false;return true;}
 /* orang duduk: gambar rata ditarik ke arah kamera supaya peha & kaki berada DI ATAS kerusi, bukan di dalamnya (saiz di skrin tak berubah) */
 const DDK=new Set(['sit','sitsad','tulis','eat','game']),ddP=new V();
 {const _u=updActors;updActors=function(){const r=_u.apply(this,arguments);if(PT.st)for(const o of PT.st.A){const m=o.A.m,on=DDK.has(o.A.clip);if(!on&&!o.dd)continue;const y=(GY-CH/2)*MPP;if(!on){o.dd=0;m.position.set(0,y,0);m.scale.set(1,1,1);continue;}o.dd=1;ddP.set(o.g.position.x,o.g.position.y+y,o.g.position.z).sub(camera.position);const D=ddP.length(),k=Math.min(.55,D*.3)/D,q=o.g.scale.x||1;m.position.set(-ddP.x*k/q,y-ddP.y*k/q,-ddP.z*k/q);m.scale.setScalar(1-k);}return r;};}
@@ -14777,7 +14783,7 @@ const rpJSemua=()=>{const M=mgM();return[...Object.values(M.jl||{}),...Object.va
  const _l=mgKLukis;mgKLukis=function(){const r=_l.apply(this,arguments);try{const p=mgKS().p,i=rpEj(p.id),g=document.querySelector('#cmodal .ngm');if(g&&!g.previousElementSibling.classList.contains('rpe')){g.insertAdjacentHTML('beforebegin',`<div class="rpe"><canvas width="52" height="40"></canvas><div><b>${esc(rpEjN(i))}</b><small>Ejen ${esc(p.f)}</small></div></div>`);const c=g.previousElementSibling.firstChild;tsPotret(c,{cf:()=>pCfg('ag:'+i)});}}catch(e){console.warn('ejen',e);}return r;};
  const _f=P3V.jendela.h;P3V.jendela.h=function(){const J=mgM().hj;return _f.apply(this,arguments).replace(/<small>[^<]* · EJEN<\/small><b>Ejen ([^<]*) telefon<\/b>/g,(m,f)=>{const x=J.L.find(y=>y.k==='ejen'&&esc(y.a)==='Ejen '+f+' telefon');if(!x)return m;const i=rpEj(x.ej);return m.replace('<small>',p3Mk('ag:'+i,'rpf')+'<small>').replace('Ejen '+f+' telefon',esc(rpEjN(i))+', ejen '+f);});};}
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=135;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=136;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */
