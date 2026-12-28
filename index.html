@@ -14982,8 +14982,42 @@ function dpnSapu(){const w=state==='wait'||state==='shot',k=mode+(w?'w':'d');if(
  for(const o of A){if(!o||!o.g||o.g===S||o.g===kGroup)continue;const x=o.g.position.x-c.x,z=o.g.position.z-c.z,d=Math.hypot(x,z),t=(x*dx+z*dz)/L,l=Math.abs(x*dz-z*dx)/L,kini=o===DU.def&&state==='duel';let b=d<(kini?1.3:2.5);
   if(!b&&w&&results[results.length-1]==='g')b=t>0&&t<L*.8&&l<t*th*1.15+.5;if(b)DPN.L.add(o);else if(!w&&d>3)DPN.L.delete(o);o.g.visible=!DPN.L.has(o);if(o.A&&o.A.sh)o.A.sh.visible=o.g.visible;}}
 {const _d=draw;draw=function(){if((mode==='dr'||mode==='df')&&!MT.view&&(state==='duel'||state==='aim'||state==='shot'||state==='wait'))try{dpnSapu();}catch(e){}else if(DPN.L.size&&state!=='replay')DPN.L.clear();return _d.apply(this,arguments);};}
+/* ================= LARIAN: selepas gelecek, pemain terus menggelecek dalam gerak perlahan sambil membidik, kemudian rembat dalam langkah yang sama ================= */
+const LRN={on:0,k:1,c:0,v:5.6,r:0,b:new V(),u:0,x:0},LRN_RD=.24;
+const lrnOK=()=>!window.SFC_NOLRN&&mode==='dr'&&!onlineM()&&!mpDuelOn();
+function lrnArah(){const g=kGroup.position;dirG.set(-g.x,0,-g.z).normalize();rightV.set(-dirG.z,0,dirG.x);}
+/* bola di hadapan: ditolak ke depan setiap langkah, kemudian dikejar */
+function lrnBola(){const p=(LRN.c*1.55)%1;return .52+.34*Math.sin(Math.PI*Math.pow(p,.72));}
+{const _p=placeKicker;placeKicker=function(){if(LRN.on)return;return _p.apply(this,arguments);};
+ const _d=duToShoot;duToShoot=function(){if(!lrnOK())return _d.apply(this,arguments);LRN.on=1;LRN.k=1;LRN.v=5.6;LRN.c=DU.t*1.2;LRN.u=0;LRN.bz=ball.pos.distanceTo(new V(kGroup.position.x,R,kGroup.position.z));runF=Math.PI;LRN.d=null;const r=_d.apply(this,arguments);kSt='idle';kT=0;return r;};
+ const _a=duAnim;duAnim=function(dt,rdt){if(!LRN.on||DU.phase!=='chase'){if(LRN.on&&state==='duel')lrnTamat();const r=_a.apply(this,arguments);return r;}
+  const kx=state==='aim'?LRN.k:state==='shot'&&!launched?Math.min(1,LRN.k):1;_a(dt*Math.max(.12,kx),rdt);
+  /* bek terdekat memburu dari belakang kiri, makin rapat bila masa makin habis */
+  if((state==='aim'||(state==='shot'&&!launched))&&DU.def&&DU.def.g!==kGroup){const g=kGroup.position,q=DU.def.g.position;if(!LRN.d){LRN.d=new V(q.x-g.x,0,q.z-g.z);LRN.kr=LRN.d.x*rightV.x+LRN.d.z*rightV.z>1?1:-1;}if(state==='aim')LRN.e=clamp((3.4-DU.shootT)/2.1,0,1);const e=LRN.e||0,w=e*e*(3-2*e),ex=-dirG.x*1.5+rightV.x*LRN.kr*1.05,ez=-dirG.z*1.5+rightV.z*LRN.kr*1.05;q.x=g.x+LRN.d.x*(1-w)+ex*w;q.z=g.z+LRN.d.z*(1-w)+ez*w;DU.def.A.face=Math.atan2(g.x+dirG.x*2-q.x,g.z+dirG.z*2-q.z);DU.def.A.play('run',LRN.c*1.04+.13);}
+  /* yang mengejar ikut rentak yang sama, kaki tak berlari laju di tempat perlahan */
+  if(state==='aim'||(state==='shot'&&!launched))for(const q of[DU.def,...(DU.bg||[])])if(q&&q.A&&q.A.clip==='run'&&q.g!==kGroup)q.A.play('run',LRN.c*.96+(q.ph0||.2));};
+ const _r=release;release=function(p){if(LRN.on&&state==='aim'&&mode==='dr'){lrnArah();const g=kGroup.position,ci=selCard,M=footL(),f=Math.atan2(dirG.x,dirG.z),J=fk(samplePose('kick'+ci,KS,M)),to=M?J.toeL:J.toeR,off=new V(to.x*UM,0,(to.z+1.2)*UM).applyAxisAngle(new V(0,1,0),f);
+   const D=2.15;run.S.copy(g);run.S.y=0;run.E.copy(run.S).addScaledVector(dirG,D);LRN.b.copy(ballMesh.position);spot.copy(run.E).add(off);spot.y=R;runF=f;launchAt=LRN_RD+KS;runRd=LRN_RD;runV=D/(runRd+.625*KS);run.dir=dirG.clone();runP1.copy(run.E).addScaledVector(run.dir,-runV*KS*.625);LRN.c0=LRN.c;LRN.u=0;}
+  return _r.apply(this,arguments);};
+ const _k=animKicker;animKicker=function(dt){if(!LRN.on||mode!=='dr'||DU.phase!=='chase'){if(LRN.on&&state!=='duel')lrnTamat();return _k.apply(this,arguments);}
+  const g=kGroup.position,A=kicker;
+  if(state==='aim'){lrnArah();LRN.u+=lrnDt();const d=Math.hypot(g.x,g.z),mau=(charging?.2:.36)*clamp((d-7)/3.2,.12,1);LRN.k+=(mau-LRN.k)*Math.min(1,lrnDt()*(LRN.u<.4?3.2:6));
+   const s=dt*LRN.k;LRN.c+=s;let df=Math.atan2(dirG.x,dirG.z)-runF;df=((df+Math.PI)%PI2+PI2)%PI2-Math.PI;runF+=df*Math.min(1,dt*3);g.x+=Math.sin(runF)*LRN.v*s;g.z+=Math.cos(runF)*LRN.v*s;g.y=0;A.face=runF;A.play('run',LRN.c,footL());
+   const w=Math.min(1,LRN.u/.25),q=LRN.bz+(lrnBola()-LRN.bz)*w,fx=Math.sin(runF),fz=Math.cos(runF),ox=ballMesh.position.x,oz=ballMesh.position.z;spot.set(g.x+fx*.6-fz*.2,R,g.z+fz*.6+fx*.2);const sd=(footL()?-1:1)*.24*w;ball.pos.set(g.x+fx*q-fz*sd,R,g.z+fz*q+fx*sd);ballMesh.position.copy(ball.pos);ballMesh.rotation.x-=Math.hypot(ox-ball.pos.x,oz-ball.pos.z)/R*.8;kT=0;return;}
+  if(state==='shot'&&!launched){LRN.k+=(1-LRN.k)*Math.min(1,dt*9);
+   /* lebih dekat dengan gol: penjaga gol lebih cepat baca supaya kadar gol sama macam sebelum ini */const nk=kickNo;kickNo=nk+4.6*clamp((17-spot.length())/7,0,1);try{_k(dt);}finally{kickNo=nk;}if(!launched){if(kT<runRd)A.play('run',LRN.c0+kT,footL());LRN.c+=dt;const u=clamp(kT/(launchAt-.03),0,1),e=1-Math.pow(1-u,1.7);ball.pos.lerpVectors(LRN.b,spot,e);ball.pos.y=R;ballMesh.position.copy(ball.pos);ballMesh.rotation.x-=dt*14;}else{ball.pos.copy(spot);ballMesh.position.copy(spot);}return;}
+  _k(dt);/* badan terbawa ke depan selepas rembatan */if(launched&&kSt==='run'){const u=clamp((kT-launchAt)/.6,0,1);g.addScaledVector(run.dir,.95*(1-(1-u)*(1-u)));}
+ };
+ const _m=startMode;startMode=function(){lrnTamat();return _m.apply(this,arguments);};
+ const _n=nextKick;nextKick=function(){lrnTamat();return _n.apply(this,arguments);};
+ const _t=mtReturn;mtReturn=function(){lrnTamat();return _t.apply(this,arguments);};}
+function lrnTamat(){if(!LRN.on)return;LRN.on=0;launchAt=.9;}
+const lrnDt=()=>typeof lastRdt==='number'&&lastRdt>0?lastRdt:.016;
+/* kamera meluncur dari babak gelecek ke belakang bola, tidak melompat */
+{const _c=camAim;camAim=function(b){const r=_c(b);if(LRN.on&&(state==='aim'||state==='shot'||state==='wait')){const s=footL()?-1.3:1.3;r.pos.addScaledVector(rightV,s);r.pos.y=3.9;r.look.addScaledVector(rightV,s*.02);}return r;};
+ const _u=updateCamera;updateCamera=function(dt){return _u(LRN.on&&state==='aim'&&LRN.u<.9?dt*(.22+.78*Math.pow(LRN.u/.9,1.5)):dt);};}
 /* ================= VERSI: papar nombor & muat versi terbaru sendiri, elak telefon simpan yang lama ================= */
-const VERSI=142;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
+const VERSI=143;window.__siap=1;{const d=document.createElement('div');d.id='vrs';d.textContent='VERSI '+VERSI;$('m3').appendChild(d);
  const semak=async()=>{if(!/^https?:/.test(location.protocol)||!/github\.io$|^127\.0\.0\.1$/.test(location.hostname))return;try{const r=await fetch('versi.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const n=(await r.json()).v;if(!(n>VERSI))return;const q=new URLSearchParams(location.search);if(q.get('v')===String(n))return;q.set('v',n);const di=m3Vis()&&state==='menu';d.textContent='ADA VERSI '+n+': KETUK UNTUK KEMAS KINI';d.classList.add('ada');d.onclick=()=>location.replace(location.pathname+'?'+q+location.hash);if(di)d.onclick();}catch(e){}};
  semak();document.addEventListener('visibilitychange',()=>{if(!document.hidden)semak();});{const _s=showMenu;showMenu=function(){const r=_s.apply(this,arguments);semak();return r;};}}
 /* ---------- menu & cipta pemain ---------- */
